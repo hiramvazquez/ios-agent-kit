@@ -192,8 +192,9 @@ una línea.
 2. SHALL escribirla **quien invoca**, NO el sub-agente.
 3. El sitio SHALL ser `tasks.md`, o el final de `proposal.md` cuando el cambio no lleve lista de
    tareas.
-4. Las pasadas del revisor NO SHALL tener que anotarse, ni seguir un formato. Quien orquesta puede
-   anotarlas si le sirve.
+4. Las pasadas del revisor SHALL anotarse también, en el mismo sitio y con el mismo formato de
+   ronda y veredicto, pero las escribe el kit al marcar la rodaja (`coste-del-juicio`, «El kit
+   cuenta las rondas del revisor contra su presupuesto»), no quien orquesta a mano.
 
 Existe porque el tope del juicio cuenta rondas y el juez es un sub-agente que empieza en blanco en
 cada invocación: sin esa línea no tiene contador. Es el único dato que el tope consume, y por eso es
@@ -218,8 +219,10 @@ contador.
 
 #### Scenario: Una pasada de revisor
 
-- **WHEN** el revisor devuelve GREEN, AMBER o RED
-- **THEN** nada obliga a anotarla
+- **WHEN** el revisor devuelve GREEN, AMBER o RED y quien orquesta marca la rodaja con ese
+  veredicto
+- **THEN** el acuerdo gana la línea de esa ronda del revisor, escrita por el kit
+- **AND** el sub-agente revisor no ha escrito nada
 
 #### Scenario: Un cambio sin lista de tareas
 

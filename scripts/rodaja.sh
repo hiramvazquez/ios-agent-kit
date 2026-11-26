@@ -6,7 +6,9 @@
 # trabajo; esto solo hace visible dónde acaba la rodaja anterior.
 #
 # Uso:  rodaja.sh [<ruta-del-cambio>]              qué hay sin revisar de ese cambio
-#       rodaja.sh --revisada [<ruta-del-cambio>]   marca este punto como revisado
+#       rodaja.sh --revisada [<ruta-del-cambio>] GREEN|AMBER|RED
+#                              anota la ronda del revisor en el acuerdo y, salvo con RED,
+#                              marca este punto como revisado
 #       rodaja.sh --reinicia                       olvida la marca ("todo sin revisar")
 #       rodaja.sh --entregado [<ruta-del-cambio>]
 #                              TODO lo que ese cambio ha entregado, ignorando la marca
@@ -15,8 +17,8 @@
 # nombran y se pide cuál, porque las tareas y el principio del cambio son de uno concreto.
 #
 # La rodaja es del cambio que se revisa: no empieza antes de su principio —una marca más
-# vieja que eso no se usa— y no vuelca `openspec/changes/`, que es planificación: las tareas
-# cerradas ya van en su lista y el acuerdo se lee del disco.
+# vieja que eso no se usa— y no vuelca `openspec/`, que es acuerdo: las tareas cerradas ya van
+# en su lista, el acuerdo se lee del disco y las specs que deja un archivado no son producto.
 #
 # LÍMITE DECLARADO: lo commiteado antes de que el cambio empezara no es de esta rodaja, lo
 # haya revisado alguien o no. Y un commit ajeno hecho a mitad del cambio sí entra: nada dice
@@ -25,7 +27,7 @@
 #
 # `--entregado` es para el juez de aceptación: juzga el cambio entero contra el acuerdo, así
 # que la marca no le sirve, y no puede usar `git diff main...HEAD`, que está VACÍO cuando se
-# le invoca porque el commit es posterior al juicio. Su salida sí incluye `openspec/changes/`.
+# le invoca porque el commit es posterior al juicio. Su salida sí incluye `openspec/`.
 set -uo pipefail
 
 # `$DIR` antes del `cd`: después, una invocación relativa desde un subdirectorio ya no
@@ -50,10 +52,20 @@ instantanea() { git stash create 2>/dev/null | head -1; }
 MODO="rodaja"
 
 CAMBIO_PEDIDO=""
+VEREDICTO=""
 
 case "${1:-}" in
 --entregado) MODO="entregado"; CAMBIO_PEDIDO="${2:-}" ;;
---revisada)  MODO="revisada";  CAMBIO_PEDIDO="${2:-}" ;;
+--revisada)
+    # El veredicto y la ruta, en cualquier orden: lo que sea GREEN, AMBER o RED es el veredicto.
+    MODO="revisada"
+    for a in "${2:-}" "${3:-}"; do
+        case "$a" in
+            GREEN|AMBER|RED) VEREDICTO="$a" ;;
+            "") ;;
+            *) CAMBIO_PEDIDO="$a" ;;
+        esac
+    done ;;
 --reinicia)
     rm -f "$MARCA" "$TAREAS"; echo "✅ marca olvidada: todo vuelve a contar como sin revisar."
     exit 0 ;;
@@ -76,7 +88,37 @@ elif [ "$ACTIVOS_N" -gt 1 ]; then
     exit 1
 fi
 
+# Marcar es cerrar una ronda del revisor, y una ronda sin veredicto no se puede contar. Se mira
+# DESPUÉS de resolver el cambio: con varios activos y sin ruta, el error es ese.
 if [ "$MODO" = revisada ]; then
+    if [ -z "$VEREDICTO" ]; then
+        echo "❌ falta el veredicto del revisor: la ronda no se puede contar sin él. Marca así:"
+        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} GREEN|AMBER|RED"
+        exit 1
+    fi
+    # La ronda se anota en el acuerdo, donde la lee cualquiera y viaja al archivo con el cambio.
+    # La escribe este script, que invoca quien orquesta: nunca el sub-agente revisor.
+    if [ -n "$ACT" ]; then
+        F="$(fichero_rondas "$ACT")"
+        rondas_cambio "$ACT"
+        N=$((REV_N + 1))
+        [ -s "$F" ] && [ -n "$(tail -c1 "$F")" ] && echo >> "$F"
+        printf -- '- Ronda %s del revisor: %s · acuerdo %s\n' "$N" "$VEREDICTO" "$(huella_acuerdo "$ACT")" >> "$F"
+        echo "📝 ronda $N del revisor anotada en $F: $VEREDICTO"
+        if [ -z "$PRESUPUESTO" ]; then
+            echo "   sin presupuesto declarado: escríbelo en el acuerdo como «- Presupuesto del revisor: N rondas»."
+        elif [ "$N" -lt "$PRESUPUESTO" ]; then
+            echo "   ronda $N de $PRESUPUESTO."
+        else
+            echo "⚠️  ronda $N de $PRESUPUESTO: presupuesto agotado. Para y decide el owner: otra ronda,"
+            echo "   partir el cambio, o archivar con la deuda escrita en el acuerdo."
+        fi
+    fi
+    # Con RED no se marca: lo que el revisor rechazó tiene que volver a entrar en la rodaja.
+    if [ "$VEREDICTO" = RED ]; then
+        echo "🔴 RED: la marca no se mueve. Arregla y vuelve a pasar: lo rechazado sigue en la rodaja."
+        exit 0
+    fi
     S="$(instantanea)"; [ -z "$S" ] && S="$(git rev-parse HEAD)"
     echo "$S" > "$MARCA"
     [ -n "$ACT" ] && cp "$ACT/tasks.md" "$TAREAS" 2>/dev/null
@@ -84,17 +126,7 @@ if [ "$MODO" = revisada ]; then
     exit 0
 fi
 
-# El principio del cambio es el commit ANTERIOR al que introdujo su `proposal.md`. Si el
-# proposal todavía no está commiteado —el caso normal cuando se juzga— el cambio entero vive
-# en el árbol de trabajo y el principio es HEAD: `SUELO` se queda vacío. Única definición: la
-# usan lo entregado y la rodaja.
-SUELO=""
-if [ -n "$ACT" ]; then
-    # `--follow`: sin él, un `git mv` del directorio del cambio cuenta como la ADICIÓN del
-    # proposal, y todo lo commiteado antes de renombrar desaparece.
-    INTRO="$(git log --follow --diff-filter=A --format=%H -- "$ACT/proposal.md" 2>/dev/null | tail -1)"
-    [ -n "$INTRO" ] && SUELO="$(git rev-parse --verify --quiet "${INTRO}^" || echo "$INTRO")"
-fi
+principio_cambio "$ACT"
 
 DESDE=""
 MARCA_VIEJA=0
@@ -149,11 +181,12 @@ elif [ -n "$ACT" ]; then
     echo
 fi
 
-# diferencia <desde> — la rodaja no vuelca `openspec/changes/`; lo entregado, sí: el juez
-# compara contra el acuerdo y su salida no se toca.
+# diferencia <desde> — la rodaja no vuelca `openspec/`, ni los cambios ni las specs que deja un
+# archivado: es acuerdo, no producto, y la misma frontera que la firma. Lo entregado sí: el
+# juez compara contra el acuerdo y su salida no se toca.
 diferencia() {
     if [ "$MODO" = entregado ]; then git diff "$1"
-    else git diff "$1" -- . ':(exclude)openspec/changes'; fi
+    else git diff "$1" -- . ':(exclude)openspec'; fi
 }
 
 if [ -n "$DESDE" ]; then
@@ -181,9 +214,9 @@ while IFS= read -r nuevo; do
     # `.claude/` es estado de herramientas, nunca código del proyecto, y no está en el
     # .gitignore de todos los proyectos: se excluye aquí.
     case "$nuevo" in .claude/*|*/.claude/*) continue ;; esac
-    # La planificación tampoco entra en la rodaja (ver `diferencia`).
+    # El acuerdo tampoco entra en la rodaja (ver `diferencia`).
     if [ "$MODO" != entregado ]; then
-        case "$nuevo" in openspec/changes/*) continue ;; esac
+        case "$nuevo" in openspec/*) continue ;; esac
     fi
 
     LINEAS="$(wc -l < "$nuevo" 2>/dev/null || echo 0)"
@@ -234,7 +267,8 @@ if [ "$MODO" = rodaja ] && [ "$N" -gt 400 ]; then
 
 ⚠️  Esta rodaja ya es un cambio entero, no una tarea. Se puede revisar igual, pero el
    hallazgo llegará tarde y caro. Si quedan tareas por cerrar, revisa ahora lo que hay y
-   marca (`rodaja.sh --revisada`) al terminar: la siguiente será pequeña.
+   marca (`rodaja.sh --revisada <ruta> <VEREDICTO>`) al recibir el veredicto: la siguiente
+   será pequeña.
 GORDA
 fi
 echo

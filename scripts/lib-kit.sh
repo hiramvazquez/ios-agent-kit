@@ -56,6 +56,133 @@ recuento_tareas() {
     TAREAS_HECHAS=$((TAREAS_TOTAL - pendientes))
 }
 
+# principio_cambio <cambio> — deja una variable puesta:
+#     SUELO  el commit ANTERIOR al que introdujo el `proposal.md` del cambio, o vacío
+#
+# Vacío si el proposal todavía no está commiteado —el caso normal cuando se juzga—: el cambio
+# entero vive en el árbol de trabajo y el principio es HEAD. También vacío sin cambio. Única
+# definición: la usan la rodaja, lo entregado y la medida del juez. Se llama SIN subshell.
+principio_cambio() {
+    SUELO=""
+    [ -n "${1:-}" ] || return 0
+    local intro
+    # `--follow`: sin él, un `git mv` del directorio del cambio cuenta como la ADICIÓN del
+    # proposal, y todo lo commiteado antes de renombrar desaparece.
+    intro="$(git log --follow --diff-filter=A --format=%H -- "$1/proposal.md" 2>/dev/null | tail -1)"
+    # shellcheck disable=SC2034
+    if [ -n "$intro" ]; then SUELO="$(git rev-parse --verify --quiet "${intro}^" || echo "$intro")"; fi
+}
+
+# Las líneas de ronda y de presupuesto que se leen del acuerdo. Una sola expresión por tipo de
+# línea, aquí: la escribe `rodaja.sh --revisada` (la del revisor), quien invoca al juez (la
+# suya) y quien orquesta (el presupuesto), y las leen `rodaja.sh` y `estado.sh`. Una línea con
+# otro formato no se cuenta, y nadie avisa: es el límite declarado de `coste-del-juicio`.
+RE_RONDA_REVISOR='^- Ronda [0-9]+ del revisor: '
+RE_RONDA_JUEZ='^- Ronda [0-9]+ del juez: '
+RE_PRESUPUESTO='^- Presupuesto del revisor: [0-9]+ ronda'
+
+# fichero_rondas <cambio> — imprime dónde van las líneas de ronda: `tasks.md`, o su
+# `proposal.md` si el cambio no lleva lista. Es la regla que ya tenía el juez.
+fichero_rondas() {
+    if [ -f "$1/tasks.md" ]; then printf '%s\n' "$1/tasks.md"; else printf '%s\n' "$1/proposal.md"; fi
+}
+
+# huella_acuerdo <cambio> — 8 caracteres del sha256 del acuerdo SIN su lista de tareas:
+# `design.md`, `proposal.md` y `specs/**/*.md`, en orden de ruta, cada uno con su ruta delante.
+# Anotar tareas y rondas no mueve el alcance: fuera `tasks.md`, y fuera las líneas de ronda y de
+# presupuesto, que sin lista de tareas van al final de `proposal.md`. Cada fichero pasa por
+# `grep`, que además iguala el salto de línea final que añade quien anota. La lee la medida del
+# juez: si difiere de la anotada en la ronda 1, el acuerdo cambió después de empezar a revisarse.
+#
+# LÍMITE DECLARADO: es una huella de bytes. Reformatear un párrafo la mueve igual que cambiar
+# lo que dice.
+huella_acuerdo() {
+    (
+        cd "$1" 2>/dev/null || exit 0
+        { for f in design.md proposal.md; do [ -f "$f" ] && printf '%s\n' "$f"; done
+          find specs -type f -name '*.md' 2>/dev/null; } | LC_ALL=C sort \
+        | while IFS= read -r f; do
+              printf '%s\n' "$f"
+              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO" "$f" || true
+          done
+    ) | shasum -a 256 | cut -c1-8
+}
+
+# rondas_cambio <cambio> — deja puestas, leídas de `fichero_rondas`:
+#     REV_N        cuántas rondas del revisor hay anotadas
+#     REV_ULTIMO   el veredicto de la última, o vacío
+#     REV_HUELLA1  la huella del acuerdo anotada en la ronda 1, o vacío
+#     PRESUPUESTO  las rondas declaradas, o vacío si no hay línea
+#     JUEZ_N       cuántas rondas del juez hay anotadas
+#     JUEZ_ULTIMO  el veredicto de la última, o vacío
+#
+# Se llama SIN subshell. `|| true` por lo mismo que en `recuento_tareas`.
+rondas_cambio() {
+    REV_N=0; REV_ULTIMO=""; REV_HUELLA1=""; PRESUPUESTO=""; JUEZ_N=0; JUEZ_ULTIMO=""
+    local f rev juez
+    f="$(fichero_rondas "$1")"
+    [ -f "$f" ] || return 0
+    rev="$(grep -E "$RE_RONDA_REVISOR" "$f" 2>/dev/null || true)"
+    juez="$(grep -E "$RE_RONDA_JUEZ" "$f" 2>/dev/null || true)"
+    # shellcheck disable=SC2034
+    if [ -n "$rev" ]; then
+        REV_N="$(printf '%s\n' "$rev" | grep -c . || true)"
+        REV_ULTIMO="$(printf '%s\n' "$rev" | tail -1 | sed -E 's/^- Ronda [0-9]+ del revisor: ([A-Z]+).*/\1/')"
+        REV_HUELLA1="$(printf '%s\n' "$rev" | grep -E '^- Ronda 1 del revisor: ' | head -1 \
+                       | sed -nE 's/.* · acuerdo ([0-9a-f]{8}).*/\1/p')"
+    fi
+    # shellcheck disable=SC2034
+    if [ -n "$juez" ]; then
+        JUEZ_N="$(printf '%s\n' "$juez" | grep -c . || true)"
+        JUEZ_ULTIMO="$(printf '%s\n' "$juez" | tail -1 | sed -E 's/^- Ronda [0-9]+ del juez: ([A-Z-]+).*/\1/')"
+    fi
+    # shellcheck disable=SC2034
+    PRESUPUESTO="$(grep -E "$RE_PRESUPUESTO" "$f" 2>/dev/null | tail -1 \
+                   | sed -E 's/^- Presupuesto del revisor: ([0-9]+) ronda.*/\1/')"
+}
+
+# ficheros_entregados <cambio> — imprime, uno por línea, los ficheros que entrega el cambio
+# FUERA de `openspec/`: lo que difiere desde su principio (`principio_cambio`, o `HEAD` si la
+# propuesta no está commiteada) más los nuevos sin trackear. Fuera también `.claude/` y
+# `.agent-kit/`, que son estado de herramientas. Pone `SUELO` como efecto lateral.
+ficheros_entregados() {
+    principio_cambio "$1"
+    local fuera=(':(top)' ':(top,exclude)openspec' ':(top,exclude).claude' ':(top,exclude).agent-kit')
+    { git -c core.quotePath=false --no-literal-pathspecs diff --name-only "${SUELO:-HEAD}" -- "${fuera[@]}" 2>/dev/null
+      git -c core.quotePath=false --no-literal-pathspecs ls-files --others --exclude-standard -- "${fuera[@]}" 2>/dev/null
+    } | LC_ALL=C sort -u
+}
+
+# juez_indicado <cambio> — mide el criterio con el que `/kit-acepta` dice cuándo merece la pena
+# el juez. La norma vive allí; esto la mide. Deja puestas:
+#     JUEZ_INDICADO  «si» o «no»
+#     JUEZ_MOTIVO    por qué, con su medida
+# y, de paso, las de `rondas_cambio`. Se llama SIN subshell.
+#
+# Dos criterios medibles: más de cinco ficheros entregados fuera de `openspec/`, o un acuerdo
+# cuya huella ya no es la anotada en la ronda 1 del revisor. LÍMITE DECLARADO: el tercero
+# —quien orquesta no es quien acordó— no se mide, y sin ronda 1 el segundo tampoco.
+juez_indicado() {
+    JUEZ_INDICADO="no"; JUEZ_MOTIVO=""
+    local n motivos="" acuerdo
+    n="$(ficheros_entregados "$1" | grep -c . || true)"
+    [ "$n" -gt 5 ] && motivos="$n ficheros fuera de openspec/, más de cinco"
+    rondas_cambio "$1"
+    if [ -z "$REV_HUELLA1" ]; then
+        acuerdo="sin ronda 1 del revisor, el acuerdo no se puede comparar"
+    elif [ "$(huella_acuerdo "$1")" != "$REV_HUELLA1" ]; then
+        motivos="${motivos:+$motivos · }el acuerdo cambió después de la ronda 1 del revisor"
+    else
+        acuerdo="acuerdo sin cambios desde la ronda 1"
+    fi
+    # shellcheck disable=SC2034
+    if [ -n "$motivos" ]; then
+        JUEZ_INDICADO="si"; JUEZ_MOTIVO="$motivos"
+    else
+        JUEZ_MOTIVO="$n fichero(s) fuera de openspec/ · $acuerdo"
+    fi
+}
+
 # MARCA_PUERTA — la línea que identifica un `pre-commit` como del kit. La escribe `verifica.sh`
 # al generarlo y la leen `verifica.sh` (¿es mío el que hay?) y `estado.sh` (¿está instalada?).
 # shellcheck disable=SC2034

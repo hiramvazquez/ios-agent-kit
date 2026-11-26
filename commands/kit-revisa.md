@@ -2,10 +2,16 @@
 description: Revisa la rodaja pendiente — lo que ha cambiado desde la última revisión, no el cambio entero.
 ---
 
-**Antes de lanzar al revisor, di cuántas rondas presupuestas para este cambio** —si no lo has
-dicho ya—. La tabla está en `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, bajo
-«rondas a presupuestar», y decide por lo que se pone bajo juicio, no por el tamaño. Las
-rondas no las cuenta el kit: las cuentas tú.
+**Antes de la primera ronda, declara el presupuesto en el acuerdo**, al final de `tasks.md` —o
+de `proposal.md` si el cambio no lleva lista—, con esta línea exacta:
+
+```markdown
+- Presupuesto del revisor: 2 rondas
+```
+
+Cuántas, lo dice la tabla de `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, bajo «rondas a
+presupuestar»: decide por lo que se pone bajo juicio, no por el tamaño. El kit anota cada ronda
+al marcarla y te dice cuándo se agota; `/kit-estado` enseña en cuál va cada cambio.
 
 Lanza el sub-agente `reviewer` sobre **la rodaja pendiente**: lo que ha cambiado desde la
 última revisión marcada, no el cambio completo.
@@ -27,24 +33,25 @@ Un veredicto no es una lista de tareas. Para cada hallazgo, decide **en este ord
 3. **¿Hace falta un fichero nuevo?** Casi nunca. Un hallazgo no lo justifica por sí solo: se
    arregla donde vive el defecto.
 
-Y cuenta las rondas contra ese presupuesto. El modo de fallo caro no es el hallazgo: es que
-**tu arreglo fabrique el siguiente**. Si la segunda ronda solo devuelve redacción, para y que
-decida el owner.
+El modo de fallo caro no es el hallazgo: es que **tu arreglo fabrique el siguiente**. Si la
+segunda ronda solo devuelve redacción, para y que decida el owner; el kit te avisa cuando una
+ronda agota el presupuesto.
 
-Cuando devuelva **GREEN o AMBER**, marca el punto, con la misma ruta:
+**Marca en cuanto llegue el veredicto, antes de arreglar nada**, con su veredicto y la misma
+ruta:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --revisada openspec/changes/<nombre>
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --revisada openspec/changes/<nombre> GREEN|AMBER|RED
 ```
 
-Con **RED no se marca**: se arregla y se vuelve a pasar, y así lo arreglado entra en la
-siguiente revisión en vez de darse por bueno.
+Eso anota la ronda en el acuerdo y, salvo con RED, pone la marca sobre lo que vio el revisor.
+Lo que arregles después entra en la rodaja siguiente.
 
-**Y con GREEN o AMBER tampoco, si arreglar lo que encontró cambió lo que hace el código que se
-entrega.** Marcar significa «desde aquí no se vuelve a revisar», y ese arreglo no lo ha visto
-nadie: vuelve a pasarlo y marca entonces. Corregir pruebas o prosa no obliga. Es el mismo eje que
-el tope del juez, en `${CLAUDE_PLUGIN_ROOT}/agents/aceptacion.md`. Lo que acota la serie es el
-presupuesto de rondas.
+- **Con RED** la ronda se anota y la marca no se mueve: se arregla y se vuelve a pasar, y lo
+  rechazado entra otra vez entero.
+- **Con GREEN o AMBER, si tu arreglo cambió lo que hace el código que se entrega**, ese arreglo
+  no lo ha visto nadie: pasa la rodaja siguiente antes de archivar. Corregir pruebas o prosa no
+  obliga. Es el mismo eje que el tope del juez, en `${CLAUDE_PLUGIN_ROOT}/agents/aceptacion.md`.
 
 **Úsalo al cerrar cada tarea de `tasks.md`, no al final del cambio.** Revisar al final
 significa revisar todo, y volver a revisarlo todo en cada vuelta. Un hallazgo tardío además

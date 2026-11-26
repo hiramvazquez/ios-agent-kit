@@ -118,11 +118,13 @@ Sub-agente con contexto fresco y solo el diff delante. Corrección, seguridad, o
 explícito del encargo. Estilo y refactors oportunistas se mencionan en una línea y no
 bloquean: un revisor que reporta preferencias enseña a quien lo lee a ignorarlo.
 
-Veredicto `GREEN` / `AMBER` / `RED`. Un RED sin reproducción no es un RED. Con GREEN o AMBER se
-marca el punto (`rodaja.sh --revisada`); con RED no, para que lo arreglado entre en la
-revisión siguiente. Y una segunda condición para marcar: **si arreglar lo que el revisor
-encontró cambió lo que hace el código que se entrega, ese arreglo no lo ha visto nadie.** Se
-vuelve a pasar, y se marca entonces. Corregir pruebas o prosa no obliga.
+Veredicto `GREEN` / `AMBER` / `RED`. Un RED sin reproducción no es un RED. **Se marca en cuanto
+llega el veredicto, antes de arreglar nada** (`rodaja.sh --revisada <ruta> <VEREDICTO>`): el kit
+anota la ronda en el acuerdo y, salvo con RED, pone la marca sobre lo que vio el revisor. Con
+RED la marca no se mueve, para que lo rechazado entre entero en la revisión siguiente. Lo
+arreglado después entra en la rodaja siguiente, y **si cambió lo que hace el código que se
+entrega, ese arreglo no lo ha visto nadie**: se pasa antes de archivar. Corregir pruebas o prosa
+no obliga.
 
 ### Se revisa al cerrar cada tarea, no al final
 
@@ -319,8 +321,9 @@ el alcance**.
 **Para y decide tú.** Puedes pagar otra vuelta, partir el cambio, o archivar con la deuda
 escrita en el acuerdo si lo que queda no es del producto (paso 7). Lo que no vale es seguir
 por inercia. El tope del juez es lo mismo por el otro lado: él lo detecta desde dentro —dos
-rondas sin cambiar lo que el código hace— y el presupuesto lo declaras tú antes. Las rondas
-no las cuenta el kit: las cuentas tú contra el presupuesto.
+rondas sin cambiar lo que el código hace— y el presupuesto lo declaras tú antes, en el acuerdo,
+con la línea que dice `/kit-revisa`. El kit anota cada ronda del revisor al marcarla, avisa
+cuando una agota el presupuesto, y `/kit-estado` dice en cuál va cada cambio.
 
 ## Los tres sitios donde decide un humano
 

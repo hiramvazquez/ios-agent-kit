@@ -53,11 +53,12 @@ cat openspec/changes/<nombre>/proposal.md        # el acuerdo, para saber qué e
 cambio activo; con varios, los nombra y para: pregunta a quien te invocó, no elijas tú.
 
 `rodaja.sh` dice además qué tareas de ese cambio se cerraron desde la última vez: eso es lo que
-se revisa. La rodaja no empieza antes que el cambio ni trae `openspec/changes/` —el acuerdo lo
-lees del disco—. Si no hay marca previa, es todo lo que haya: la primera siempre es la más grande.
+se revisa. La rodaja no empieza antes que el cambio ni trae `openspec/` —el acuerdo lo lees del
+disco—. Si no hay marca previa, es todo lo que haya: la primera siempre es la más grande.
 
-Cuando termines, y **solo si tu veredicto no es RED**, quien te invocó marca el punto con
-`rodaja.sh --revisada <ruta>`. Tú no lo marcas: no ejecutas nada que cambie estado del repo.
+Cuando termines, quien te invocó anota tu ronda con tu veredicto (`rodaja.sh --revisada <ruta>
+<VEREDICTO>`), y con RED la marca no se mueve. Tú no lo haces: no ejecutas nada que cambie
+estado del repo.
 
 ## Cómo se revisa
 

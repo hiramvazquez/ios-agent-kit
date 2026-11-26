@@ -5,8 +5,9 @@ Que quien abre un cambio sepa **cuántas vueltas de juicio va a pagar** antes de
 al final, y que el coste de una ronda se diga por separado del de tener el kit instalado: cargar
 el prompt del juez es barato y usarlo cuesta mucho más, porque lo que se paga es la ronda entera.
 
-Lo que **no** pretende: automatizar nada —no hay contador de rondas ni de tokens; el presupuesto
-lo lleva quien orquesta, a ojo—.
+Lo que **no** pretende: contar tokens ni decidir por nadie. El kit cuenta las rondas del revisor
+contra el presupuesto que declara quien orquesta, y avisa al agotarlo; parar o pagar otra ronda
+sigue siendo del owner.
 
 ## Requirements
 

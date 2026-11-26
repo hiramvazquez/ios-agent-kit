@@ -1,5 +1,5 @@
 ---
-description: Cómo estamos — lo que queda sin guardar, los cambios activos, la firma, los duplicados y la versión del kit. Al instante, sin compilar.
+description: Cómo estamos — lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, los duplicados y la versión del kit. Al instante, sin compilar.
 allowed-tools: Bash
 ---
 
@@ -16,6 +16,10 @@ Reglas al leerla:
   comando: la firma con `/kit-verifica`, los duplicados con `/kit-duplicados`.
 - **«Sin empujar» y «sin traer» son respecto al último `fetch`.** Si importa, haz `git fetch`
   primero.
+- **Cada cambio activo trae dos líneas más**: en qué ronda del revisor va contra su presupuesto
+  —«agotado» quiere decir que decide el owner— y, si el juez no ha pasado, si está indicado y
+  por qué, medido como dice `/kit-acepta`. Lo lee del acuerdo: una línea de ronda o de
+  presupuesto escrita a mano con otro formato no se cuenta.
 - **La línea de la firma dice su alcance**: con qué toolchain se verificó y si el proyecto
   declara límites. Sale incluso cuando la firma ya no vale, que es cuando se pregunta.
 - **Lo que sí toca, dicho:** carga el `kit.conf` del proyecto para saber dónde buscar duplicados

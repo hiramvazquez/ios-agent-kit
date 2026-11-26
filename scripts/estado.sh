@@ -8,6 +8,7 @@
 # NO DECIDE NADA. Cada línea la decide otra pieza, y aquí solo se junta:
 #   - el trabajo sin guardar, de `git status`;
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
+#   - sus rondas y si el juez está indicado, de `rondas_cambio` y `juez_indicado` (`lib-kit.sh`);
 #   - la firma, de `verifica.sh --comprueba`, que es el veredicto de la puerta de commit;
 #   - la lógica repetida, de `busca-duplicados.py`;
 #   - la versión del kit, de su `plugin.json`.
@@ -28,6 +29,8 @@
 #     con el que empiezan. Si el detector cambia esos emojis, la línea desaparece sin avisar.
 #   - No tiene banco: su salida no la comprueba nada salvo leerla. Lo que decide cada línea sí
 #     vive en piezas con banco.
+#   - Una línea de ronda o de presupuesto escrita a mano con otro formato no se cuenta, y aquí no
+#     se avisa de ella.
 #   - El `git diff HEAD` con el que `verifica.sh --comprueba` calcula la huella sí refresca la
 #     caché del índice (`.git/index`): `GIT_OPTIONAL_LOCKS` lo respeta `git status`, y `git
 #     diff` no. Lo stageado no cambia; evitarlo exigiría cambiar la huella.
@@ -106,6 +109,25 @@ else
                 echo "  · ${c##*/} — tareas $TAREAS_HECHAS/$TAREAS_TOTAL hechas"
             else
                 echo "  · ${c##*/} — sin lista de tareas"
+            fi
+            # Las rondas y el juez los deciden `rondas_cambio` y `juez_indicado`; aquí se pintan.
+            juez_indicado "$c"
+            if [ "$REV_N" -eq 0 ]; then
+                REV="sin rondas${PRESUPUESTO:+ · presupuesto $PRESUPUESTO}"
+            elif [ -z "$PRESUPUESTO" ]; then
+                REV="$REV_N ronda(s), sin presupuesto declarado · última $REV_ULTIMO"
+            elif [ "$REV_N" -ge "$PRESUPUESTO" ]; then
+                REV="ronda $REV_N de $PRESUPUESTO, presupuesto agotado · última $REV_ULTIMO"
+            else
+                REV="ronda $REV_N de $PRESUPUESTO · última $REV_ULTIMO"
+            fi
+            echo "      revisor: $REV"
+            if [ "$JUEZ_N" -gt 0 ]; then
+                echo "      juez: $JUEZ_N ronda(s) · última $JUEZ_ULTIMO"
+            elif [ "$JUEZ_INDICADO" = si ]; then
+                echo "      juez: indicado — $JUEZ_MOTIVO"
+            else
+                echo "      juez: no indicado — $JUEZ_MOTIVO"
             fi
         done < <(printf '%s' "$ACTIVOS")
     fi

@@ -43,7 +43,7 @@ Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 | `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
-| `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos, la firma, los duplicados y la versión del kit. Al instante y sin compilar |
+| `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
 
@@ -179,14 +179,23 @@ tareas cerradas desde entonces. El cambio se le pasa por su ruta (`rodaja.sh
 openspec/changes/<nombre>`); sin ruta usa el único activo, y con varios los nombra y para.
 
 La rodaja no empieza antes del principio de ese cambio —una marca más vieja no se usa— y no
-vuelca `openspec/changes/`, que es planificación. El principio se conoce cuando la propuesta ya
+vuelca `openspec/`, que es acuerdo: ni los cambios ni las specs que deja un archivado. Es la
+misma frontera que la firma. El principio se conoce cuando la propuesta ya
 está commiteada; mientras no lo esté, la rodaja va desde la marca. Con `--entregado <cambio>` da el cambio entero,
 planificación y ficheros nuevos sin trackear incluidos, que es lo que necesita el juez:
 `git diff main...HEAD` está vacío cuando se le invoca, porque el commit es posterior al juicio.
 
+`--revisada <cambio> <VEREDICTO>` cierra una ronda: exige el veredicto del revisor, anota
+`- Ronda N del revisor: <VEREDICTO> · acuerdo <huella>` en el `tasks.md` del cambio —o en su
+`proposal.md` si no lo lleva—, dice en qué ronda va contra el presupuesto declarado y, salvo con
+RED, mueve la marca. La huella es la del acuerdo sin la lista de tareas ni las líneas de ronda
+y de presupuesto, y es lo que usa
+`/kit-estado` para saber si el acuerdo cambió después de la primera ronda.
+
 **Límites declarados:** un fichero sin trackear aparece entero en cada rodaja hasta que se
-stagee; se repite trabajo, no se pierde. Y lo commiteado antes de que el cambio empezara no
-entra en su rodaja, lo haya revisado alguien o no.
+stagee; se repite trabajo, no se pierde. Lo commiteado antes de que el cambio empezara no
+entra en su rodaja, lo haya revisado alguien o no. Y una línea de ronda o de presupuesto escrita
+a mano con otro formato no se cuenta.
 
 ### `busca-duplicados.py` — el mismo cuerpo en dos sitios
 

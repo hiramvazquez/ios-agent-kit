@@ -108,8 +108,8 @@ reescribir el hallazgo para que encaje con la plantilla, el mismo fraude que te 
 acuerdo para que cuadre con lo entregado.
 
 **El contador no lo guardas tú**: empiezas en blanco en cada invocación. Cuenta las rondas que el
-acuerdo tenga anotadas —una línea por ronda en `tasks.md`, o al final del `proposal.md`—, no las
-que creas recordar. Si sospechas que hubo rondas sin anotar, dilo y pregunta; si quien te invoca
+acuerdo tenga anotadas —una línea `- Ronda N del juez: …` por ronda en `tasks.md`, o al final del
+`proposal.md`; las `del revisor` no son tuyas—, no las que creas recordar. Si sospechas que hubo rondas sin anotar, dilo y pregunta; si quien te invoca
 te dice otra cosa en su mensaje, manda lo anotado.
 
 Si te toca juzgar un cambio a esta sección, recuerda que tu prompt es el del plugin instalado, no

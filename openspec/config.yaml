@@ -27,10 +27,12 @@ context: |
   - Cada norma vive en un solo sitio; los demás enlazan. Un cambio de comportamiento
     toca los ficheros que cambian, no todos los que la mencionan.
 
-  Proceso de este repo, porque aquí no hay compilador ni tests y el juicio solo
-  tiene prosa que juzgar:
-  - El juez de aceptación (`/kit-acepta`) NO se invoca sobre este repositorio. La
-    prosa no converge bajo juicio: cada arreglo reescribe la norma.
+  Proceso de este repo, porque aquí no hay compilador: los scripts tienen bancos y
+  todo lo demás es prosa:
+  - El juez de aceptación (`/kit-acepta`): un cambio que toca `scripts/` pasa UNA
+    ronda, ceñida a los criterios con evidencia ejecutable —casos de banco, salida
+    de comandos—. Uno que solo toca prosa no pasa ninguna: la prosa no converge bajo
+    juicio, porque cada arreglo reescribe la norma; los scripts tienen bancos.
   - El revisor (`/kit-revisa`) da UNA ronda por cambio, y decide el owner. No hay
     segunda ronda por hallazgos de redacción.
   - Un caso de banco nace por un fallo que llegó a un proyecto real, nunca por una

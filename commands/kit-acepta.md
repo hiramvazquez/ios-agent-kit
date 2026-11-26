@@ -17,12 +17,15 @@ final, con la cabeza fresca.
 **No es un paso obligatorio**; el obligatorio antes de archivar es `/kit-revisa`. Se invoca
 **cuando nadie vaya a leer el acuerdo contra lo entregado**:
 
-- cambios grandes o que tocan varias capas —más de unos cinco ficheros—,
-- alcance que se movió al implementar,
+- cambios grandes o que tocan varias capas —más de cinco ficheros fuera de `openspec/`—,
+- alcance que se movió al implementar —el acuerdo cambió después de la primera ronda del
+  revisor—,
 - o cuando quien orquesta no es quien acordó.
 
-Cuesta una ronda entera, así que la decisión de pagarla es tuya y conviene tomarla al
-empezar, con el presupuesto de rondas de `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md` delante.
+`/kit-estado` mide los dos primeros por cada cambio activo y dice «juez indicado» con su motivo;
+el tercero no se puede medir y lo sabes tú. Cuesta una ronda entera, así que la decisión de
+pagarla sigue siendo tuya, y conviene tomarla al empezar, con el presupuesto de rondas de
+`${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md` delante.
 
 Pásale el cambio: `openspec list` para ver cuál está activo, y su carpeta en
 `openspec/changes/<nombre>/`.

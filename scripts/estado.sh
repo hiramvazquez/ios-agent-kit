@@ -170,14 +170,10 @@ fi
 
 # ── Lógica repetida ────────────────────────────────────────────────────────────────────────────
 # SIN `--tocados`: aquí se cuentan todos los grupos, también los que ningún cambio en curso toca.
-# `FUENTES` sale de `kit.conf` en un subshell, con el mismo valor por defecto que `verifica.sh`, y
-# sin `set -u`, que abortaría con cualquier variable sin definir de un `kit.conf` ajeno.
+# `FUENTES` sale de `kit.conf` con el mismo valor por defecto que `verifica.sh`.
 echo
 echo "▶ Lógica repetida, en todo el proyecto"
-FUENTES="$(set +u; FUENTES="App Sources Packages"
-           # shellcheck source=/dev/null
-           [ -f kit.conf ] && . ./kit.conf >/dev/null 2>&1
-           printf '%s' "$FUENTES")"
+FUENTES="$(valor_kitconf FUENTES "App Sources Packages")"
 # `$FUENTES` sin comillas a propósito: son varios directorios.
 RESUMEN="$(python3 "$DIR/busca-duplicados.py" $FUENTES 2>&1 | grep -E '^(✅|❌|⚠)' | sed 's/:$//')"
 if [ -z "$RESUMEN" ]; then

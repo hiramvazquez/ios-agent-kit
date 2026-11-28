@@ -56,6 +56,20 @@ recuento_tareas() {
     TAREAS_HECHAS=$((TAREAS_TOTAL - pendientes))
 }
 
+# valor_kitconf <variable> <por defecto> — imprime el valor de esa variable según el `kit.conf` de
+# la raíz, o el valor por defecto si no la define. Lo carga en un subshell y sin `set -u`, que
+# abortaría con cualquier variable sin definir de un `kit.conf` ajeno. LÍMITE DECLARADO: cargarlo
+# ejecuta código del repositorio. Lo usan quienes solo leen (`estado.sh`, `ciclo.sh`).
+valor_kitconf() {
+    (
+        set +u
+        eval "$1=\$2"
+        # shellcheck source=/dev/null
+        [ -f kit.conf ] && . ./kit.conf >/dev/null 2>&1
+        eval "printf '%s' \"\${$1}\""
+    )
+}
+
 # principio_cambio <cambio> — deja una variable puesta:
 #     SUELO  el commit ANTERIOR al que introdujo el `proposal.md` del cambio, o vacío
 #

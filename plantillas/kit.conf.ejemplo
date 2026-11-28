@@ -6,6 +6,10 @@
 # Dónde buscar duplicados. Directorios, separados por espacios.
 FUENTES="App Packages"
 
+# Dónde viven los PRDs que `/kit-ciclo` resuelve uno a uno. OPCIONAL: sin esta línea es
+# `docs/prd`. Cada `.md` de su primer nivel es un PRD.
+PRDS="docs/prd"
+
 # Qué NO cubre tu firma. OPCIONAL, en prosa, dos o tres líneas — no un ensayo. Lo que escribas
 # aquí viaja EN la firma: el informe lo imprime y `/kit-estado` dice que está declarado. Si no
 # lo declaras, el informe lo dice, que es mejor que dejar creer que no hay límites.

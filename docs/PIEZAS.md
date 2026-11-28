@@ -43,6 +43,7 @@ Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 | `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
+| `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación o aplicar uno— y lo anota en la bitácora. Se encadena con `/loop` |
 | `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
@@ -229,6 +230,26 @@ Junta en una pantalla lo que otras piezas ya deciden: el trabajo sin guardar, lo
 activos con sus tareas, el veredicto de la firma (el mismo que la puerta), si la puerta está
 instalada, los duplicados de todo el proyecto y la versión del kit. Solo lee; sale con 0
 aunque algo esté en rojo.
+
+### `ciclo.sh` — qué toca en la serie de PRDs
+
+Decide el paso siguiente de `/kit-ciclo` leyendo solo el disco. Lee los PRDs de `PRDS` y los
+cambios activos y archivados, y une cada cambio con su PRD por la línea `- PRD:` de su propuesta.
+También lee cuatro marcas de texto: la aprobación del owner, el `- En curso:` que `/kit-ciclo`
+escribe al empezar a aplicar, el aparcado y el `Depende de:` de cada PRD. Responde `propone <prd>`, `revisa-árbol`, `espera-aprobación`, `aplica <cambio>` o
+`terminado`, con lo que
+espera, lo aparcado y lo bloqueado debajo. Un cambio en curso —aprobado, sin aparcar, y con `- En curso:` o alguna
+tarea cerrada— siempre sigue antes que otro. Con
+`--aparcar <cambio>` imprime los dos comandos que lo aparcan, sacados de la misma lista de lo que
+no es código con la que mira el árbol. Solo lee, como `estado.sh`, y tiene banco.
+
+**Límites declarados:**
+- La aprobación es una línea de texto. Nada técnico impide escribirla sin el owner; lo impide
+  `/kit-ciclo`, y queda en el diff del acuerdo.
+- Las propuestas de la fase 1 se escriben contra el código de antes de aplicar las anteriores.
+  Si al aplicar hay que mover el alcance, se aparca.
+- Todo `.md` del primer nivel de `PRDS` cuenta como PRD, y `PRDS` tiene que ser una carpeta: en
+  la raíz, sale con error.
 
 ### `autocomprueba.sh` — antes de publicar el kit
 

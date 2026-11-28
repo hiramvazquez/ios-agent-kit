@@ -269,6 +269,36 @@ docs/prd/login-biometrico.md, solo la sección 2"`— y que cada cambio cite el 
 Escríbelo antes de abrir el cambio. Está fuera de `openspec/`, así que editarlo después de
 verificar cambia el árbol y la firma deja de valer.
 
+## En ciclo: una carpeta de PRDs
+
+Con varios PRDs en `docs/prd/` (o en la carpeta que diga `PRDS` en `kit.conf`), `/kit-ciclo`
+los resuelve uno a uno. Cada invocación da **un paso** —el que decide `ciclo.sh` leyendo el
+disco— y lo anota en `openspec/ciclo.md`. Para encadenarlos:
+
+```
+/loop /kit-ciclo
+```
+
+Como el estado está en disco, da igual que el contexto se compacte o que retomes en otra sesión.
+
+1. **Fase 1, propuestas.** Primero propone todos los PRDs pendientes, por orden de nombre, y
+   para con `espera-aprobación`.
+2. **Tu parte.** Repasa cada propuesta como en el paso 2, y apruébala con
+   `- Aprobado por el owner: AAAA-MM-DD` en su `proposal.md`, o pídeselo en el chat nombrando
+   los cambios. El ciclo no aprueba nada solo.
+3. **Fase 2, de uno en uno.** Aplica los aprobados con el flujo de siempre: verificar, revisar
+   con presupuesto, juez si está indicado, archivar y commit por la puerta. Al empezar uno, el
+   ciclo escribe `- En curso:` en su acuerdo, y mientras no esté archivado ni aparcado no empieza
+   otro. Un PRD con `Depende de: <otro PRD>`, en una línea propia y sin negrita, espera a que el
+   otro esté archivado.
+
+Si un cambio choca con algo que decides tú, **se aparca** y la serie sigue con el siguiente que
+no dependa de él. Lo hecho va a un stash con nombre y el motivo, al acuerdo. Qué aparca, y cómo,
+está en `/kit-ciclo`. Para desaparcarlo, borra la línea `- Aparcado:` y recupera el stash.
+
+El ciclo **no empuja ni saca versión**: al terminar tienes los commits en local y la bitácora con
+lo que pasó en cada paso.
+
 ## Lo que corre de fondo sin que nadie lo pida
 
 | hook | cuándo | qué hace |

@@ -137,6 +137,8 @@ TOCADOS="$ESTADO/.tocados"
 DUP="$(python3 "$(dirname "${BASH_SOURCE[0]}")/busca-duplicados.py" $FUENTES --tocados "$TOCADOS" 2>&1)"
 rm -f "$TOCADOS"
 case "$DUP" in
+  # Sin nada que mirar no hay verde ni lista que revisar: el aviso va tal cual.
+  *"no he mirado nada"*) INFORME="${INFORME}${DUP}"$'\n' ;;
   # Se copia el texto tal cual: la salida limpia ya trae, cuando toca, la línea de cuántos
   # grupos preexistentes quedaron fuera del reporte.
   *"sin lógica repetida"*) INFORME="${INFORME}${DUP}"$'\n' ;;

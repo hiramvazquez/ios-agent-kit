@@ -170,4 +170,190 @@ S="$(detecta "$TMP/suelo4")"
 contiene "$S" "cuerpo(s) repetido(s)"; caso $? \
     "y uno de cuatro, también"
 
+# --- Kotlin ---------------------------------------------------------------------------------
+#
+# kt <fichero> <contenido>   → un `.kt`, creando su directorio
+kt() { mkdir -p "$(dirname "$1")"; printf '%s\n' "$2" > "$1"; }
+
+# Un cuerpo de cuatro líneas, sobre los dos suelos, con el que se monta cada caso.
+CUERPO_KT='        val partes = texto.split("-").map { it.replaceFirstChar(Char::uppercase) }
+        val unido = partes.joinToString(separator = "")
+        val limpio = unido.trim().ifEmpty { "sin nombre para mostrar" }
+        return limpio'
+
+kt "$TMP/kt_copias/a/Uno.kt" "fun pascal(texto: String): String {
+$CUERPO_KT
+}"
+kt "$TMP/kt_copias/b/Dos.kt" "fun pascal(texto: String): String {
+$CUERPO_KT
+}"
+
+kt "$TMP/kt_when/A.kt" 'fun etiqueta(estado: Estado): String = when (estado) {
+    Estado.Cargando -> "Cargando los datos del servidor, un momento por favor"
+    Estado.Vacio -> "Todavía no hay nada que mostrar en esta pantalla"
+    Estado.Error -> "No se ha podido cargar: vuelve a intentarlo"
+}'
+cp "$TMP/kt_when/A.kt" "$TMP/kt_when/B.kt"
+
+kt "$TMP/kt_expr/A.kt" 'fun etiqueta(estado: Estado): String =
+    if (estado == Estado.Cargando) "Cargando los datos del servidor, un momento por favor"
+    else if (estado == Estado.Vacio) "Todavía no hay nada que mostrar en esta pantalla"
+    else "No se ha podido cargar: vuelve a intentarlo"'
+cp "$TMP/kt_expr/A.kt" "$TMP/kt_expr/B.kt"
+
+kt "$TMP/kt_compose/A.kt" "@Composable
+fun Cabecera(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+) {
+$CUERPO_KT
+}"
+cp "$TMP/kt_compose/A.kt" "$TMP/kt_compose/B.kt"
+
+# Con un método con cuerpo DENTRO, antes del abstracto: un extractor que tomara el `(` de dentro
+# leería ese cuerpo dos veces —una como «interface Validador…» y otra como su método— y el grupo
+# saldría con cuatro copias en vez de dos.
+kt "$TMP/kt_fun_interface/A.kt" "fun interface Foo { fun bar(x: Int): Int }
+
+fun interface Validador {
+    fun describe(texto: String): String {
+$CUERPO_KT
+    }
+    fun valida(x: Int): Boolean
+}"
+cp "$TMP/kt_fun_interface/A.kt" "$TMP/kt_fun_interface/B.kt"
+
+kt "$TMP/kt_actual/androidMain/Plataforma.kt" "actual fun nombre(texto: String): String {
+$CUERPO_KT
+}"
+kt "$TMP/kt_actual/iosMain/Plataforma.kt" "actual fun nombre(texto: String): String {
+$CUERPO_KT
+}"
+
+kt "$TMP/kt_generado/src/Real.kt" "fun pascal(texto: String): String {
+$CUERPO_KT
+}"
+for g in build .gradle .kotlin; do kt "$TMP/kt_generado/$g/gen/Copia.kt" "$(cat "$TMP/kt_generado/src/Real.kt")"; done
+
+kt "$TMP/kt_ext_propio/Carrito.kt" 'class Carrito(val lineas: List<Int>)'
+for n in Uno Dos Tres; do kt "$TMP/kt_ext_propio/$n.kt" "fun Carrito.total$n(): Int = lineas.sum()"; done
+for n in Uno Dos Tres; do kt "$TMP/kt_ext_ajeno/$n.kt" "fun Modifier.borde$n(): Modifier = this
+fun String.limpio$n(): String = trim()"; done
+
+mkdir -p "$TMP/kt_mezcla"
+printf 'func pascal(texto: String) -> String {\n%s\n}\n' "$CUERPO_KT" > "$TMP/kt_mezcla/A.swift"
+kt "$TMP/kt_mezcla/B.kt" "fun pascal(texto: String): String {
+$CUERPO_KT
+}"
+
+kt "$TMP/kt_limpio/Solo.kt" "fun pascal(texto: String): String {
+$CUERPO_KT
+}"
+cuerpo_largo "$TMP/kt_limpio/Solo.swift" describeError
+
+kt "$TMP/kt_test/a/ListaTest.kt" "class ListaTest {
+    @Test
+    fun \`user's list, when empty (no data), shows a message\`() = runTest {
+$CUERPO_KT
+    }
+}"
+cp "$TMP/kt_test/a/ListaTest.kt" "$TMP/kt_test/OtraListaTest.kt"
+
+kt "$TMP/kt_get/A.kt" "class Fuente : Proveedor<String> {
+    override fun get() {
+$CUERPO_KT
+    }
+}"
+kt "$TMP/kt_get/B.kt" "$(cat "$TMP/kt_get/A.kt")"
+
+kt "$TMP/kt_get_comentado/A.kt" "class Resumen(val texto: String) {
+    val total: String
+        // Se recalcula en cada lectura.
+        get() {
+$CUERPO_KT
+        }
+}"
+kt "$TMP/kt_get_comentado/B.kt" "$(cat "$TMP/kt_get_comentado/A.kt")"
+
+kt "$TMP/kt_get_reified/A.kt" "class Caja {
+    inline fun <reified T> get() {
+$CUERPO_KT
+    }
+}"
+kt "$TMP/kt_get_reified/B.kt" "$(cat "$TMP/kt_get_reified/A.kt")"
+
+mkdir -p "$TMP/nada/docs"; echo "# sin código" > "$TMP/nada/docs/README.md"
+
+echo "▶ Kotlin"
+
+S="$(detecta "$TMP/kt_copias")"
+contiene "$S" "cuerpo(s) repetido(s)" && contiene "$S" "Uno.kt" && contiene "$S" "Dos.kt"; caso $? \
+    "dos .kt con el mismo cuerpo: lo reporta y nombra las dos copias"
+
+S="$(detecta "$TMP/kt_when")"
+contiene "$S" "cuerpo(s) repetido(s)" && contiene "$S" "etiqueta()"; caso $? \
+    "una «= when (…) {» copiada: se ve, porque abre llave en la línea de su paréntesis"
+
+S="$(detecta "$TMP/kt_expr")"
+contiene "$S" "sin lógica repetida"; caso $? \
+    "una «= expresión» sin llave no tiene cuerpo para el detector: el límite declarado"
+
+S="$(detecta "$TMP/kt_compose")"
+contiene "$S" "cuerpo(s) repetido(s)" && contiene "$S" "Cabecera()"; caso $? \
+    "una @Composable con los parámetros en varias líneas: se ve"
+
+S="$(detecta "$TMP/kt_fun_interface")"
+contiene "$S" "2 copias" && contiene "$S" "A.kt:4  describe()" && ! contiene "$S" "4 copias" \
+    && ! contiene "$S" "bar()" && ! contiene "$S" "valida()" && ! contiene "$S" "interface"; caso $? \
+    "una «fun interface» no se toma por función: el paréntesis de su método no cuenta"
+
+S="$(detecta "$TMP/kt_actual")"
+contiene "$S" "cuerpo(s) repetido(s)" && contiene "$S" "todas son \`actual\`"; caso $? \
+    "dos «actual» iguales en androidMain e iosMain: grupo, con la nota de actual"
+
+S="$(detecta "$TMP/kt_generado")"
+contiene "$S" "sin lógica repetida"; caso $? \
+    "las copias bajo build/, .gradle/ y .kotlin/ no cuentan"
+
+S="$(detecta "$TMP/kt_ext_propio")"
+contiene "$S" "extensiones de Carrito — 3 ficheros"; caso $? \
+    "un tipo del proyecto extendido desde tres ficheros: avisa"
+
+S="$(detecta "$TMP/kt_ext_ajeno")"
+contiene "$S" "sin lógica repetida" && ! contiene "$S" "Modifier" && ! contiene "$S" "String —"; caso $? \
+    "extensiones de Modifier y String desde tres ficheros: no avisa"
+
+S="$(detecta "$TMP/kt_mezcla")"
+contiene "$S" "sin lógica repetida"; caso $? \
+    "el mismo texto en Swift y en Kotlin no forma grupo"
+
+S="$(detecta "$TMP/kt_limpio")"
+S2="$(detecta "$TMP/kt_limpio" --tocados "$TMP/tocados-ajeno.txt")"
+contiene "$S" "en 2 ficheros (1 Swift · 1 Kotlin)" \
+    && contiene "$S2" "(2 ficheros mirados: 1 Swift · 1 Kotlin)"; caso $? \
+    "la línea limpia dice cuántos ficheros miró de cada lenguaje"
+
+S="$(detecta "$TMP/kt_test")"
+contiene "$S" "cuerpo(s) repetido(s)" && contiene "$S" "shows a message()"; caso $? \
+    "un test con nombre entre comillas invertidas, con espacios, coma, paréntesis y apóstrofo: se ve"
+
+S="$(detecta "$TMP/kt_get")"
+contiene "$S" "2 copias" && ! contiene "$S" "4 copias"; caso $? \
+    "una «override fun get()» copiada sale con sus dos copias, no con cuatro"
+
+S="$(detecta "$TMP/kt_get_comentado")"
+contiene "$S" "cuerpo(s) repetido(s)" && contiene "$S" "2 copias"; caso $? \
+    "un getter con un comentario terminado en punto encima: se ve, con sus dos copias"
+
+S="$(detecta "$TMP/kt_get_reified")"
+contiene "$S" "2 copias" && ! contiene "$S" "4 copias"; caso $? \
+    "una «inline fun <reified T> get()» copiada sale con sus dos copias, no con cuatro"
+
+echo "▶ sin nada que mirar, no hay verde"
+
+S="$(detecta "$TMP/nada")"; RC="$(cd "$TMP/nada" && python3 "$DETECTOR" . >/dev/null 2>&1; echo $?)"
+contiene "$S" "no he mirado nada" && ! contiene "$S" "✅" && [ "$RC" = 3 ]; caso $? \
+    "sin ningún .swift ni .kt: lo dice, sin ✅, y sale con 3"
+
 resumen "el detector" "el-kit-se-aplica-a-si-mismo"

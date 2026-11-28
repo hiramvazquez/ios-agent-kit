@@ -180,7 +180,8 @@ if [ -z "$RESUMEN" ]; then
     echo "  no reconozco el resumen del detector: /kit-duplicados lo corre entero"
 else
     printf '%s\n' "$RESUMEN" | sed 's/^/  /'
-    case "$RESUMEN" in *"❌"*|*"⚠"*) echo "  → la lista, con /kit-duplicados" ;; esac
+    # Sin nada que mirar no hay lista: el aviso ya dice lo que pasa.
+    case "$RESUMEN" in *"no he mirado nada"*) ;; *"❌"*|*"⚠"*) echo "  → la lista, con /kit-duplicados" ;; esac
 fi
 
 # ── Versión del kit ────────────────────────────────────────────────────────────────────────────

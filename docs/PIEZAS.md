@@ -200,16 +200,34 @@ a mano con otro formato no se cuenta.
 
 ### `busca-duplicados.py` — el mismo cuerpo en dos sitios
 
-Extrae cada `func`/`var` con cuerpo, lo normaliza (fuera comentarios y espacios) y agrupa
-por huella. Dos cuerpos idénticos en **ficheros distintos** son un duplicado; en el mismo
-fichero, no (sobrecargas legítimas). Un fichero real cuenta una vez aunque se llegue a él por
-dos rutas: un symlink no es una copia. Ignora cuerpos de menos de 3 líneas o 60 caracteres
-normalizados; por debajo de eso, coincidir es normal. Aparte, agrupa las `extension` del mismo
-tipo declaradas en 3+ ficheros, que es la forma que toma el problema antes de que los cuerpos
-sean idénticos.
+Extrae cada cuerpo de función, lo normaliza (fuera comentarios y espacios) y agrupa por huella.
+Dos cuerpos idénticos en **ficheros distintos** son un duplicado; en el mismo fichero, no
+(sobrecargas legítimas). Un fichero real cuenta una vez aunque se llegue a él por dos rutas: un
+symlink no es una copia. Ignora cuerpos de menos de 3 líneas o 60 caracteres normalizados; por
+debajo de eso, coincidir es normal.
+
+Lee dos lenguajes, y no los mezcla, porque una copia Swift↔Kotlin no se puede extraer a una
+función común:
+- **Swift** (`.swift`): cada `func`/`var` con cuerpo.
+- **Kotlin** (`.kt`): cada `fun` con cuerpo entre llaves, con receptor o sin él y con la firma en
+  una o en varias líneas; también la `= …` que abre la llave en la línea de su `)`, como
+  `= when (…) {`, y los getters `get() {`. Dos `actual` iguales salen como un grupo más, con una
+  nota: suelen pedir `commonMain` o un source set intermedio.
+
+No recorre `.build/`, `build/`, `.gradle/`, `.kotlin/` ni los `checkouts`. La línea limpia dice
+cuántos ficheros miró de cada lenguaje, y **sin ninguno que mirar no da verde**: avisa de que no
+ha mirado nada y sale con 3.
+
+Aparte, agrupa las extensiones del mismo tipo declaradas en 3+ ficheros, que es la forma que
+toma el problema antes de que los cuerpos sean idénticos. En Swift cuenta `extension X` de
+cualquier tipo; en Kotlin, solo las funciones de extensión de un tipo declarado en las propias
+fuentes, porque extender `String`, `Modifier` o `Flow` desde muchos ficheros es lo normal.
 
 **No hace:** detección semántica. Dos funciones que hacen lo mismo escritas distinto no se
-parecen para él.
+parecen para él. Tampoco ve una `fun` que no abre llave en la línea de su `)` —una `= expresión`,
+o la `{` en la línea siguiente—, ni lee los `.kts` de Gradle. Un paréntesis o una llave dentro de
+un string de la firma puede desviarlo, y una llamada `x.get() { … }` con lambda se lee como un
+getter.
 
 **Mide el texto del cuerpo**, y hay que saberlo antes de escribir un criterio de aceptación
 sobre él: si extraes una constante en las dos copias, las dos cambian igual, siguen siendo

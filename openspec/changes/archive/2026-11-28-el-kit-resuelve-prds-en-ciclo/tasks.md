@@ -147,3 +147,21 @@
 - Presupuesto del revisor: 3 rondas · decisión del owner, 2026-11-28: arreglar la ronda 2 en su causa y pagar una tercera
 - Ronda 3 del revisor: AMBER · acuerdo 6e50930a
 - Ronda 1 del juez: DEVUELTO · comportamiento: no
+
+## Revisión posterior al archivo (2026-11-28)
+
+- **Alcance:** `867e1f9..446f0a1`, sin `openspec/`, 49 líneas en 6 ficheros. Es lo que entró
+  después de la marca de la ronda 3: los arreglos de prosa de esa ronda, los del juez y `PRDS` en el
+  `kit.conf` del kit (`446f0a1`). La pidió el owner, aparte del cambio siguiente.
+- **Veredicto: AMBER.**
+  - `ciclo.sh` con `cambio_activo` da la misma salida y el mismo código de salida que la versión
+    marcada, en 32 ejecuciones.
+  - El banco pasa los 12 casos con bash 5 y con `/bin/bash` 3.2, y el caso nuevo pone en rojo al
+    mutante que propone siempre el primer PRD.
+  - `PRDS="openspec/prd"` funciona, también al aparcar desde un subdirectorio.
+- **Pendiente, sin hacer:** en `commands/kit-ciclo.md:59-60`, el `git log -- openspec/ciclo.md` del
+  resumen de `terminado` sale vacío, con código 0, si se lanza desde un subdirectorio. El arreglo es
+  `-- ':(top)openspec/ciclo.md'`, y va fuera de este cambio ya archivado.
+- **Observación del proceso, sin arreglo propuesto porque ha pasado una vez:** estas líneas llegaron
+  al archivo sin revisar, porque eran arreglos posteriores a la última marca. Salieron a la luz porque
+  la rodaja del cambio siguiente las arrastró, y la marca de ese cambio pasó por encima de ellas.

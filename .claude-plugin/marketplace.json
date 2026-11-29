@@ -6,7 +6,7 @@
     {
       "name": "ios-agent-kit",
       "source": "./",
-      "description": "OpenSpec + aceptación + revisión + verificación firmada, para proyectos iOS."
+      "description": "OpenSpec + aceptación + revisión + verificación firmada, para proyectos iOS (Swift) y Kotlin Multiplatform (Gradle)."
     }
   ]
 }

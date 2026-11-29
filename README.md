@@ -1,6 +1,7 @@
 # iOS Agent Kit
 
-Trabajo con agentes sobre proyectos iOS, sin que el andamiaje se coma el proyecto.
+Trabajo con agentes sobre proyectos iOS (Swift) y Kotlin Multiplatform (Gradle), sin que el
+andamiaje se coma el proyecto.
 
 Se apoya en [OpenSpec](https://github.com/Fission-AI/OpenSpec) para acordar qué se va a
 construir **antes** de construirlo, y le añade lo que OpenSpec no trae y que en la práctica
@@ -104,6 +105,7 @@ pasar. `LIMITES` viaja en la firma: lo lee quien mira el verde.
 | `agents/aceptacion.md` | juez de aceptación |
 | `agents/reviewer.md` | revisor de corrección |
 | `skills/swift-swiftui/` | reglas de Swift/SwiftUI, adaptadas de [SwiftAgents](https://github.com/twostraws/SwiftAgents) de Paul Hudson, con las que exigen iOS 26 marcadas aparte |
+| `skills/kotlin-compose/` | reglas de Kotlin, KMP y Compose Multiplatform, resumidas de las guías oficiales y cada una con su enlace, con las que dependen de Android marcadas aparte |
 | `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-estado`, `/kit-ciclo` |
 | `hooks/hooks.json` | dos hooks: el que inyecta el acuerdo en cada turno y el que lo reinyecta tras compactar. La puerta de commit no es un hook de Claude Code: es un hook `pre-commit` de git que instala `/kit-verifica` |
 | `scripts/` | lo que ejecutan los hooks y los comandos, dos libs compartidas, y los bancos de pruebas `verifica-*.sh` |
@@ -158,7 +160,10 @@ arregla en su causa y restando: no es motivo para un fichero nuevo».
 
 - Claude Code
 - Node (para el CLI de OpenSpec)
-- Un proyecto iOS con git
+- Un proyecto iOS (Swift) o Kotlin Multiplatform (Gradle), con git
+
+En un proyecto Gradle, hoy, `/kit-init` solo descubre paquetes Swift y la firma no dice con qué
+JDK ni Gradle se verificó: el `kit.conf` se escribe a mano.
 
 ## Licencia
 

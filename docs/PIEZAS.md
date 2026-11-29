@@ -299,7 +299,10 @@ que cace los demás. Y en el sandbox del eval `git` no arranca en macOS, así qu
 falla y el revisor reconstruye el diff leyendo los ficheros: lo que se prueba es su juicio, no
 la rodaja, que tiene su propio banco.
 
-## Skill
+## Skills
+
+Una por lenguaje, y su descripción dice a qué ficheros aplica: con un `.kt` no se carga la de Swift,
+ni con un `.swift` la de Kotlin.
 
 ### `swift-swiftui`
 
@@ -309,6 +312,16 @@ en un proyecto que despliega en 17 empuja al agente hacia APIs que no compilan. 
 barandilla para el código que se escriba a partir de ahora, no una lista de deuda. **La regla
 que se cumple sola es la que está mecanizada**: el compilador, SwiftLint y el linter de
 arquitectura hacen más que cualquier skill.
+
+### `kotlin-compose`
+
+Reglas de Kotlin, Kotlin Multiplatform y Compose Multiplatform, **cada una resumida de una guía
+oficial y con el enlace a su sección**: las convenciones de Kotlin y las páginas de KMP de
+kotlinlang.org, las buenas prácticas de corrutinas y de Compose de developer.android.com, y las
+guías de API de Compose de androidx. De las de Android solo entra lo que también vale en Compose
+Multiplatform, y lo que depende del `ViewModel` de Android va aparte. Si una regla y su guía
+discrepan, manda la guía. Las mismas dos precedencias que `swift-swiftui`: las reglas del proyecto
+por encima, y el linter, si lo hay, en verde.
 
 ## Coste
 

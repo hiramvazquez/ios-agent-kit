@@ -138,10 +138,8 @@ acabó la revisión anterior —con un objeto de `git stash create`, sin tocar t
 enseña lo que hay desde ahí. La primera rodaja siempre es la más grande; si una pasa de 400
 líneas, el script avisa de que se está revisando tarde.
 
-Con un matiz: en SwiftPM la unidad que compila es el target, y una rodaja que no compila no
-se puede verificar ni revisar. Creando código nuevo, la primera rodaja es «la feature entera
-compilando»; modificando código existente sí se trocea fino. **La rodaja la define el
-compilador, no `tasks.md`.**
+Con un matiz, que fija el revisor en [`agents/reviewer.md`](../agents/reviewer.md): **la rodaja
+la define el compilador, no `tasks.md`.**
 
 ## 6. El juez de aceptación — *¿es lo acordado?* · opcional
 

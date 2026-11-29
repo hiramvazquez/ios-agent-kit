@@ -20,3 +20,8 @@
 - resultado: archivado
 - rondas: revisor 1 (AMBER: tres enlaces a la sección vecina y tres reglas más tajantes que su guía; arreglado en `SKILL.md`, que es prosa) · juez 0 (no toca `scripts/`)
 - nota: la versión no sube en F, por decisión del owner: la sube B, que es ahora el último de la serie y espera al esqueleto de la app KMP (su tarea 4.0); el README dice lo que en Gradle aún falta hasta B
+
+## 2026-11-28 20:13 · aplica · openspec/prd/kmp-gradle.md → el-kit-arranca-en-un-repo-gradle
+- resultado: archivado
+- rondas: revisor 2 (AMBER, AMBER; presupuesto 1 → 2, por decisión del owner: el falso aviso de JDK con `/usr/bin/java` se arregló en el código, y el `includeBuild` de Groovy en la prosa de `/kit-init`) · juez 1 (ACEPTADO)
+- nota: con este, el PRD `openspec/prd/kmp-gradle.md` queda resuelto; `plugin.json` va en 2.6.0, sin publicar: el push lo decide el owner; la prueba real de `/kit-init` dejó ValetLavanderia con lo escrito stageado y sin commitear

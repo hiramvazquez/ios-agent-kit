@@ -1,7 +1,8 @@
 # kit.conf — el ÚNICO fichero que el kit necesita de tu proyecto.
 #
 # Lo lee `verifica.sh` del plugin. Define tres cosas: qué significa "verificado" aquí, dónde
-# vive el código Swift, y qué NO cubre tu firma.
+# vive el código, y qué NO cubre tu firma. Lo de arriba es para un proyecto Swift; para uno
+# Kotlin Multiplatform (Gradle), el bloque KMP del final.
 
 # Dónde buscar duplicados. Directorios, separados por espacios.
 FUENTES="App Packages"
@@ -54,3 +55,26 @@ verificaciones() {
     # Cuando dejes algo fuera, ponlo en `LIMITES`, arriba — no en un comentario como este: un
     # comentario no viaja a la firma, y alguien creerá que un cambio de UI está cubierto.
 }
+
+#>>> KMP (Gradle): en lugar del FUENTES, el LIMITES y el verificaciones() de arriba.
+## Se descomenta con  sed '/^#>>> KMP/,/^#<<< KMP/s/^# //'  y se ponen los módulos que
+## declara tu settings.gradle.kts. Lo de ## es explicación: queda como comentario.
+##
+## JAVA_HOME, fijado aquí y no heredado del shell: una sesión de Claude Code no carga tu
+## .zshrc, y gradlew usaría entonces el java del PATH. Es también el JDK que nombra la firma.
+## ANDROID_HOME no hace falta si tu local.properties dice dónde está el SDK.
+# export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+#
+# FUENTES="shared androidApp iosApp"
+#
+# LIMITES="- La app de iOS (iosApp) no se compila en esta firma: la construye Xcode.
+# - Los tests instrumentados y los de UI van en CI."
+#
+## Cada tarea de Gradle, en su paso. allTests corre los tests de shared en todos sus targets,
+## el simulador de iOS incluido; si shared declara jvm(), :shared:jvmTest es lo rápido.
+# verificaciones() {
+#     paso "shared · tests"       ./gradlew :shared:allTests
+#     paso "androidApp · build"   ./gradlew :androidApp:assembleDebug
+#     paso "lint"                 ./gradlew lint
+# }
+#<<< KMP

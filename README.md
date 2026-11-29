@@ -162,9 +162,6 @@ arregla en su causa y restando: no es motivo para un fichero nuevo».
 - Node (para el CLI de OpenSpec)
 - Un proyecto iOS (Swift) o Kotlin Multiplatform (Gradle), con git
 
-En un proyecto Gradle, hoy, `/kit-init` solo descubre paquetes Swift y la firma no dice con qué
-JDK ni Gradle se verificó: el `kit.conf` se escribe a mano.
-
 ## Licencia
 
 MIT

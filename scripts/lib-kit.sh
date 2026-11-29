@@ -395,7 +395,9 @@ indice_divergente() {
 }
 
 # toolchain — imprime en UNA línea con qué se ha verificado: el `swift` del PATH, el Xcode
-# seleccionado, y un aviso si el swift del PATH no es el que expone `xcrun`.
+# seleccionado, y un aviso si el swift del PATH no es el que expone `xcrun`. En un repositorio
+# Gradle (`gradlew` o el wrapper en la raíz), además el JDK, el Gradle del wrapper y el Kotlin del
+# catálogo de versiones: `toolchain_gradle`.
 #
 # «Verificado» solo puede significar «verificado con el toolchain de esta máquina»; esto
 # dice cuál. La divergencia se AVISA, no se bloquea: hay proyectos que usan un toolchain de
@@ -405,7 +407,7 @@ indice_divergente() {
 # LÍMITE DECLARADO: describe el entorno, no lo valida. Si no hay nada que interrogar dice «no
 # identificado» y sale con 0: el kit se usa en repositorios sin Xcode.
 toolchain() {
-    local swift_path="" swift_xcrun="" xcode="" linea=""
+    local swift_path="" swift_xcrun="" xcode="" linea="" avisos=""
 
     command -v swift >/dev/null 2>&1 && swift_path="$(version_swift swift)"
     command -v xcrun >/dev/null 2>&1 && swift_xcrun="$(version_swift xcrun swift)"
@@ -419,10 +421,88 @@ toolchain() {
     [ -n "$xcode" ] && linea="${linea:+$linea · }Xcode $xcode"
 
     if [ -n "$swift_path" ] && [ -n "$swift_xcrun" ] && [ "$swift_path" != "$swift_xcrun" ]; then
-        linea="$linea · OJO: el swift del PATH ($swift_path) NO es el de Xcode ($swift_xcrun)"
+        avisos="OJO: el swift del PATH ($swift_path) NO es el de Xcode ($swift_xcrun)"
     fi
 
+    # Los avisos, al final: así la línea de un repositorio sin Gradle es la de siempre.
+    if [ -e gradlew ] || [ -f gradle/wrapper/gradle-wrapper.properties ]; then
+        toolchain_gradle
+        linea="${linea:+$linea · }$TC_GRADLE"
+        [ -n "$TC_AVISO" ] && avisos="${avisos:+$avisos · }$TC_AVISO"
+    fi
+    [ -n "$avisos" ] && linea="${linea:+$linea · }$avisos"
+
     printf '%s\n' "${linea:-no identificado}"
+}
+
+# toolchain_gradle — deja dos variables puestas, desde la raíz del repositorio:
+#     TC_GRADLE  «JDK 21.0.13 (JAVA_HOME) · Gradle 8.10.2 · Kotlin 2.1.0»; lo que no se lee, no sale
+#     TC_AVISO   el aviso si el JDK de JAVA_HOME no es el del PATH, o vacío
+#
+# Todo sale de ficheros: no ejecuta `gradlew` ni `java`, que arrancan un daemon o una JVM. El JDK,
+# en el orden de `gradlew`: el de `JAVA_HOME` si está definido, si no el `java` del PATH, siguiendo
+# sus enlaces hasta el `release` de su JDK. El `/usr/bin/java` de macOS no es un JDK sino un
+# lanzador: ejecuta el de `JAVA_HOME` si está definido y, si no, el que elige
+# `/usr/libexec/java_home`. Se hace lo mismo que él, sin arrancar nada.
+#
+# LÍMITE DECLARADO: el JDK que nombra puede no ser el que compila, porque `org.gradle.java.home` y
+# `jvmToolchain` eligen otro sin que se vea desde fuera de Gradle. Y solo lee la `distributionUrl`
+# del wrapper y un `kotlin = "<versión>"` en `[versions]`: otro formato no se nombra.
+toolchain_gradle() {
+    local home="" jdk_home="" jdk_path="" java="" gradle="" kotlin=""
+    TC_GRADLE="" TC_AVISO=""
+
+    [ -n "${JAVA_HOME:-}" ] && jdk_home="$(version_jdk "$JAVA_HOME")"
+    if command -v java >/dev/null 2>&1; then
+        java="$(sigue_enlaces "$(command -v java)")"
+        if [ "$java" = /usr/bin/java ] && [ -n "${JAVA_HOME:-}" ]; then
+            home="$JAVA_HOME"
+        elif [ "$java" = /usr/bin/java ]; then
+            home="$(/usr/libexec/java_home 2>/dev/null)"
+        else
+            home="$(dirname "$(dirname "$java")")"
+        fi
+        [ -n "$home" ] && jdk_path="$(version_jdk "$home")"
+    fi
+
+    if [ -n "${JAVA_HOME:-}" ]; then
+        TC_GRADLE="JDK ${jdk_home:-sin identificar} (JAVA_HOME)"
+        [ -n "$jdk_home" ] && [ -n "$jdk_path" ] && [ "$jdk_home" != "$jdk_path" ] \
+            && TC_AVISO="OJO: el JDK de JAVA_HOME ($jdk_home) no es el del PATH ($jdk_path)"
+    elif [ -n "$jdk_path" ]; then
+        TC_GRADLE="JDK $jdk_path (PATH)"
+    else
+        TC_GRADLE="JDK sin identificar"
+    fi
+
+    [ -f gradle/wrapper/gradle-wrapper.properties ] && gradle="$(sed -nE \
+        's/^distributionUrl=.*gradle-(.+)-(bin|all)\.zip[[:space:]]*$/\1/p' \
+        gradle/wrapper/gradle-wrapper.properties | head -1)"
+    [ -f gradle/libs.versions.toml ] && kotlin="$(awk '
+        /^[[:space:]]*\[/ { dentro = ($0 ~ /^[[:space:]]*\[versions\][[:space:]]*$/); next }
+        dentro && /^[[:space:]]*kotlin[[:space:]]*=[[:space:]]*"[^"]+"/ {
+            sub(/^[^"]*"/, ""); sub(/".*$/, ""); print; exit }' gradle/libs.versions.toml)"
+    [ -n "$gradle" ] && TC_GRADLE="$TC_GRADLE · Gradle $gradle"
+    [ -n "$kotlin" ] && TC_GRADLE="$TC_GRADLE · Kotlin $kotlin"
+    return 0
+}
+
+# version_jdk <directorio del JDK> — el `JAVA_VERSION` de su fichero `release`, o vacío.
+version_jdk() {
+    [ -f "$1/release" ] || return 0
+    sed -n 's/^JAVA_VERSION="\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' "$1/release" | head -1
+}
+
+# sigue_enlaces <ruta> — la ruta del fichero al que lleva, enlace a enlace. Sin `readlink -f`,
+# que el macOS de antes de 12.3 no trae; con tope, por si un enlace da la vuelta.
+sigue_enlaces() {
+    local f="$1" destino n=0
+    while [ -L "$f" ] && [ "$n" -lt 40 ]; do
+        destino="$(readlink "$f")"
+        case "$destino" in /*) f="$destino" ;; *) f="$(dirname "$f")/$destino" ;; esac
+        n=$((n + 1))
+    done
+    printf '%s\n' "$f"
 }
 
 # version_swift <orden…> — la versión de Swift que anuncia esa orden, o vacío.

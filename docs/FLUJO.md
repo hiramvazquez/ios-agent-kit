@@ -101,7 +101,8 @@ delante otra vez, corto. Dos reglas que ese recordatorio repite:
 
 Corre lo que diga tu `kit.conf`, pasa el detector de duplicados, y firma el resultado contra
 el `sha256` del árbol que acaba de verificar. La firma vive en `.agent-kit/verificacion.txt`,
-fuera de git, y dice **con qué** se verificó —`toolchain: Swift 6.4 · Xcode 27.0`— y **qué no
+fuera de git, y dice **con qué** se verificó —`toolchain: Swift 6.4 · Xcode 27.0`, y en un
+proyecto Gradle también `JDK 21.0.13 (JAVA_HOME) · Gradle 9.6.1 · Kotlin 2.4.10`— y **qué no
 cubre**, si tu `kit.conf` lo declara en `LIMITES`. Un verde no significa «esto pasa»,
 significa «esto pasó aquí».
 

@@ -1,0 +1,49 @@
+## Purpose
+
+Que `/kit-init` deje un proyecto listo para el kit mirando lo que hay en él —Swift o Gradle—, y
+que las plantillas den un punto de partida para los dos, sin que la primera firma salga en rojo por
+algo que el propio build genera.
+
+## ADDED Requirements
+
+### Requirement: `/kit-init` reconoce un repositorio Gradle
+
+`/kit-init` SHALL detectar un repositorio Gradle por `settings.gradle`, `settings.gradle.kts` o
+`gradlew`, SHALL listar los módulos que declara `settings`, y SHALL escribir un `kit.conf` con pasos
+de Gradle, a partir del bloque KMP de la plantilla. En ese `kit.conf` NO SHALL haber pasos de
+SwiftPM, salvo que el repositorio tenga además paquetes Swift.
+
+#### Scenario: Una app KMP
+
+- **WHEN** se corre `/kit-init` sobre un repositorio con `settings.gradle.kts`
+- **THEN** el `kit.conf` que escribe no contiene `swift build`
+- **AND** termina con `/kit-verifica` en verde
+
+### Requirement: Lo que Gradle genera se ignora antes de la primera firma
+
+En un repositorio Gradle, `/kit-init` SHALL asegurar en `.gitignore` las rutas que Gradle genera
+—`build/`, `.gradle/`, `.kotlin/` y `local.properties`— antes de verificar, sin duplicar las que ya
+estén.
+
+#### Scenario: Un .gitignore sin las rutas de Gradle
+
+- **WHEN** el `.gitignore` del repositorio no las cubre
+- **THEN** después de `/kit-init` las cubre, y la primera firma no sale en rojo por un fichero
+  generado
+
+### Requirement: Las plantillas sirven para Swift y para KMP
+
+`plantillas/kit.conf.ejemplo` SHALL traer un bloque KMP comentado: `JAVA_HOME` fijado en vez de
+heredado del shell, tests del código compartido, build de Android, lint, `FUENTES` y un `LIMITES`
+propio de KMP. `plantillas/openspec-config.yaml.ejemplo` SHALL tener un contexto que no dependa del
+lenguaje.
+
+#### Scenario: El bloque KMP, descomentado
+
+- **WHEN** se descomenta el bloque KMP de `kit.conf.ejemplo`
+- **THEN** el fichero pasa `bash -n`
+
+#### Scenario: Una configuración de OpenSpec neutra
+
+- **WHEN** se busca Swift, SPM o Xcode en `openspec-config.yaml.ejemplo`
+- **THEN** no aparece

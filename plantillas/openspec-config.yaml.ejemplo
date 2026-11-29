@@ -6,9 +6,9 @@ context: |
   Keep OpenSpec structural headings and SHALL/MUST keywords in English.
 
   # RELLENA ESTO. Es lo que el agente lee antes de proponer nada.
-  Proyecto: <una o dos frases: qué es, qué plataforma, deployment target>.
-  Módulos: <dónde vive la lógica, dónde la UI, qué paquetes hay>.
-  Reglas que mandan: <AGENTS.md, .archlint.yml, .swiftlint.yml… si existen, cítalos>.
+  Proyecto: <una o dos frases: qué es, en qué plataformas, desde qué versión de cada una>.
+  Módulos: <dónde vive la lógica, dónde la UI, qué paquetes o módulos hay>.
+  Reglas que mandan: <AGENTS.md y la configuración de tus linters, si existen: cítalos>.
   Verificación: `/kit-verifica` (definida en kit.conf).
 
 rules:

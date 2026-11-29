@@ -194,6 +194,70 @@ caso $? "y avisa sin bloquear: la verificación sigue firmando" \
 contiene "$(cat "$TMP/verde/.agent-kit/verificacion.txt")" "OJO: el swift del PATH"
 caso $? "y la firma se lo queda, no solo la salida"
 
+echo "▶ en un repositorio Gradle, la firma nombra JDK, Gradle y Kotlin sin ejecutar nada"
+
+# Dos JDK de juguete: un `release` con su versión y un `java` que deja un testigo si alguien lo
+# ejecuta. Al del 26 se llega por un enlace relativo, que es como Homebrew pone su `java`, y a
+# otra profundidad que el repositorio: resuelto contra el directorio de trabajo, y no contra el
+# del enlace, llevaría a otro sitio.
+jdk() {   # jdk <nombre> <versión>
+    mkdir -p "$TMP/$1/bin"
+    printf 'JAVA_VERSION="%s"\nIMPLEMENTOR="banco"\n' "$2" > "$TMP/$1/release"
+    printf '#!/bin/sh\ntouch "%s"\n' "$TMP/testigo_java_$1" > "$TMP/$1/bin/java"; chmod +x "$TMP/$1/bin/java"
+}
+jdk jdk21 21.0.13; jdk jdk26 26.0.2
+mkdir -p "$TMP/enlaces/bin"; ln -s ../../jdk26/bin/java "$TMP/enlaces/bin/java"
+
+repo_base gradle_kmp no; conf gradle_kmp 0
+printf '#!/bin/sh\ntouch "%s"\n' "$TMP/testigo_gradlew" > "$TMP/gradle_kmp/gradlew"; chmod +x "$TMP/gradle_kmp/gradlew"
+mkdir -p "$TMP/gradle_kmp/gradle/wrapper"
+printf 'distributionBase=GRADLE_USER_HOME\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.10.2-bin.zip\n' \
+    > "$TMP/gradle_kmp/gradle/wrapper/gradle-wrapper.properties"
+printf '[versions]\nagp = "8.7.0"\nkotlin = "2.1.0"\n\n[libraries]\nkotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }\n' \
+    > "$TMP/gradle_kmp/gradle/libs.versions.toml"
+
+# tc <repo> <JAVA_HOME> <PATH> → la línea del toolchain de la firma. La salida y el código de
+# verifica.sh quedan en tc.out y tc.rc: una variable no sobreviviría a la sustitución de comandos.
+tc() {
+    ( cd "$TMP/$1" && HOME="$TMP/home" JAVA_HOME="$2" PATH="$3" bash "$VER" >"$TMP/tc.out" 2>&1; echo $? > "$TMP/tc.rc" )
+    sed -n 's/^toolchain: //p' "$TMP/$1/.agent-kit/verificacion.txt" | head -1
+}
+
+T="$(tc gradle_kmp "$TMP/jdk21" "$PATH")"
+contiene "$T" "Gradle 8.10.2" && ! existe "$TMP/testigo_gradlew"; caso $? \
+    "con el wrapper, la firma nombra su versión de Gradle, y el gradlew no se ejecuta ($T)"
+
+contiene "$T" "JDK 21.0.13 (JAVA_HOME)"; caso $? \
+    "con JAVA_HOME, la versión de su release y que sale de ahí"
+
+contiene "$T" "Kotlin 2.1.0" && ! contiene "$T" "8.7.0"; caso $? \
+    "con kotlin en [versions] de libs.versions.toml, la firma nombra Kotlin, y no otra versión"
+
+T="$(tc gradle_kmp "" "$TMP/enlaces/bin:$PATH")"
+contiene "$T" "JDK 26.0.2 (PATH)" && ! existe "$TMP/testigo_java_jdk26"; caso $? \
+    "sin JAVA_HOME, el java del PATH, siguiendo su enlace hasta su release, sin ejecutarlo ($T)"
+
+T="$(tc gradle_kmp "$TMP/jdk21" "$TMP/enlaces/bin:$PATH")"
+contiene "$T" "OJO: el JDK de JAVA_HOME (21.0.13) no es el del PATH (26.0.2)" \
+    && igual "$(cat "$TMP/tc.rc")" 0 && contiene "$(cat "$TMP/tc.out")" "✅ verde"; caso $? \
+    "JAVA_HOME y PATH con JDK distintos: la firma lo avisa, y la verificación firma igual"
+
+# El lanzador de macOS ejecuta el JDK de JAVA_HOME: con él primero en el PATH, no hay dos JDK que
+# comparar. Solo donde existe ese lanzador, y solo discrimina si `java_home` da otro JDK que el de
+# juguete, que es lo que pasa en una máquina con un JDK instalado.
+if [ -x /usr/bin/java ] && [ ! -L /usr/bin/java ] && [ -x /usr/libexec/java_home ]; then
+    T="$(tc gradle_kmp "$TMP/jdk21" "/usr/bin:/bin:/usr/sbin:/sbin")"
+    contiene "$T" "JDK 21.0.13 (JAVA_HOME)" && ! contiene "$T" "OJO: el JDK"; caso $? \
+        "con /usr/bin/java en el PATH, el JDK del PATH es el de JAVA_HOME: no hay aviso ($T)"
+fi
+
+! existe "$TMP/testigo_java_jdk21" && ! existe "$TMP/testigo_java_jdk26" && ! existe "$TMP/testigo_gradlew"; caso $? \
+    "en ninguno de los casos se ha ejecutado un java ni el gradlew"
+
+T="$(tc verde "$TMP/jdk21" "$TMP/enlaces/bin:$PATH")"
+! contiene "$T" "JDK" && ! contiene "$T" "Gradle"; caso $? \
+    "sin gradlew ni wrapper, la línea no nombra JDK ni Gradle, aunque haya JAVA_HOME ($T)"
+
 echo "▶ la puerta de commit es un hook de git del repositorio"
 
 # Lo que se prueba es el hook DE VERDAD: `git commit` en el repositorio temporal, con la firma

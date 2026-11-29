@@ -23,16 +23,55 @@ Descúbrelo, no lo supongas:
 - `find . -maxdepth 1 \( -name '*.xcodeproj' -o -name '*.xcworkspace' -o -name project.yml \)` →
   si hay app de Xcode. Con `find` y no con `ls *.xcodeproj …`: en zsh, un patrón sin
   coincidencias aborta la línea entera —«no matches found»— y no llegas a ver lo que sí está.
+- `find . -maxdepth 1 \( -name settings.gradle -o -name settings.gradle.kts -o -name gradlew \)` →
+  si es un repositorio Gradle. Sus módulos y sus builds incluidos, de los `include` e
+  `includeBuild` de `settings`, con paréntesis o sin ellos (Groovy), y sangrados o no:
+  `grep -hE '^[[:space:]]*include(Build)?[[:space:](]' settings.gradle*`.
 - Mira si ya existe un script de build/test del proyecto antes de inventar comandos.
 
 Escribe `kit.conf` en la raíz con `${CLAUDE_PLUGIN_ROOT}/plantillas/kit.conf.ejemplo` como
 base, con **los comandos reales de este proyecto**. Se verifica al final, con todo escrito.
+
+**En un repositorio Gradle**, la base es el bloque KMP de la plantilla, no lo de Swift:
+- Descoméntalo con el `sed` que trae y pon los módulos de `settings`, en `FUENTES` y en los pasos.
+- `JAVA_HOME`, fijado con el JDK que pida el proyecto: el de `jvmToolchain(…)` si lo declara, o el
+  que diga su README. `JavaVersion` y `JvmTarget` no sirven: son el bytecode que genera, no el JDK
+  que ejecuta Gradle. Una sesión de Claude Code no hereda el `JAVA_HOME` de tu terminal, y sin él
+  `gradlew` usaría el `java` del PATH.
+- Los pasos, con las tareas que el proyecto ya documenta si las hay (su README): la del bloque es
+  el punto de partida, no la norma.
+- Nada más del entorno: el SDK de Android lo resuelve `local.properties`, así que `ANDROID_HOME`
+  no va en el `kit.conf`.
+- Sin `swift build` ni `swift test`, salvo que haya además un `Package.swift`: un `iosApp/` con
+  paquetes Swift recibe también sus pasos de SwiftPM.
 
 ## 3. Estado local fuera de git
 
 ```bash
 grep -q '^\.agent-kit/' .gitignore 2>/dev/null || printf '\n# Firma de verificación del kit: estado local, ligado a un diff\n.agent-kit/\n' >> .gitignore
 ```
+
+**En un repositorio Gradle, también lo que Gradle genera.** Sin ignorarlo, la primera firma sale en
+rojo por un fichero del build. Pregunta a git si ya está cubierto, en vez de buscar las líneas: un
+`.gitignore` puede decirlo de otra forma (`**/build/`, `.gradle` sin barra), y no se duplica.
+
+Se pregunta por los ficheros que hacen que Gradle genere algo, no por lo que declara `settings`, que
+no siempre lo dice todo: cada `build.gradle*` deja su `build/`, y cada `settings.gradle*` —o
+`buildSrc/`— sus cachés.
+
+```bash
+dirs() { { find . \( -name .git -o -name build -o -name .gradle -o -name .kotlin -o -name node_modules \) \
+               -prune -o -name "$1" -print | sed 's|/[^/]*$||'; [ -d buildSrc ] && echo ./buildSrc; } | sort -u; }
+dirs 'build.gradle*' | while read -r d; do git check-ignore -q --no-index "$d/build/" || echo "falta: $d/build/"; done
+dirs 'settings.gradle*' | while read -r d; do
+    for r in .gradle/ .kotlin/; do git check-ignore -q --no-index "$d/$r" || echo "falta: $d/$r"; done
+done
+git check-ignore -q --no-index local.properties || echo "falta: local.properties"
+```
+
+Añade al `.gitignore` solo lo que falte, sin barra delante —`build/`, `.gradle/`, `.kotlin/`—, que
+así vale a cualquier profundidad, y `local.properties`. Con `build/`, también `!**/src/**/build/`:
+si no, un paquete de código llamado `build` queda ignorado. Si no falta nada, no lo toques.
 
 ## 4. Las reglas del proyecto, en `openspec/config.yaml`
 

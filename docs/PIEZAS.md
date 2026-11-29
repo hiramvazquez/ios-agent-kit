@@ -37,7 +37,7 @@ Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 | comando | qué hace |
 |---|---|
-| `/kit-init` | prepara el proyecto: OpenSpec, `kit.conf`, reglas, `.gitignore` |
+| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto |
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
 | `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
@@ -70,7 +70,11 @@ Debajo va el informe, que copia la salida de los pasos que fallan y no decide na
 
 **La firma dice su alcance.** La cabecera lleva `toolchain:` —el compilador del PATH, el Xcode
 seleccionado, y un aviso si el del PATH no es el de Xcode— y `limites:`, según si tu
-`kit.conf` define `LIMITES`. Los límites salen en el informe y en `/kit-estado`; el toolchain
+`kit.conf` define `LIMITES`. En un repositorio Gradle, `toolchain:` dice además el JDK —el de
+`JAVA_HOME`, o si no el del `java` del PATH, y avisa si los dos difieren—, el Gradle del wrapper y
+el Kotlin del catálogo de versiones, leídos de ficheros, sin ejecutar `gradlew` ni `java`. El JDK
+que nombra puede no ser el que compila: `org.gradle.java.home` y `jvmToolchain` eligen otro sin
+que se vea desde fuera de Gradle. Los límites salen en el informe y en `/kit-estado`; el toolchain
 sale además en `--comprueba` y en el digest de cada turno: «verificado» significa «esto pasó
 aquí», no «esto pasa».
 

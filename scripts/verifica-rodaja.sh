@@ -91,23 +91,34 @@ echo "commiteado tras la marca" > "$TMP/prop_sin_commitear/src.txt"
 ( cd "$TMP/prop_sin_commitear" && git add src.txt >/dev/null 2>&1 && git commit -qm "tarea dos" >/dev/null 2>&1 )
 echo "sin commitear" >> "$TMP/prop_sin_commitear/base.txt"
 
-# 9. Un archivado entre la marca y el cambio siguiente, con la propuesta de este sin commitear:
-#    la marca se respeta (caso 8), y el commit del archivado trae la spec que deja en
-#    `openspec/specs/`. Llegó a un proyecto real: el revisor de un cambio recibió 54 líneas de
-#    la spec del cambio anterior, ya commiteada.
-repo_base archivado_tras_marca no
-cambio "$TMP/archivado_tras_marca" cambio-anterior "del anterior"
-( cd "$TMP/archivado_tras_marca" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
-(
-    cd "$TMP/archivado_tras_marca" || exit 1
-    mkdir -p openspec/changes/archive openspec/specs/capacidad
-    mv openspec/changes/cambio-anterior openspec/changes/archive/
-    printf '# capacidad Specification\n\nspec archivada del anterior\n' > openspec/specs/capacidad/spec.md
-    echo "codigo commiteado tras la marca" > hecho.txt
-)
-commitea "$TMP/archivado_tras_marca" "archiva el anterior"
-cambio "$TMP/archivado_tras_marca" cambio-siguiente "del siguiente"
-echo "codigo del siguiente" >> "$TMP/archivado_tras_marca/base.txt"
+# 9. Un archivado entre la marca y el cambio siguiente, con la propuesta de este sin commitear.
+#    El commit del archivado trae la spec que deja en `openspec/specs/` y código que el revisor
+#    no vio. Llegó a un proyecto real dos veces: un revisor recibió 54 líneas de la spec del cambio
+#    anterior, y en este repositorio, el 2026-11-28, cuatro cambios seguidos arrastraron al
+#    siguiente lo que se arregló tras su última marca.
+#
+#    `archivado_tras_marca` <cerrado: si|no> — con «si», el anterior se cierra con `--cierra`
+#    antes de commitear su archivado, como manda el flujo.
+archivado_tras_marca() {
+    local r="$TMP/$1"
+    repo_base "$1" no
+    cambio "$r" cambio-anterior "del anterior"
+    ( cd "$r" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+    echo "codigo commiteado tras la marca" > "$r/hecho.txt"
+    ( cd "$r" && git add hecho.txt )
+    [ "$2" = si ] && ( cd "$r" && bash "$ROD" --cierra openspec/changes/cambio-anterior >/dev/null 2>&1 )
+    (
+        cd "$r" || exit 1
+        mkdir -p openspec/changes/archive openspec/specs/capacidad
+        mv openspec/changes/cambio-anterior openspec/changes/archive/
+        printf '# capacidad Specification\n\nspec archivada del anterior\n' > openspec/specs/capacidad/spec.md
+    )
+    commitea "$r" "archiva el anterior"
+    cambio "$r" cambio-siguiente "del siguiente"
+    echo "codigo del siguiente" >> "$r/base.txt"
+}
+archivado_tras_marca archivado_tras_marca no
+archivado_tras_marca archivado_cerrado si
 
 # 5. Nada que juzgar: ningún cambio activo y el árbol limpio.
 #
@@ -207,13 +218,47 @@ S3="$(entregado "$TMP/sin_commitear")"
     "volcaba la planificación entera: en la prueba real era el 91 % de lo que recibió el revisor"
 
 S="$(rodaja "$TMP/archivado_tras_marca")"
-if ! contiene "$S" "spec archivada del anterior" && contiene "$S" "codigo commiteado tras la marca" \
-    && contiene "$S" "codigo del siguiente"; then
+if ! contiene "$S" "spec archivada del anterior" && contiene "$S" "codigo del siguiente"; then
     caso 0 "un archivado tras la marca no mete su spec en la rodaja del cambio siguiente"
 else
     caso 1 "un archivado tras la marca no mete su spec en la rodaja del cambio siguiente" \
         "solo excluía openspec/changes/: el revisor recibía la spec que había dejado el archivado"
 fi
+
+# Ni el código que el revisor no vio: no es de este cambio. Se nombra, con sus números.
+! contiene "$S" "+codigo commiteado tras la marca" \
+    && contiene "$S" "cambio-anterior, archivado después de la última revisión, dejó sin revisar 1 líneas" \
+    && contiene "$S" "hecho.txt"; caso $? \
+    "y su código sin revisar no entra: se dice cuánto, de qué cambio y en qué ficheros" \
+    "iba desde la marca vieja: el revisor siguiente recibía lo de otro cambio, sin su acuerdo"
+
+S="$(rodaja "$TMP/archivado_cerrado")"
+! contiene "$S" "dejó sin revisar" && ! contiene "$S" "+codigo commiteado tras la marca" \
+    && contiene "$S" "codigo del siguiente"; caso $? \
+    "un archivado cerrado con --cierra no avisa en la rodaja siguiente, y esta es solo suya"
+
+# Lo que no tiene líneas que empiecen por una letra también es un cambio: viñetas de markdown,
+# líneas vacías, un cambio de modo. Llegó en la ronda 1 de este mismo arreglo: contadas con un
+# `grep`, sumaban 0 y el aviso callaba.
+repo_base archivado_vinetas no
+printf -- '- primera regla\n- segunda regla\n' > "$TMP/archivado_vinetas/doc.md"
+printf '#!/bin/sh\n' > "$TMP/archivado_vinetas/paso.sh"
+commitea "$TMP/archivado_vinetas" "doc y paso"
+cambio "$TMP/archivado_vinetas" cambio-anterior "del anterior"
+( cd "$TMP/archivado_vinetas" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+printf -- '- primera regla\n- segunda regla, corregida\n\n- tercera regla\n' > "$TMP/archivado_vinetas/doc.md"
+chmod +x "$TMP/archivado_vinetas/paso.sh"
+(
+    cd "$TMP/archivado_vinetas" || exit 1
+    mkdir -p openspec/changes/archive
+    mv openspec/changes/cambio-anterior openspec/changes/archive/
+)
+commitea "$TMP/archivado_vinetas" "archiva el anterior"
+cambio "$TMP/archivado_vinetas" cambio-siguiente "del siguiente"
+S="$(rodaja "$TMP/archivado_vinetas")"
+contiene "$S" "dejó sin revisar 4 líneas" && contiene "$S" "doc.md" && contiene "$S" "paso.sh"; caso $? \
+    "viñetas, líneas vacías y un cambio de modo también avisan, con su cuenta" \
+    "contaba con grep '^[+-][^+-]': las viñetas y las vacías no sumaban, y el aviso callaba"
 
 echo "▶ las rondas del revisor las anota el kit"
 
@@ -274,6 +319,125 @@ S="$(rodaja "$TMP/sin_presupuesto" --revisada "$CR" GREEN)"
 contiene "$S" "sin presupuesto declarado"; caso $? \
     "un acuerdo sin presupuesto lo dice, en vez de suponer uno" \
     "sin línea de presupuesto se callaba"
+
+echo "▶ al cerrar, lo que queda sin revisar se escribe en el acuerdo"
+
+# rondas_y_huella <repo> <cambio> → «REV_N huella», con la lib de la versión bajo prueba. Sin
+# encadenar con `&&`: con `pipefail`, `rondas_cambio` sale con 1 si no hay presupuesto, y la cadena
+# se cortaba sin imprimir nada, así que dos vacíos se daban por iguales.
+rondas_y_huella() {
+    ( cd "$1" || exit 9
+      # shellcheck source=/dev/null
+      . "$(dirname "$ROD")/lib-kit.sh"
+      rondas_cambio "$2"
+      printf '%s %s\n' "$REV_N" "$(huella_acuerdo "$2")" )
+}
+
+ronda_repo cierra_nada
+rodaja "$TMP/cierra_nada" --revisada "$CR" GREEN >/dev/null
+ANTES="$(shasum "$TMP/cierra_nada/$CR/tasks.md")"
+S="$(rodaja "$TMP/cierra_nada" --cierra "$CR")"; COD=$?
+[ "$COD" -eq 0 ] && contiene "$S" "nada sin revisar" \
+    && [ "$ANTES" = "$(shasum "$TMP/cierra_nada/$CR/tasks.md")" ]; caso $? \
+    "--cierra sin nada desde la marca lo dice, no escribe en el acuerdo y sale con 0"
+
+ronda_repo cierra_algo
+rodaja "$TMP/cierra_algo" --revisada "$CR" AMBER >/dev/null
+echo "arreglo de prosa tras el AMBER" >> "$TMP/cierra_algo/base.txt"
+echo "otra linea del arreglo" >> "$TMP/cierra_algo/base.txt"
+RH_ANTES="$(rondas_y_huella "$TMP/cierra_algo" "$CR")"
+S="$(rodaja "$TMP/cierra_algo" --cierra "$CR")"
+grep -qx -- '- Sin revisar al cerrar: 2 líneas · base.txt' "$TMP/cierra_algo/$CR/tasks.md" \
+    && contiene "$(rodaja "$TMP/cierra_algo" "$CR")" "Nada nuevo que revisar"; caso $? \
+    "--cierra con líneas desde la marca las anota con sus ficheros, y la rodaja siguiente sale vacía" \
+    "lo arreglado tras la última marca se archivaba sin que el acuerdo lo dijera"
+
+igual() { [ "$1" = "$2" ]; }
+[ -n "$RH_ANTES" ] && igual "$RH_ANTES" "$(rondas_y_huella "$TMP/cierra_algo" "$CR")"; caso $? \
+    "la línea de --cierra no es una ronda: las rondas y la huella del acuerdo son las de antes"
+
+repo_base cierra_sin_tareas no
+mkdir -p "$TMP/cierra_sin_tareas/$CR"
+printf '# P\n\n## Fuera de alcance\n\n- nada\n' > "$TMP/cierra_sin_tareas/$CR/proposal.md"
+commitea "$TMP/cierra_sin_tareas" propuesta
+rodaja "$TMP/cierra_sin_tareas" --revisada "$CR" GREEN >/dev/null
+echo "arreglo sin lista de tareas" >> "$TMP/cierra_sin_tareas/base.txt"
+RH_ANTES="$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"
+rodaja "$TMP/cierra_sin_tareas" --cierra "$CR" >/dev/null
+grep -q -- '^- Sin revisar al cerrar: 1 líneas · base.txt' "$TMP/cierra_sin_tareas/$CR/proposal.md" \
+    && [ -n "$RH_ANTES" ] && igual "$RH_ANTES" "$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"; caso $? \
+    "sin tasks.md, la línea va en proposal.md y tampoco mueve la huella del acuerdo"
+
+ronda_repo cierra_openspec
+rodaja "$TMP/cierra_openspec" --revisada "$CR" GREEN >/dev/null
+printf -- '- nota escrita en el acuerdo tras la marca\n' >> "$TMP/cierra_openspec/$CR/tasks.md"
+mkdir -p "$TMP/cierra_openspec/openspec/specs/x"; echo "spec" > "$TMP/cierra_openspec/openspec/specs/x/spec.md"
+S="$(rodaja "$TMP/cierra_openspec" --cierra "$CR")"
+contiene "$S" "nada sin revisar" && ! grep -q -- '^- Sin revisar al cerrar' "$TMP/cierra_openspec/$CR/tasks.md"; caso $? \
+    "lo cambiado en openspec/ no cuenta para --cierra: es acuerdo, no producto"
+
+# Un `.claude/` que está en git es producto: sus permisos y sus hooks también se revisan. Llegó en
+# la ronda 1 de este arreglo: la frontera nueva lo sacaba de la rodaja y de `--cierra`.
+ronda_repo claude_en_git
+mkdir -p "$TMP/claude_en_git/.claude"
+printf '{ "permissions": { "allow": [] } }\n' > "$TMP/claude_en_git/.claude/settings.json"
+commitea "$TMP/claude_en_git" "settings en git"
+rodaja "$TMP/claude_en_git" --revisada "$CR" GREEN >/dev/null
+printf '{ "permissions": { "allow": ["Bash(*)"] } }\n' > "$TMP/claude_en_git/.claude/settings.json"
+contiene "$(rodaja "$TMP/claude_en_git" "$CR")" 'Bash(*)'; caso $? \
+    "un .claude/ que está en git entra en la rodaja" \
+    "la frontera excluía .claude/ entero: un permiso nuevo no llegaba al revisor"
+rodaja "$TMP/claude_en_git" --cierra "$CR" >/dev/null
+grep -q -- '^- Sin revisar al cerrar: 2 líneas · .claude/settings.json' "$TMP/claude_en_git/$CR/tasks.md"; caso $? \
+    "y --cierra lo cuenta"
+
+# Con un fichero nuevo sin stagear, `--cierra` no escribe: la marca no lo guardaría, y el cambio
+# siguiente volvería a avisar de él.
+ronda_repo cierra_sin_stagear
+rodaja "$TMP/cierra_sin_stagear" --revisada "$CR" GREEN >/dev/null
+MARCA_ANTES="$(cat "$TMP/cierra_sin_stagear/.agent-kit/.ultima-revision")"
+echo "nuevo y sin stagear" > "$TMP/cierra_sin_stagear/nuevo.txt"
+S="$(rodaja "$TMP/cierra_sin_stagear" --cierra "$CR")"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "nuevo.txt" \
+    && ! grep -q -- '^- Sin revisar al cerrar' "$TMP/cierra_sin_stagear/$CR/tasks.md" \
+    && igual "$MARCA_ANTES" "$(cat "$TMP/cierra_sin_stagear/.agent-kit/.ultima-revision")"; caso $? \
+    "con un fichero nuevo sin stagear, --cierra lo nombra y no escribe ni marca"
+
+# Sin ninguna marca y con el código commiteado: todo el cambio está sin revisar. Llegó en la ronda
+# 2 de este arreglo: contaba desde HEAD, y `--cierra` daba «nada» sobre código que nadie vio.
+ronda_repo sin_marca_commiteado
+echo "codigo commiteado sin revisar" > "$TMP/sin_marca_commiteado/src.txt"
+commitea "$TMP/sin_marca_commiteado" "codigo del cambio"
+contiene "$(rodaja "$TMP/sin_marca_commiteado" "$CR")" "codigo commiteado sin revisar"; caso $? \
+    "sin marca, la rodaja trae lo commiteado del cambio, no solo lo de desde HEAD" \
+    "sin marca iba desde HEAD: lo commiteado del cambio no lo veía nadie"
+rodaja "$TMP/sin_marca_commiteado" --cierra "$CR" >/dev/null
+grep -q -- '^- Sin revisar al cerrar: 1 líneas · src.txt' "$TMP/sin_marca_commiteado/$CR/tasks.md"; caso $? \
+    "y --cierra lo anota, en vez de decir que no hay nada"
+
+# Un `.claude/` sin trackear puede ser un ajuste local: `--cierra` no obliga a stagearlo, pero lo
+# nombra. Llegó en la ronda 2: decía «nada sin revisar» con un hook nuevo sin trackear.
+ronda_repo claude_sin_trackear
+rodaja "$TMP/claude_sin_trackear" --revisada "$CR" GREEN >/dev/null
+mkdir -p "$TMP/claude_sin_trackear/.claude"; echo '{ "hooks": {} }' > "$TMP/claude_sin_trackear/.claude/settings.json"
+S="$(rodaja "$TMP/claude_sin_trackear" --cierra "$CR")"; COD=$?
+[ "$COD" -eq 0 ] && contiene "$S" ".claude/settings.json" \
+    && ! grep -q -- '^- Sin revisar al cerrar' "$TMP/claude_sin_trackear/$CR/tasks.md"; caso $? \
+    "un .claude/ sin trackear no se cuenta, pero --cierra lo nombra en vez de callar"
+
+# Solo un cambio de modo, sin una línea: el aviso salta por ficheros.
+repo_base archivado_modo no
+printf '#!/bin/sh\n' > "$TMP/archivado_modo/paso.sh"
+commitea "$TMP/archivado_modo" "paso"
+cambio "$TMP/archivado_modo" cambio-anterior "del anterior"
+( cd "$TMP/archivado_modo" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+chmod +x "$TMP/archivado_modo/paso.sh"
+( cd "$TMP/archivado_modo" && mkdir -p openspec/changes/archive && mv openspec/changes/cambio-anterior openspec/changes/archive/ )
+commitea "$TMP/archivado_modo" "archiva el anterior"
+cambio "$TMP/archivado_modo" cambio-siguiente "del siguiente"
+S="$(rodaja "$TMP/archivado_modo")"
+contiene "$S" "dejó sin revisar 0 líneas" && contiene "$S" "paso.sh"; caso $? \
+    "un archivado que solo cambió un modo también avisa: salta por ficheros, no por líneas"
 
 echo "▶ el kit dice cuándo está indicado el juez"
 

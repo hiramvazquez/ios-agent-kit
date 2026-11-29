@@ -205,8 +205,23 @@ acordado. Con un DEVUELTO que no es del producto y el presupuesto de rondas agot
 tú: puedes archivar, y la deuda queda escrita en el acuerdo.
 
 Y si arreglar lo que el juez señaló cambió lo que hace el código, pásalo por el revisor antes
-de archivar: el juez pregunta si es lo acordado, no si rompe algo. Nada lo comprueba: el kit
-ha decidido no poner un hook en el archivado, así que lo sabe quien arregló.
+de archivar: el juez pregunta si es lo acordado, no si rompe algo.
+
+**Justo antes de archivar, cierra.** Si lo arreglado necesita otra pasada, pásala antes: cerrar
+mueve la marca, y después la rodaja sale vacía.
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --cierra openspec/changes/<nombre>
+```
+
+Cuenta lo que ha cambiado fuera de `openspec/` desde la última marca: lo que arreglaste después de
+la última ronda. Si hay algo, lo anota en el acuerdo —`- Sin revisar al cerrar: N líneas ·
+<ficheros>`— y pone la marca ahí, así que se archiva escrito y el cambio siguiente no lo arrastra.
+Con un fichero nuevo sin stagear se niega, porque la marca no lo guardaría: stagea y vuelve a cerrar.
+Lo que no hace es decidir si esas líneas necesitaban otra pasada: eso lo sabe quien arregló, según
+si su arreglo cambió lo que hace el código, y nada lo comprueba. El kit ha decidido no poner un
+hook en el archivado. Si nadie cierra y el cambio siguiente aún no ha commiteado su propuesta, su
+rodaja dice cuántas líneas quedaron sin revisar, en vez de traerlas.
 
 Tu spec viva acaba de crecer. Dentro de seis meses, cuando alguien pregunte *«¿esto se
 recarga al volver o no?»*, la respuesta está escrita, con la razón al lado.

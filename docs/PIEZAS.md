@@ -185,8 +185,12 @@ openspec/changes/<nombre>`); sin ruta usa el único activo, y con varios los nom
 
 La rodaja no empieza antes del principio de ese cambio —una marca más vieja no se usa— y no
 vuelca `openspec/`, que es acuerdo: ni los cambios ni las specs que deja un archivado. Es la
-misma frontera que la firma. El principio se conoce cuando la propuesta ya
-está commiteada; mientras no lo esté, la rodaja va desde la marca. Con `--entregado <cambio>` da el cambio entero,
+misma frontera que la firma, y tampoco vuelca `.agent-kit/` ni un `.claude/` sin trackear; uno que
+está en git sí, con sus permisos y sus hooks. El principio se conoce
+cuando la propuesta ya está commiteada; mientras no lo esté, la rodaja va desde la marca, salvo que
+después se haya commiteado el archivado de otro cambio. Entonces empieza en ese archivado, y de lo
+anterior solo dice cuántas líneas quedaron sin revisar, de qué cambio y en qué ficheros. Con
+`--entregado <cambio>` da el cambio entero,
 planificación y ficheros nuevos sin trackear incluidos, que es lo que necesita el juez:
 `git diff main...HEAD` está vacío cuando se le invoca, porque el commit es posterior al juicio.
 
@@ -196,6 +200,13 @@ planificación y ficheros nuevos sin trackear incluidos, que es lo que necesita 
 RED, mueve la marca. La huella es la del acuerdo sin la lista de tareas ni las líneas de ronda
 y de presupuesto, y es lo que usa
 `/kit-estado` para saber si el acuerdo cambió después de la primera ronda.
+
+`--cierra <cambio>`, antes de archivar, cuenta lo mismo que esa rodaja, con `git diff --numstat`.
+Sin nada, lo dice; con un fichero nuevo sin stagear, se niega, y uno sin trackear en `.claude/` lo
+nombra sin contarlo. Sin ninguna marca, cuenta desde el principio del cambio. Con algo, anota `- Sin revisar al
+cerrar: N líneas · <ficheros>` donde van las rondas y mueve la marca,
+para que el cambio siguiente no lo arrastre. No es una ronda, no mueve la huella y no decide si
+faltaba otra pasada: cuándo correrlo y qué significa está en [FLUJO.md](FLUJO.md#7-archivar).
 
 **Límites declarados:** un fichero sin trackear aparece entero en cada rodaja hasta que se
 stagee; se repite trabajo, no se pierde. Lo commiteado antes de que el cambio empezara no

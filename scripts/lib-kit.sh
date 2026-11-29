@@ -91,9 +91,11 @@ principio_cambio() {
 # línea, aquí: la escribe `rodaja.sh --revisada` (la del revisor), quien invoca al juez (la
 # suya) y quien orquesta (el presupuesto), y las leen `rodaja.sh` y `estado.sh`. Una línea con
 # otro formato no se cuenta, y nadie avisa: es el límite declarado de `coste-del-juicio`.
+# La de `rodaja.sh --cierra` dice lo que se archiva sin revisar: no es una ronda.
 RE_RONDA_REVISOR='^- Ronda [0-9]+ del revisor: '
 RE_RONDA_JUEZ='^- Ronda [0-9]+ del juez: '
 RE_PRESUPUESTO='^- Presupuesto del revisor: [0-9]+ ronda'
+RE_SIN_REVISAR='^- Sin revisar al cerrar: '
 
 # fichero_rondas <cambio> — imprime dónde van las líneas de ronda: `tasks.md`, o su
 # `proposal.md` si el cambio no lleva lista. Es la regla que ya tenía el juez.
@@ -103,8 +105,8 @@ fichero_rondas() {
 
 # huella_acuerdo <cambio> — 8 caracteres del sha256 del acuerdo SIN su lista de tareas:
 # `design.md`, `proposal.md` y `specs/**/*.md`, en orden de ruta, cada uno con su ruta delante.
-# Anotar tareas y rondas no mueve el alcance: fuera `tasks.md`, y fuera las líneas de ronda y de
-# presupuesto, que sin lista de tareas van al final de `proposal.md`. Cada fichero pasa por
+# Anotar tareas y rondas no mueve el alcance: fuera `tasks.md`, y fuera las líneas de ronda, de
+# presupuesto y de cierre, que sin lista de tareas van al final de `proposal.md`. Cada fichero pasa por
 # `grep`, que además iguala el salto de línea final que añade quien anota. La lee la medida del
 # juez: si difiere de la anotada en la ronda 1, el acuerdo cambió después de empezar a revisarse.
 #
@@ -117,7 +119,7 @@ huella_acuerdo() {
           find specs -type f -name '*.md' 2>/dev/null; } | LC_ALL=C sort \
         | while IFS= read -r f; do
               printf '%s\n' "$f"
-              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO" "$f" || true
+              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO|$RE_SIN_REVISAR" "$f" || true
           done
     ) | shasum -a 256 | cut -c1-8
 }

@@ -59,4 +59,5 @@ llega cuando el contexto se perdió y cuando devolver una cosa devuelve las que 
 detrás.
 
 **Este es el paso obligatorio antes de archivar.** `/kit-acepta` pregunta otra cosa —si es lo
-acordado— y es opcional: cuándo merece pagarlo lo dice él.
+acordado— y es opcional: cuándo merece pagarlo lo dice él. Lo que arregles después de la última
+ronda se declara al cerrar, como dice `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, en «Archivar».

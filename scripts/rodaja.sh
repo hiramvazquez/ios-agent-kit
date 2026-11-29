@@ -9,6 +9,9 @@
 #       rodaja.sh --revisada [<ruta-del-cambio>] GREEN|AMBER|RED
 #                              anota la ronda del revisor en el acuerdo y, salvo con RED,
 #                              marca este punto como revisado
+#       rodaja.sh --cierra [<ruta-del-cambio>]
+#                              al cerrar, antes de archivar: escribe en el acuerdo lo que queda
+#                              sin revisar desde la marca, y marca este punto
 #       rodaja.sh --reinicia                       olvida la marca ("todo sin revisar")
 #       rodaja.sh --entregado [<ruta-del-cambio>]
 #                              TODO lo que ese cambio ha entregado, ignorando la marca
@@ -23,7 +26,13 @@
 # LÍMITE DECLARADO: lo commiteado antes de que el cambio empezara no es de esta rodaja, lo
 # haya revisado alguien o no. Y un commit ajeno hecho a mitad del cambio sí entra: nada dice
 # de quién es cada línea. El principio solo se conoce con la propuesta ya commiteada: sin
-# eso, o sin ningún cambio activo, la rodaja va desde la marca, tenga la edad que tenga.
+# eso, la rodaja va desde la marca, salvo que después se haya commiteado el archivado de otro
+# cambio. Entonces empieza en el último, y de lo que hay antes solo dice cuánto quedó sin revisar:
+# no es de este cambio. Un commit del propio cambio anterior a ese archivado cuenta como de él.
+#
+# `--cierra` cuenta lo mismo que esa rodaja y lo deja escrito en el acuerdo. No decide si hacía
+# falta otra pasada: eso lo sabe quien arregló, según si su arreglo cambió lo que hace el código.
+# Con un fichero nuevo sin stagear se niega: la marca no lo guardaría.
 #
 # `--entregado` es para el juez de aceptación: juzga el cambio entero contra el acuerdo, así
 # que la marca no le sirve, y no puede usar `git diff main...HEAD`, que está VACÍO cuando se
@@ -49,6 +58,22 @@ TAREAS="$ESTADO/.ultima-revision-tareas"
 # working tree ni la pila de stash: "guarda dónde estoy" sin obligar a commitear cada tarea.
 instantanea() { git stash create 2>/dev/null | head -1; }
 
+# marca_aqui [<cambio>] — pone la marca en este punto, con la lista de tareas del cambio. La usan
+# `--revisada` y `--cierra`: una sola manera de decir «la próxima rodaja empieza aquí».
+marca_aqui() {
+    local s; s="$(instantanea)"; [ -z "$s" ] && s="$(git rev-parse HEAD)"
+    echo "$s" > "$MARCA"
+    [ -n "${1:-}" ] && cp "$1/tasks.md" "$TAREAS" 2>/dev/null
+    return 0
+}
+
+# anota <fichero> <línea> — añade la línea al acuerdo, en una línea propia aunque el fichero no
+# acabe en salto de línea.
+anota() {
+    [ -s "$1" ] && [ -n "$(tail -c1 "$1")" ] && echo >> "$1"
+    printf '%s\n' "$2" >> "$1"
+}
+
 MODO="rodaja"
 
 CAMBIO_PEDIDO=""
@@ -56,6 +81,7 @@ VEREDICTO=""
 
 case "${1:-}" in
 --entregado) MODO="entregado"; CAMBIO_PEDIDO="${2:-}" ;;
+--cierra) MODO="cierra"; CAMBIO_PEDIDO="${2:-}" ;;
 --revisada)
     # El veredicto y la ruta, en cualquier orden: lo que sea GREEN, AMBER o RED es el veredicto.
     MODO="revisada"
@@ -88,6 +114,12 @@ elif [ "$ACTIVOS_N" -gt 1 ]; then
     exit 1
 fi
 
+if [ "$MODO" = cierra ] && [ -z "$ACT" ]; then
+    echo "❌ no hay ningún cambio activo que cerrar. Repite la orden con su ruta:"
+    echo "     rodaja.sh --cierra <ruta-del-cambio>"
+    exit 1
+fi
+
 # Marcar es cerrar una ronda del revisor, y una ronda sin veredicto no se puede contar. Se mira
 # DESPUÉS de resolver el cambio: con varios activos y sin ruta, el error es ese.
 if [ "$MODO" = revisada ]; then
@@ -102,8 +134,7 @@ if [ "$MODO" = revisada ]; then
         F="$(fichero_rondas "$ACT")"
         rondas_cambio "$ACT"
         N=$((REV_N + 1))
-        [ -s "$F" ] && [ -n "$(tail -c1 "$F")" ] && echo >> "$F"
-        printf -- '- Ronda %s del revisor: %s · acuerdo %s\n' "$N" "$VEREDICTO" "$(huella_acuerdo "$ACT")" >> "$F"
+        anota "$F" "- Ronda $N del revisor: $VEREDICTO · acuerdo $(huella_acuerdo "$ACT")"
         echo "📝 ronda $N del revisor anotada en $F: $VEREDICTO"
         if [ -z "$PRESUPUESTO" ]; then
             echo "   sin presupuesto declarado: escríbelo en el acuerdo como «- Presupuesto del revisor: N rondas»."
@@ -119,9 +150,7 @@ if [ "$MODO" = revisada ]; then
         echo "🔴 RED: la marca no se mueve. Arregla y vuelve a pasar: lo rechazado sigue en la rodaja."
         exit 0
     fi
-    S="$(instantanea)"; [ -z "$S" ] && S="$(git rev-parse HEAD)"
-    echo "$S" > "$MARCA"
-    [ -n "$ACT" ] && cp "$ACT/tasks.md" "$TAREAS" 2>/dev/null
+    marca_aqui "$ACT"
     echo "✅ punto marcado como revisado. La próxima rodaja empieza aquí."
     exit 0
 fi
@@ -130,6 +159,7 @@ principio_cambio "$ACT"
 
 DESDE=""
 MARCA_VIEJA=0
+SIN_MARCA=0
 if [ "$MODO" = entregado ]; then
     DESDE="$SUELO"
 else
@@ -137,7 +167,8 @@ else
     if [ -n "$DESDE" ] && ! git cat-file -e "$DESDE" 2>/dev/null; then
         # El objeto de `stash create` no está anclado por ninguna referencia: un `gc` puede
         # llevárselo. Si pasa, se dice y se revisa todo, que es el lado seguro.
-        echo "⚠️  la marca anterior ya no existe (git gc). Se revisa todo desde HEAD."
+        if [ -n "$SUELO" ]; then echo "⚠️  la marca anterior ya no existe (git gc). Se revisa todo el cambio."
+        else echo "⚠️  la marca anterior ya no existe (git gc). Se revisa desde HEAD."; fi
         DESDE=""
     fi
     # La marca solo vale si es del cambio o posterior: si su principio NO es ancestro de la
@@ -149,9 +180,47 @@ else
         DESDE="$SUELO"
         MARCA_VIEJA=1
     fi
+    # Sin marca y con el principio conocido, todo el cambio está sin revisar: desde HEAD se
+    # quedaría fuera lo que ya se commiteó, y `--cierra` daría un «nada» sobre código sin ver.
+    if [ -z "$DESDE" ] && [ -n "$SUELO" ]; then
+        DESDE="$SUELO"
+        SIN_MARCA=1
+    fi
 fi
 
-if [ "$MODO" = entregado ] && [ -n "$ACT" ]; then
+# Sin principio conocido, la marca puede ser de otro cambio que ya se archivó. Lo que commiteó
+# después de ella no es de esta rodaja: empieza en su archivado, y se dice cuánto quedó sin ver.
+# El archivado se reconoce por el commit que añade su `proposal.md` bajo `archive/`; sin
+# `--no-renames`, un cambio commiteado antes y movido después contaría como renombrado.
+ARCHIVADOS=""; SIN_REVISAR_N=0; SIN_REVISAR_F=""
+# Lo que no es producto: el acuerdo y el estado del kit. La misma frontera que la firma
+# (`huella_diff`), para la rodaja, para lo que quedó sin revisar y para `--cierra`. `.claude/` sí
+# es producto cuando está en git: sus permisos y sus hooks también se revisan.
+PRODUCTO=(. ':(exclude)openspec' ':(exclude).agent-kit')
+
+# lineas <desde> [<hasta>] — las líneas añadidas y borradas, por `--numstat`: así cuentan también
+# las que empiezan por `-` o `+` y las vacías. Un binario cuenta 0. Lo entregado, sin frontera.
+lineas() {
+    if [ "$MODO" = entregado ]; then git diff --numstat "$@" 2>/dev/null
+    else git diff --numstat "$@" -- "${PRODUCTO[@]}" 2>/dev/null; fi \
+        | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }'
+}
+if [ "$MODO" != entregado ] && [ -n "$ACT" ] && [ -z "$SUELO" ] && [ -n "$DESDE" ]; then
+    ARCHIVO='openspec/changes/archive/*/proposal.md'
+    ULTIMO="$(git log --no-renames --diff-filter=A --format=%H "$DESDE..HEAD" -- ":(glob)$ARCHIVO" 2>/dev/null | head -1)"
+    if [ -n "$ULTIMO" ]; then
+        ARCHIVADOS="$(git log --no-renames --diff-filter=A --format= --name-only "$DESDE..$ULTIMO" \
+                          -- ":(glob)$ARCHIVO" 2>/dev/null \
+                      | sed -n 's|^openspec/changes/archive/\([^/]*\)/proposal\.md$|\1|p' | sort -u | tr '\n' ' ')"
+        SIN_REVISAR_N="$(lineas "$DESDE" "$ULTIMO")"
+        SIN_REVISAR_F="$(git diff --name-only "$DESDE" "$ULTIMO" -- "${PRODUCTO[@]}" | tr '\n' ' ')"
+        DESDE="$ULTIMO"
+    fi
+fi
+
+if [ "$MODO" = cierra ]; then
+    :   # al cerrar no se enseña nada: se cuenta y se anota, más abajo
+elif [ "$MODO" = entregado ] && [ -n "$ACT" ]; then
     # El juez recorre la lista, no el diff: el diff enseña lo que se hizo y solo la lista
     # enseña lo que falta. Por eso aquí van las dos, y las pendientes se nombran.
     if [ ! -f "$ACT/tasks.md" ]; then
@@ -167,7 +236,7 @@ if [ "$MODO" = entregado ] && [ -n "$ACT" ]; then
         fi
     fi
     echo
-elif [ -n "$ACT" ] && [ -f "$TAREAS" ] && [ "$MARCA_VIEJA" -eq 0 ]; then
+elif [ -n "$ACT" ] && [ -f "$TAREAS" ] && [ "$MARCA_VIEJA" -eq 0 ] && [ "$SIN_MARCA" -eq 0 ]; then
     NUEVAS="$(diff <(grep '^- \[x\]' "$TAREAS" 2>/dev/null) <(grep '^- \[x\]' "$ACT/tasks.md" 2>/dev/null) \
               | grep '^>' | sed 's/^> /   /')"
     if [ -n "$NUEVAS" ]; then
@@ -182,17 +251,19 @@ elif [ -n "$ACT" ]; then
 fi
 
 # diferencia <desde> — la rodaja no vuelca `openspec/`, ni los cambios ni las specs que deja un
-# archivado: es acuerdo, no producto, y la misma frontera que la firma. Lo entregado sí: el
-# juez compara contra el acuerdo y su salida no se toca.
+# archivado: es acuerdo, no producto, y la misma frontera que la firma. Tampoco `.agent-kit/`, el
+# estado del kit. Lo entregado sí: el juez compara contra el acuerdo y su salida no se toca.
 diferencia() {
     if [ "$MODO" = entregado ]; then git diff "$1"
-    else git diff "$1" -- . ':(exclude)openspec'; fi
+    else git diff "$1" -- "${PRODUCTO[@]}"; fi
 }
 
 if [ -n "$DESDE" ]; then
     D="$(diferencia "$DESDE")"
     ORIGEN="desde la última revisión"
     [ "$MARCA_VIEJA" -eq 1 ] && ORIGEN="desde el principio de este cambio: la marca era anterior a él"
+    [ "$SIN_MARCA" -eq 1 ] && ORIGEN="desde el principio de este cambio: no hay ninguna revisión marcada"
+    [ -n "$ARCHIVADOS" ] && ORIGEN="desde el archivado de ${ARCHIVADOS% }, posterior a la última revisión"
     [ "$MODO" = entregado ] && ORIGEN="el cambio entero, desde antes de su propuesta"
 else
     D="$(diferencia HEAD)"
@@ -207,19 +278,28 @@ fi
 # Consecuencia asumida: un fichero que siga sin trackear aparece entero en CADA rodaja
 # hasta que se stagee. Se repite trabajo, no se pierde.
 NUEVOS=""
+NUEVOS_F=""
+NUEVOS_N=0
+CLAUDE_F=""
 HAY_NUEVOS=0
 OMITIDOS=""
 while IFS= read -r nuevo; do
     [ -n "$nuevo" ] || continue
-    # `.claude/` es estado de herramientas, nunca código del proyecto, y no está en el
-    # .gitignore de todos los proyectos: se excluye aquí.
-    case "$nuevo" in .claude/*|*/.claude/*) continue ;; esac
+    # Un `.claude/` sin trackear es estado de herramientas, y `.agent-kit/` es la marca que deja
+    # este mismo script: ninguno es código del proyecto, y no están en el .gitignore de todos los
+    # proyectos. Un `.claude/` que está en git sí entra, por el diff. Los sin trackear se apuntan
+    # para que `--cierra` los nombre en vez de decir «nada».
+    case "$nuevo" in
+        .claude/*|*/.claude/*) CLAUDE_F="${CLAUDE_F}${nuevo} "; continue ;;
+        .agent-kit/*) continue ;;
+    esac
     # El acuerdo tampoco entra en la rodaja (ver `diferencia`).
     if [ "$MODO" != entregado ]; then
         case "$nuevo" in openspec/*) continue ;; esac
     fi
 
     LINEAS="$(wc -l < "$nuevo" 2>/dev/null || echo 0)"
+    NUEVOS_N=$((NUEVOS_N + LINEAS)); NUEVOS_F="${NUEVOS_F}${nuevo} "
     if [ "$LINEAS" -gt 1500 ]; then
         # Un fichero enorme sin trackear no se inlinea: se nombra. Volcarlo entero empuja
         # fuera de la ventana justamente lo que hay que mirar.
@@ -243,7 +323,44 @@ if [ "$HAY_NUEVOS" -eq 1 ]; then
     D="${D}"$'\n'"${NUEVOS}"
 fi
 
-N="$(printf '%s\n' "$D" | grep -c '^[+-][^+-]' || true)"
+N=$(( $(lineas "${DESDE:-HEAD}") + NUEVOS_N ))
+
+# Salta por ficheros, no por líneas: un renombrado o un cambio de modo no tiene ninguna.
+if [ -n "$SIN_REVISAR_F" ]; then
+    echo "⚠️  ${ARCHIVADOS% }, archivado después de la última revisión, dejó sin revisar $SIN_REVISAR_N líneas,"
+    echo "   que no entran en esta rodaja: ${SIN_REVISAR_F% }"
+    echo
+fi
+
+if [ "$MODO" = cierra ]; then
+    # Un `.claude/` sin trackear puede ser un ajuste local, que no se commitea: se nombra y no se
+    # cuenta. Si es del cambio, hay que stagearlo para que cuente.
+    if [ -n "$CLAUDE_F" ]; then
+        echo "⚠️  sin trackear en .claude/, que no se cuenta: ${CLAUDE_F% }."
+        echo "   Si es del cambio, stagéalo y vuelve a cerrar."
+    fi
+    # La marca es un `git stash create`, que no guarda lo que no está en el índice: un fichero
+    # nuevo sin stagear seguiría pendiente después de cerrar, y el cambio siguiente lo avisaría.
+    if [ -n "$NUEVOS_F" ]; then
+        echo "❌ hay ficheros nuevos sin stagear: ${NUEVOS_F% }."
+        echo "   La marca no guarda lo que no está en el índice. Si son del cambio, stagéalos —como"
+        echo "   pide /kit-verifica antes de firmar—; si no, apártalos. Después, vuelve a cerrar."
+        echo "   No se ha escrito nada."
+        exit 1
+    fi
+    if [ -z "$D" ]; then
+        echo "✅ nada sin revisar $ORIGEN: no se escribe nada en el acuerdo."
+        exit 0
+    fi
+    FICHEROS="$(git diff --name-only "${DESDE:-HEAD}" -- "${PRODUCTO[@]}" | LC_ALL=C sort -u | paste -sd, - | sed 's/,/, /g')"
+    F="$(fichero_rondas "$ACT")"
+    anota "$F" "- Sin revisar al cerrar: $N líneas · $FICHEROS"
+    marca_aqui "$ACT"
+    echo "📝 anotado en $F: $N líneas sin revisar ($ORIGEN) · $FICHEROS"
+    echo "   La marca queda en este punto: el cambio siguiente no las arrastra, y una rodaja ahora sale"
+    echo "   vacía. Por eso la pasada de un arreglo que cambió lo que hace el código va ANTES de cerrar."
+    exit 0
+fi
 
 if [ -z "$D" ]; then
     if [ "$MODO" = entregado ]; then

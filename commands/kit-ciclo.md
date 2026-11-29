@@ -49,8 +49,9 @@ hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 3. Antes de la primera ronda, la línea de presupuesto que pide `/kit-revisa`.
 4. `/kit-revisa`, marcando cada ronda con su veredicto.
 5. `/kit-estado`: si dice «juez indicado», `/kit-acepta`.
-6. Archivar (`openspec-archive-change`, con su sincronización de specs), escribir la entrada de
-   la bitácora y commit por la puerta: stageando por nombre, y en comandos separados de la
+6. Cerrar con `rodaja.sh --cierra` como dice `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, en «Archivar»,
+   y archivar (`openspec-archive-change`, con su sincronización de specs). Después, la entrada de
+   la bitácora y el commit por la puerta: stageando por nombre, y en comandos separados de la
    verificación.
 
 Un cambio largo puede ocupar varias vueltas. Termina cuando el contexto lo pida: `ciclo.sh` te

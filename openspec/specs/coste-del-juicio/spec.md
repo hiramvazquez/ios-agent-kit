@@ -75,6 +75,9 @@ que el código hace, esa rodaja SHALL pasarse antes de archivar.
 3. `docs/FLUJO.md` SHALL describir esa condición donde describe el marcado.
 4. Con un RED, `rodaja.sh --revisada` NO SHALL mover la marca: anota la ronda y la siguiente
    rodaja sigue incluyendo lo que el revisor rechazó.
+5. La única marca que cubre lo que no vio el revisor SHALL ser la de `rodaja.sh --cierra`, y solo
+   dejando escrito en el acuerdo qué cubre (ver «No se archiva sobre el arreglo de un juicio que
+   no ha visto ningún revisor»).
 
 **Límite declarado.** Con GREEN o AMBER nadie comprueba si el arreglo movió el comportamiento:
 `rodaja.sh --revisada` marca cuando se lo piden. Lo que acota la serie es el presupuesto de
@@ -116,19 +119,37 @@ rondas, que el kit cuenta, y al agotarse decide el owner.
 - **THEN** la ronda queda anotada en el acuerdo
 - **AND** la marca no se mueve, y la siguiente rodaja vuelve a traer lo revisado
 
+#### Scenario: La marca de cierre
+
+- **WHEN** se cierra un cambio con `rodaja.sh --cierra` y hay líneas desde la última marca
+- **THEN** la marca se mueve a ese punto
+- **AND** el acuerdo dice cuántas líneas cubre sin que el revisor las viera, y en qué ficheros
+
 ### Requirement: No se archiva sobre el arreglo de un juicio que no ha visto ningún revisor
 
 Cuando arreglar lo que el juez señaló cambie lo que el código hace, el cambio NO SHALL archivarse
-sin que un revisor haya visto ese arreglo.
+sin que un revisor haya visto ese arreglo. Y lo que se archive sin que lo viera SHALL quedar
+escrito en el acuerdo.
 
 1. El disparador SHALL ser el mismo que usa el tope del juicio.
 2. `docs/FLUJO.md` SHALL describir la condición donde describe el archivado, y SHALL decir que
-   nada la comprueba.
+   nada comprueba si un arreglo movió el comportamiento.
+3. Antes de archivar, `rodaja.sh --cierra <cambio>` SHALL contar lo que ha cambiado fuera de
+   `openspec/` desde la última marca. Sin nada, SHALL decirlo y NO SHALL escribir en el acuerdo.
+   Con algo, SHALL escribir `- Sin revisar al cerrar: N líneas · <ficheros>` donde van las rondas
+   del cambio, y SHALL poner la marca en ese punto. Con un fichero nuevo sin stagear fuera de
+   `openspec/`, NO SHALL escribir ni marcar, y SHALL nombrarlo y pedir que se stagee: la marca no
+   guarda lo que no está en el índice. Uno sin trackear en `.claude/` puede ser un ajuste local:
+   NO SHALL contarse ni obligar a stagearlo, pero SHALL nombrarse.
+4. `--cierra` NO SHALL decidir si faltaba otra pasada, NO SHALL contar como ronda del revisor, y
+   su línea NO SHALL mover la huella del acuerdo.
 
-**Límite declarado.** Lo sabe quien arregló, y nada más: no hay script que lo lea ni hook que lo
-impida. El kit ha decidido no poner un hook en el archivado —`hooks/hooks.json` exige que uno
-nuevo traiga escrito el fallo que lo motiva—. Tampoco cubre el código que el autor cambia por
-iniciativa propia entre la última pasada y el archivado.
+**Límite declarado.** El script dice qué hay sin revisar, no si cambió lo que hace el código: eso
+lo sabe quien arregló, y nada más. El kit ha decidido no poner un hook en el archivado
+—`hooks/hooks.json` exige que uno nuevo traiga escrito el fallo que lo motiva—, así que nada
+obliga a correr `--cierra`. Si nadie lo corre, el aviso llega en la rodaja del cambio siguiente
+solo si este aún no ha commiteado su propuesta; si la commiteó aparte, lo pendiente no se ve en
+ningún sitio. Y como `--cierra` mueve la marca, la pasada que haga falta va antes de cerrar.
 
 #### Scenario: El arreglo de un DEVUELTO mueve el comportamiento
 
@@ -140,18 +161,51 @@ iniciativa propia entre la última pasada y el archivado.
 - **WHEN** arreglar lo que el juez señaló solo cambia pruebas, comentarios, mensajes, prosa o una
   cláusula
 - **THEN** se archiva sin pasada nueva
+- **AND** `--cierra` deja escrito en el acuerdo lo que quedó sin revisar
 
 #### Scenario: Saber si falta una pasada
 
 - **WHEN** alguien va a archivar y quiere saber si el revisor ha visto lo último
-- **THEN** lo decide quien arregló, según si su arreglo cambió lo que el código hace
-- **AND** no hay script ni registro que lo lea por él
+- **THEN** la rodaja le enseña lo que hay desde la última marca
+- **AND** si hacía falta otra pasada lo decide quien arregló, según si su arreglo cambió lo que el
+  código hace, y la pasa antes de `--cierra`, que mueve la marca
+
+#### Scenario: Cerrar sin nada pendiente
+
+- **WHEN** se corre `--cierra` y fuera de `openspec/` nada ha cambiado desde la última marca
+- **THEN** lo dice, no escribe en el acuerdo y sale con 0
+
+#### Scenario: Un fichero nuevo sin stagear al cerrar
+
+- **WHEN** se corre `--cierra` con un fichero nuevo sin stagear fuera de `openspec/`
+- **THEN** lo nombra y pide stagearlo
+- **AND** no escribe en el acuerdo ni mueve la marca
+
+#### Scenario: Un ajuste local en .claude/ al cerrar
+
+- **WHEN** se corre `--cierra` con un fichero sin trackear en `.claude/`
+- **THEN** lo nombra, no lo cuenta y no obliga a stagearlo
+
+#### Scenario: Cerrar sin ninguna marca
+
+- **WHEN** se corre `--cierra` sin ninguna revisión marcada, con código del cambio ya commiteado
+- **THEN** lo cuenta todo desde el principio del cambio, también lo commiteado
+
+#### Scenario: Lo que el acuerdo cambia no es lo pendiente
+
+- **WHEN** desde la última marca solo han cambiado ficheros de `openspec/`
+- **THEN** `--cierra` no cuenta nada sin revisar
+
+#### Scenario: La línea de cierre no es una ronda
+
+- **WHEN** `--cierra` escribe su línea
+- **THEN** el número de rondas del revisor y la huella del acuerdo son los de antes
 
 #### Scenario: El flujo lo dice donde se archiva
 
 - **WHEN** alguien lee en `docs/FLUJO.md` el paso de archivar
-- **THEN** encuentra la condición
-- **AND** encuentra que nada la comprueba
+- **THEN** encuentra la condición y el paso de `--cierra`
+- **AND** encuentra que nada comprueba si un arreglo movió el comportamiento
 
 ### Requirement: La rodaja es del cambio que se revisa
 
@@ -165,16 +219,23 @@ Lo que paga una ronda de revisión es el tamaño de lo que se le entrega. La rod
 3. La rodaja NO SHALL empezar antes del principio de ese cambio: una marca de revisión
    anterior a él NO SHALL usarse, y una posterior SHALL usarse como hoy. «El principio del
    cambio» SHALL calcularse de una sola manera para la rodaja y para `--entregado`. Cuando
-   ese principio no se conoce —la propuesta aún sin commitear— la marca SHALL usarse: una
-   rodaja NO SHALL dejar fuera lo commiteado desde la última revisión.
-4. La rodaja NO SHALL volcar ficheros de `openspec/`, trackeados o nuevos: ni los cambios ni
+   ese principio no se conoce —la propuesta aún sin commitear— la marca SHALL usarse, salvo que
+   después de ella se haya commiteado el archivado de otro cambio. Sin ninguna marca, la rodaja
+   SHALL empezar en ese principio cuando se conoce, y no en HEAD.
+4. En ese caso la rodaja SHALL empezar en el último de esos archivados, y SHALL decir cuántas
+   líneas de él quedaron sin revisar, de qué cambio y en qué ficheros. Cuenta cualquier fichero
+   cambiado, también uno sin líneas, como un cambio de modo. Sin ningún fichero sin revisar
+   —porque se cerró con `--cierra`— NO SHALL avisar.
+5. La rodaja NO SHALL volcar ficheros de `openspec/`, trackeados o nuevos: ni los cambios ni
    las specs que deja un archivado. Es la misma frontera que la de la firma. La salida de
    `--entregado` NO SHALL cambiar por este requisito.
-5. Sin ningún cambio activo y sin ruta, la rodaja SHALL seguir yendo desde la marca.
+6. Sin ningún cambio activo y sin ruta, la rodaja SHALL seguir yendo desde la marca.
 
 **Límite declarado.** Lo que se commiteó antes de que el cambio empezara y nadie revisó deja de
-entrar en la siguiente revisión: la rodaja ya no barre el repositorio. Y un commit ajeno al
-cambio hecho a mitad de él sí entra, porque nada dice de quién es cada línea.
+entrar en la siguiente revisión: la rodaja ya no barre el repositorio, y lo de un archivado solo
+se nombra. Un commit del propio cambio hecho antes de ese archivado se cuenta como del archivado.
+Y un commit ajeno al cambio hecho a mitad de él sí entra, porque nada dice de quién es cada
+línea.
 
 #### Scenario: Una marca más vieja que el cambio
 
@@ -191,7 +252,7 @@ cambio hecho a mitad de él sí entra, porque nada dice de quién es cada línea
 #### Scenario: La propuesta sigue sin commitear y hay un commit tras la marca
 
 - **WHEN** el `proposal.md` del cambio no está commiteado, se marcó una revisión y después se
-  commiteó código del cambio
+  commiteó código del cambio, sin ningún archivado en medio
 - **THEN** la rodaja empieza en la marca
 - **AND** contiene ese commit
 
@@ -211,9 +272,16 @@ cambio hecho a mitad de él sí entra, porque nada dice de quién es cada línea
 #### Scenario: Un archivado entre la marca y el cambio siguiente
 
 - **WHEN** se marcó una revisión, después se commiteó el archivado de ese cambio con su spec en
-  `openspec/specs/`, y el cambio siguiente tiene la propuesta sin commitear
-- **THEN** la rodaja del cambio siguiente no contiene esa spec
-- **AND** sigue conteniendo el código commiteado desde la marca
+  `openspec/specs/` y con código que el revisor no vio, y el cambio siguiente tiene la propuesta
+  sin commitear
+- **THEN** la rodaja del cambio siguiente no contiene esa spec ni ese código
+- **AND** dice cuántas líneas del archivado quedaron sin revisar, de qué cambio y en qué ficheros
+- **AND** contiene entero lo del cambio siguiente
+
+#### Scenario: Un archivado cerrado con --cierra
+
+- **WHEN** el cambio anterior se cerró con `rodaja.sh --cierra` antes de commitear su archivado
+- **THEN** la rodaja del cambio siguiente no avisa de nada sin revisar
 
 ### Requirement: El kit cuenta las rondas del revisor contra su presupuesto
 

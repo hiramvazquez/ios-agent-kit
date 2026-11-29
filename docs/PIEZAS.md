@@ -242,6 +242,10 @@ ignora. Esto imprime las rutas resueltas hoy, separando los paquetes que traen `
 de los que solo tienen doc de usuario. No resume nada: da direcciones, y avisa de que caducan
 al subir la versión del paquete. Acota DerivedData con la misma heurística que el hook.
 
+En un repositorio Gradle sin paquetes Swift dice que sus dependencias son binarios en la caché de
+Gradle y no traen `AGENTS.md`, y sale con 0, en vez de pedir `swift package resolve`. Con paquetes
+Swift, lo de siempre. Qué cuenta como paquete Swift, y lo que no ve, está en `gradle_sin_swift`.
+
 ### `estado.sh` — cómo estamos
 
 Junta en una pantalla lo que otras piezas ya deciden: el trabajo sin guardar, los cambios

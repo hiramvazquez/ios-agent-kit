@@ -9,6 +9,10 @@
 #
 # Esto imprime las rutas que existen AHORA MISMO, resueltas. No resume la doc ni la inyecta:
 # un digest de documentación ajena envejece y miente. Da direcciones.
+#
+# En un repositorio Gradle sin paquetes Swift no hay nada que localizar —sus dependencias son
+# binarios en la caché de Gradle—: lo dice y sale con 0. Qué cuenta como paquete Swift, y su
+# límite, en `gradle_sin_swift`.
 set -uo pipefail
 
 # `$DIR` se resuelve ANTES del `cd`: después, una invocación relativa desde un subdirectorio
@@ -43,6 +47,47 @@ while IFS= read -r d; do CHECKOUTS+=("$d"); done < <(
          -name checkouts -path "*SourcePackages*" 2>/dev/null \
       | while read -r c; do find "$c" -maxdepth 1 -mindepth 1 -type d; done
 )
+
+# ¿Gradle sin paquetes Swift? Hay `gradlew` o `settings.gradle(.kts)` en la raíz, y fuera de lo
+# generado no hay ningún `Package.swift`, ni un `Package.resolved` —donde Xcode apunta lo que
+# resolvió—, ni un `project.pbxproj` o un `project.yml` de XcodeGen que declare paquetes de
+# SwiftPM aunque aún no los haya resuelto: el de XcodeGen, porque con el `.xcodeproj` fuera de git
+# es lo único que hay en un clon recién hecho. Solo decide QUÉ MENSAJE se da cuando no hay nada
+# resuelto: si hay `checkouts`, se listan como siempre, sea o no un repositorio Gradle.
+#
+# Sin tope de profundidad: un paquete Swift que no se ve recibe el mensaje de Gradle, que ahí es
+# falso. Lo que mantiene barato el recorrido es saltarse lo generado.
+#
+# LÍMITE: lo que solo declara otro fichero —un `.xcworkspace`, un `Project.swift` de Tuist, un
+# spec de XcodeGen con otro nombre o incluido desde `project.yml`— no se ve, y recibe el mensaje
+# de Gradle.
+gradle_sin_swift() {
+    [ -e gradlew ] || [ -e settings.gradle ] || [ -e settings.gradle.kts ] || return 1
+    local f
+    while IFS= read -r f; do
+        case "$f" in
+            */project.pbxproj) grep -qE 'XC(Remote|Local)SwiftPackageReference' "$f" || continue ;;
+            */project.yml) grep -q '^packages:' "$f" || continue ;;
+        esac
+        return 1
+    done < <(find . \( -name .git -o -name .build -o -name build -o -name checkouts \
+                 -o -name .gradle -o -name node_modules \) -prune \
+                 -o \( -name Package.swift -o -name Package.resolved -o -name project.pbxproj \
+                       -o -name project.yml \) \
+                 -print 2>/dev/null)
+    return 0
+}
+
+if [ ${#CHECKOUTS[@]} -eq 0 ] && gradle_sin_swift; then
+    cat <<'GRADLE'
+Repositorio Gradle sin paquetes Swift: no hay direcciones que dar.
+
+Sus dependencias son binarios en la caché de Gradle (~/.gradle), no fuentes, y no traen
+AGENTS.md. Si una dependencia propia tiene reglas para agentes, el sitio para citarlas es el
+context de openspec/config.yaml.
+GRADLE
+    exit 0
+fi
 
 if [ ${#CHECKOUTS[@]} -eq 0 ]; then
     cat <<'VACIO'

@@ -10,3 +10,8 @@
 - resultado: archivado
 - rondas: revisor 3 (AMBER, AMBER, GREEN; presupuesto 1 → 2 → 3, por decisión del owner) · juez 1 (ACUERDO-ROTO: la spec contradecía al diseño; el owner decidió que manda el diseño y se corrigió la spec, sin tocar el código)
 - nota: el owner aprobó también la `fun interface` y aceptó que `x.get() { … }` se lea como getter; C y F los aprobará con A archivado, y B cuando exista el esqueleto de su app KMP; este repositorio mostrará «no he mirado nada» en cada verificación, como cambio aparte
+
+## 2026-11-28 18:13 · aplica · openspec/prd/kmp-gradle.md → kit-doc-calla-en-un-repo-gradle
+- resultado: archivado
+- rondas: revisor 3 (AMBER, GREEN, GREEN; presupuesto 1 → 2 → 3, por decisión del owner: el límite estaba escrito al revés y se arregló en el código, y después el owner pidió también el `project.yml` de XcodeGen) · juez 1 (DEVUELTO: el banco no fijaba el `settings.gradle.kts` del criterio 1; arreglado solo en el banco y archivado sin segunda ronda, por decisión del owner)
+- nota: el siguiente aprobado es F (`skill-kotlin-compose-y-el-kit-dice-kmp`); B espera al esqueleto de la app KMP; quedan sin hacer tres opcionales de la ronda 3 del revisor, anotados en la tarea 3.2 del archivado

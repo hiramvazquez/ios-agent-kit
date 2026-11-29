@@ -23,3 +23,9 @@ proyecto.
 
 No las copies a ningún fichero del repo: cambian al subir la versión del paquete. Vuelve a
 preguntar.
+
+**En un proyecto Gradle sin paquetes Swift no hay direcciones que dar.** Sus dependencias son
+binarios en la caché de Gradle (`~/.gradle`), no fuentes, y no traen `AGENTS.md`. El comando lo
+dice y no sugiere nada de SwiftPM. Si una dependencia propia tiene reglas para agentes, cítalas desde
+el `context` de `openspec/config.yaml`. Si además tiene paquetes Swift —un `iosApp/` con
+SwiftPM—, recibe lo mismo que un proyecto Swift.

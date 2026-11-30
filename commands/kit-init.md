@@ -44,6 +44,13 @@ base, con **los comandos reales de este proyecto**. Se verifica al final, con to
   no va en el `kit.conf`.
 - Sin `swift build` ni `swift test`, salvo que haya además un `Package.swift`: un `iosApp/` con
   paquetes Swift recibe también sus pasos de SwiftPM.
+- Las reglas de texto van en su propio bloque de la plantilla, «REGLAS», que el `sed` del bloque
+  KMP no activa. Si el proyecto tiene capas —`*View.kt`, `*ViewModel.kt`, `*Logic.kt`—,
+  **propónlas**, con los nombres de sus capas, su cáscara y la función de su registro de errores, y
+  pruébalas antes de dejarlas: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/reglas.sh"`. Una regla de capa
+  que da hallazgos sobre código que hoy está bien está mal escrita para este proyecto: ajústala. Una
+  de seguridad o la del `catch` mudo que encuentra algo real no se tapa con una excepción: se queda
+  comentada, y se le dice al owner qué encontró. Solo se activan las que salen en verde.
 
 ## 3. Estado local fuera de git
 

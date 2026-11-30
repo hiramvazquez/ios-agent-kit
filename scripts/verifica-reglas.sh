@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+# Banco de pruebas de las reglas de `kit.conf`: `regla*` (`lib-kit.sh`), `reglas.py`, `reglas.sh`
+# y el paso «reglas del proyecto» de `verifica.sh`.
+# Por qué existe: nace de una auditoría de ValetLavanderia (2026-11-30). Sus filas de seguridad
+# estaban «pendiente de mecanizar», y dos `catch` mudos crecieron de cambio en cambio sin que nada
+# los frenara. Una regla que no caza, o que caza de más, se descubre aquí y no en un proyecto.
+#
+# Uso:  bash scripts/verifica-reglas.sh
+#       REGLAS_BAJO_PRUEBA=<ruta de reglas.sh> bash scripts/verifica-reglas.sh   ← contra otra
+#       versión; la copia va con todos los `scripts/*.sh` y `*.py` a su lado.
+set -uo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+. "$DIR/lib-banco.sh"
+
+REG="${REGLAS_BAJO_PRUEBA:-$DIR/reglas.sh}"
+[ -f "$REG" ] || { echo "no encuentro reglas.sh en $REG"; exit 2; }
+VER="$(dirname "$REG")/verifica.sh"
+
+mkdir -p "$TMP/home"
+
+# --- montaje ------------------------------------------------------------------------------
+
+# fichero <repo> <ruta> <contenido>
+fichero() { mkdir -p "$(dirname "$TMP/$1/$2")"; printf '%s\n' "$3" > "$TMP/$1/$2"; }
+
+# conf <repo> <cuerpo de reglas()>   → un kit.conf con FUENTES="src res" y un paso que deja testigo
+conf() {
+    mkdir -p "$TMP/$1/src" "$TMP/$1/res"
+    {
+        echo 'FUENTES="src res"'
+        echo "verificaciones() { paso \"testigo\" touch \"$TMP/testigo_$1\"; }"
+        printf 'reglas() {\n%s\n}\n' "$2"
+    } > "$TMP/$1/kit.conf"
+}
+
+reglas() { ( cd "$TMP/$1" && HOME="$TMP/home" bash "$REG" 2>&1 ); }
+codigo() { ( cd "$TMP/$1" && HOME="$TMP/home" bash "$REG" >/dev/null 2>&1; echo $? ); }
+verifica() { ( cd "$TMP/$1" && HOME="$TMP/home" bash "$VER" 2>&1 ); }
+
+jwt() {   # jwt <role>
+    python3 -c 'import base64,json,sys
+e=lambda d:base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")
+print("eyJhbGciOiJIUzI1NiJ9."+e({"role":sys.argv[1]})+".firma")' "$1"
+}
+
+# --- los casos ----------------------------------------------------------------------------
+
+echo "▶ un kit.conf sin reglas() verifica como antes"
+
+repo_base sin_reglas si
+S="$(verifica sin_reglas)"
+! contiene "$S" "reglas del proyecto" && contiene "$S" "✅ verde"; caso $? \
+    "sin reglas(), la verificación no tiene el paso y firma en verde"
+igual() { [ "$1" = "$2" ]; }
+igual "$(codigo sin_reglas)" 3; caso $? \
+    "y reglas.sh dice que no hay nada que mirar, con 3"
+
+echo "▶ una regla de texto"
+
+repo_base capas no
+fichero capas src/commonMain/PedidoView.kt 'class PedidoView(val vm: PedidoViewModel, val s: PedidoService)'
+fichero capas src/commonMain/CestaView.kt 'class CestaView(val vm: CestaViewModel)'
+fichero capas src/heredado/ViejoView.kt 'class ViejoView(val s: ViejoService)'
+conf capas "    regla \"View sin Service\" '*View.kt' '\\b\\w*(Logic|Store|Storing|Service|Servicing)\\b' excepto 'src/heredado/*'"
+S="$(verifica capas)"
+contiene "$S" "❌ reglas del proyecto" && contiene "$S" "src/commonMain/PedidoView.kt:1 · View sin Service" \
+    && ! contiene "$S" "CestaView.kt:1 ·" && ! contiene "$S" "ViejoView.kt:1 ·"; caso $? \
+    "una regla rota pone el paso en rojo con su fichero:línea, y la ruta exceptuada no cuenta"
+existe() { [ -e "$1" ]; }
+rm -f "$TMP/testigo_capas"
+S="$(reglas capas)"; COD=$?
+[ "$COD" -eq 1 ] && contiene "$S" "PedidoView.kt:1" && ! existe "$TMP/testigo_capas"; caso $? \
+    "reglas.sh corre solo las reglas: sale con 1 y no ejecuta los pasos"
+
+repo_base capas_limpias no
+fichero capas_limpias src/commonMain/CestaView.kt 'class CestaView(val vm: CestaViewModel, val o: ViewModelStoreOwner)'
+conf capas_limpias "    regla \"View sin Service\" '*View.kt' '\\b\\w*(Logic|Store|Storing|Service|Servicing)\\b'"
+igual "$(codigo capas_limpias)" 0; caso $? \
+    "sin nada roto, reglas.sh sale con 0, y ViewModelStoreOwner no cuenta como Store"
+
+echo "▶ las reglas de seguridad"
+
+repo_base secretos no
+fichero secretos res/claves.properties "SR=$(jwt service_role)
+ANON=$(jwt anon)
+CLAVE=sb_secret_abc123"
+conf secretos "    regla_secretos"
+S="$(reglas secretos)"
+contiene "$S" "res/claves.properties:1 · secretos" && contiene "$S" "res/claves.properties:3 · secretos" \
+    && ! contiene "$S" "res/claves.properties:2"; caso $? \
+    "regla_secretos caza un sb_secret_ y un JWT service_role, y no el de anon"
+
+repo_base consola_http no
+fichero consola_http src/commonMain/Pantalla.kt 'fun pinta() {
+    println("hola")
+    impresora.print("no es consola")
+    // println("comentado")
+    val u = "http://api.ejemplo.com"
+}'
+fichero consola_http src/commonTest/PantallaTest.kt 'fun prueba() { println("en un test"); val u = "http://localhost" }'
+fichero consola_http res/AndroidManifest.xml '<manifest xmlns:android="http://schemas.android.com/apk/res/android"/>'
+fichero consola_http res/Info.plist '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+conf consola_http "    regla_consola
+    regla_http"
+S="$(reglas consola_http)"
+contiene "$S" "Pantalla.kt:2 · consola" && contiene "$S" "Pantalla.kt:5 · http" \
+    && ! contiene "$S" "Pantalla.kt:3" && ! contiene "$S" "Pantalla.kt:4" && ! contiene "$S" "PantallaTest.kt" \
+    && ! contiene "$S" "AndroidManifest.xml" && ! contiene "$S" "Info.plist"; caso $? \
+    "consola y http miran producción: no los tests, ni un método print, ni un comentario, ni un xmlns ni un DOCTYPE"
+
+echo "▶ el catch mudo"
+
+repo_base catch_mudo no
+fichero catch_mudo src/commonMain/SesionService.kt 'fun conecta() {
+    try { sincroniza() } catch (_: PowerSyncException) { }
+    try { lee() } catch (e: IOException) { registraError(e) }
+    try { escribe() } catch (e: Exception) { throw Envuelto(e) }
+    try { parsea() } catch (_: NumberFormatException) { }
+    try { otra() } catch (e: CancellationException) {
+        val nota = "}"
+    }
+}'
+fichero catch_mudo src/commonTest/SesionServiceTest.kt 'fun prueba() { try {} catch (_: X) {} }'
+conf catch_mudo "    regla_catch_mudo registraError excepto NumberFormatException"
+S="$(reglas catch_mudo)"
+contiene "$S" "SesionService.kt:2 · catch mudo" && contiene "$S" "SesionService.kt:6 · catch mudo" \
+    && ! contiene "$S" "SesionService.kt:3" && ! contiene "$S" "SesionService.kt:4" \
+    && ! contiene "$S" "SesionService.kt:5" && ! contiene "$S" "SesionServiceTest.kt"; caso $? \
+    "el catch mudo se caza; el que registra, el que relanza, el justificado y el de un test, no" \
+    "nada lo frenaba: en ValetLavanderia, cada cambio añadió otro catch (_: PowerSyncException) mudo"
+
+echo "▶ lo que la ronda 1 de su revisión cazó: verdes que mentían"
+
+# El catch se lee sin comentarios ni cadenas, con la llave donde esté.
+repo_base catch_trampas no
+fichero catch_trampas src/commonMain/Trampas.kt 'fun a() {
+    try { x() } catch (_: PowerSyncException) { /* un throw aquí rompería la UI */ }
+    try { y() } catch (_: PowerSyncException) {
+        // TODO: registraError cuando exista
+    }
+    try { z() } catch (_: IOException) { val c = '"'"'{'"'"' }
+}
+fun b() { throw IllegalStateException() }'
+fichero catch_trampas src/iosMain/Trampas.swift 'func a() {
+    do { try x() } catch { print("throw later") }
+    do { try y() }
+    catch
+    {
+    }
+}'
+conf catch_trampas "    regla_catch_mudo registraError"
+S="$(reglas catch_trampas)"
+contiene "$S" "Trampas.kt:2 · catch mudo" && contiene "$S" "Trampas.kt:3 · catch mudo" \
+    && contiene "$S" "Trampas.kt:6 · catch mudo" && contiene "$S" "Trampas.swift:2 · catch mudo" \
+    && contiene "$S" "Trampas.swift:4 · catch mudo"; caso $? \
+    "un throw o el registro en un comentario o una cadena, un '{' dentro, o la llave en otra línea: sigue siendo mudo" \
+    "se buscaba en el cuerpo crudo: un comentario con «throw» daba el catch por bueno"
+
+repo_base consola_java no
+fichero consola_java src/commonMain/Log.kt 'fun log(t: String) { System.out.println("token=" + t) }'
+fichero consola_java src/main/Log.java 'class Log { void log(String t) { System.err.printf("%s", t); } }'
+conf consola_java "    regla_consola"
+S="$(reglas consola_java)"
+contiene "$S" "Log.kt:1 · consola" && contiene "$S" "Log.java:1 · consola"; caso $? \
+    "System.out y System.err también son consola, en Kotlin y en Java" \
+    "el lookbehind del punto excluía System.out.println: en Java la regla no cazaba nada"
+
+repo_base errata no
+fichero errata src/commonMain/Secreto.kt 'val k = "sb_secret_abc123"'
+conf errata "    regla_secreto"
+S="$(verifica errata)"; C="$(codigo errata)"
+contiene "$S" "❌ reglas del proyecto" && igual "$C" 1; caso $? \
+    "una errata en reglas() pone el paso en rojo, y reglas.sh sale con 1" \
+    "un comando que no existe se ignoraba: la firma salía en verde sin haber mirado nada"
+
+repo_base sin_mirar no
+fichero sin_mirar src/commonMain/A.kt 'fun a() = 1'
+conf sin_mirar "    regla_consola shraed
+    regla \"View sin Service\" '*View.kt' 'Service'"
+S="$(reglas sin_mirar)"; C="$(codigo sin_mirar)"
+contiene "$S" "«consola» no puede mirar: no existe shraed" \
+    && contiene "$S" "«View sin Service» no puede mirar: no ha mirado ningún fichero" && igual "$C" 1; caso $? \
+    "una regla sobre un directorio que no existe, o que no casa con ningún fichero, no sale en verde" \
+    "una errata en FUENTES dejaba todas las reglas en verde sin mirar nada"
+
+repo_base secretos_escondidos no
+mkdir -p "$TMP/secretos_escondidos/build/gen" "$TMP/secretos_escondidos/res"
+printf 'K=sb_secret_enbuild\n' > "$TMP/secretos_escondidos/build/gen/claves.properties"
+printf 'bplist00\000\001K=sb_secret_enbinario\n' > "$TMP/secretos_escondidos/res/Info.plist"
+python3 -c 'import sys; open(sys.argv[1],"w").write("x"*3000000 + "\nK=sb_secret_engrande\n")' "$TMP/secretos_escondidos/res/grande.txt"
+( cd "$TMP/secretos_escondidos" && git add -f build/gen/claves.properties )
+conf secretos_escondidos "    regla_secretos"
+S="$(reglas secretos_escondidos)"
+contiene "$S" "build/gen/claves.properties:1 · secretos" && contiene "$S" "res/Info.plist:1 · secretos" \
+    && contiene "$S" "res/grande.txt:2 · secretos"; caso $? \
+    "regla_secretos mira todo lo que git ve: bajo build/, binario o de más de 2 MB" \
+    "se saltaba lo generado, los binarios y lo grande, que git sí commitea"
+
+repo_base mayusculas no
+fichero mayusculas src/commonMain/Api.kt 'val u = "HTTP://api.ejemplo.com"'
+conf mayusculas "    regla_http"
+contiene "$(reglas mayusculas)" "Api.kt:1 · http"; caso $? \
+    "HTTP:// en mayúsculas también cuenta"
+
+repo_base testdrive no
+fichero testdrive src/testdrive/Conduce.kt 'fun conduce() { println("en producción") }'
+conf testdrive "    regla_consola"
+contiene "$(reglas testdrive)" "Conduce.kt:1 · consola"; caso $? \
+    "una carpeta de producción que empieza por test no se toma por tests"
+
+echo "▶ reglas.sh: que «no hay nada que mirar» no se confunda con «hay hallazgos»"
+
+FUERA="$TMP/fuera-de-git"; mkdir -p "$FUERA"
+igual "$( cd "$FUERA" && bash "$REG" >/dev/null 2>&1; echo $? )" 3; caso $? \
+    "fuera de un repositorio git sale con 3"
+
+repo_base reglas_en_path si
+mkdir -p "$TMP/binpath"; printf '#!/bin/sh\nexit 0\n' > "$TMP/binpath/reglas"; chmod +x "$TMP/binpath/reglas"
+igual "$( cd "$TMP/reglas_en_path" && PATH="$TMP/binpath:$PATH" bash "$REG" >/dev/null 2>&1; echo $? )" 3; caso $? \
+    "un ejecutable reglas en el PATH no es la función de kit.conf: sale con 3"
+
+echo "▶ la plantilla"
+
+PL="$(dirname "$REG")/../plantillas/kit.conf.ejemplo"
+sed '/^#>>> KMP/,/^#<<< KMP/s/^# //' "$PL" > "$TMP/kmp.conf"
+sed '/^#>>> REGLAS/,/^#<<< REGLAS/s/^# //' "$PL" > "$TMP/reglas.conf"
+bash -n "$TMP/kmp.conf" && ! bash -c "paso() { :; }; . '$TMP/kmp.conf'; declare -F reglas >/dev/null" 2>/dev/null \
+    && bash -n "$TMP/reglas.conf" && bash -c "paso() { :; }; . '$TMP/reglas.conf'; declare -F reglas >/dev/null" 2>/dev/null; caso $? \
+    "el bloque KMP, descomentado, pasa bash -n y no activa las reglas; su bloque, aparte, también pasa y las define" \
+    "el sed del bloque KMP dejaba reglas() activa en cualquier repositorio Gradle"
+
+echo "▶ lo que cazó la ronda 2"
+
+# Un error de sintaxis en kit.conf: `.` deja de leer ahí, y lo de detrás no existiría.
+repo_base sintaxis no
+fichero sintaxis src/commonMain/A.kt 'fun a() { println("token=" + t) }'
+conf sintaxis "    regla \"sin it's\" '*.kt' 'it's'
+    regla_consola"
+igual "$( cd "$TMP/sintaxis" && HOME="$TMP/home" bash "$VER" >/dev/null 2>&1; echo $? )" 3 \
+    && igual "$(codigo sintaxis)" 3 && ! existe "$TMP/sintaxis/.agent-kit/verificacion.txt"; caso $? \
+    "un kit.conf que declara reglas() y no la deja definida, por un error de sintaxis: salen con 3, sin firmar" \
+    "con una comilla desparejada en reglas(), bash dejaba de leer ahí y la firma salía en verde"
+
+# Un kit.conf válido que activa extglob él mismo: se carga y sus reglas se miran. Llegó en la
+# ronda 3: un `bash -n` previo no ejecuta el `shopt` y lo rechazaba.
+repo_base extglob no
+fichero extglob src/commonMain/A.kt 'fun a() { println("hola") }'
+mkdir -p "$TMP/extglob/res"
+cat > "$TMP/extglob/kit.conf" <<'CONF'
+shopt -s extglob
+FUENTES="src res"
+es_fuente() { case "$1" in *.@(kt|swift)) return 0 ;; esac; return 1; }
+verificaciones() { paso "fuente" es_fuente src/commonMain/A.kt; }
+reglas() { regla_consola; }
+CONF
+S="$(verifica extglob)"
+contiene "$S" "✅ fuente" && contiene "$S" "A.kt:1 · consola"; caso $? \
+    "un kit.conf válido con shopt -s extglob se carga, y sus reglas se miran" \
+    "el bash -n previo no ejecutaba el shopt y rechazaba un kit.conf válido"
+
+# Un heredoc mal cerrado se traga lo que viene detrás: reglas() no llega a existir.
+repo_base heredoc no
+fichero heredoc src/commonMain/A.kt 'fun a() { println("hola") }'
+mkdir -p "$TMP/heredoc/res"
+printf 'FUENTES="src res"\nverificaciones() { paso "uno" true; }\nread -r -d "" LIMITES <<FIN || true\n- iosApp no se compila aqui.\nFIN \nreglas() { regla_consola; }\n' > "$TMP/heredoc/kit.conf"
+igual "$( cd "$TMP/heredoc" && HOME="$TMP/home" bash "$VER" >/dev/null 2>&1; echo $? )" 3 \
+    && igual "$(codigo heredoc)" 3 && ! existe "$TMP/heredoc/.agent-kit/verificacion.txt"; caso $? \
+    "un heredoc sin cerrar que esconde reglas(): salen con 3, sin firmar" \
+    "bash -n lo daba por bueno, y la firma salía en verde sin el paso de las reglas"
+
+# `reglas ( )` con espacios también es una declaración, y con un heredoc roto delante, sale con 3.
+repo_base heredoc_espacios no
+fichero heredoc_espacios src/commonMain/A.kt 'fun a() { println("hola") }'
+mkdir -p "$TMP/heredoc_espacios/res"
+printf 'FUENTES="src res"\nverificaciones() { paso "uno" true; }\nread -r -d "" LIMITES <<FIN || true\n- iosApp no se compila aqui.\nFIN \nreglas ( ) { regla_consola; }\n' > "$TMP/heredoc_espacios/kit.conf"
+igual "$( cd "$TMP/heredoc_espacios" && HOME="$TMP/home" bash "$VER" >/dev/null 2>&1; echo $? )" 3; caso $? \
+    "reglas ( ) con espacios también se reconoce: con un heredoc roto delante, sale con 3" \
+    "la expresión exigía los paréntesis pegados, y la firma salía en verde"
+
+repo_base combine no
+fichero combine src/iosMain/Lista.swift 'final class Lista {
+    lazy var items = api.items().catch(manejaError)
+    func otra() {
+    }
+}'
+conf combine "    regla_catch_mudo registraError"
+! contiene "$(reglas combine)" "catch mudo"; caso $? \
+    "el .catch( de Combine no es un catch de Swift"
+
+repo_base guion no
+fichero guion src/commonMain/PedidoView.kt 'class PedidoView(val s: PedidoService)'
+conf guion "    regla \"guion\" '*View.kt' '-?Service'"
+contiene "$(reglas guion)" "PedidoView.kt:1 · guion"; caso $? \
+    "una expresión que empieza por - no se toma por una opción"
+
+resumen "reglas.sh"

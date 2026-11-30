@@ -109,6 +109,10 @@ significa «esto pasó aquí».
 Los duplicados avisan, no bloquean: uno puede ser deliberado, y eso lo decide quien tiene el
 cambio delante.
 
+Si tu `kit.conf` declara `reglas()` —las reglas de texto de tu proyecto, de capas o de seguridad—,
+la verificación las corre como un paso más, «reglas del proyecto», y una rota lo pone en rojo con
+su `fichero:línea`. Para probarlas sin compilar, `scripts/reglas.sh` del kit.
+
 ## 5. El reviewer — *¿esto rompe algo?*
 
 ```

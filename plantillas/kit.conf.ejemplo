@@ -78,3 +78,23 @@ verificaciones() {
 #     paso "lint"                 ./gradlew lint
 # }
 #<<< KMP
+
+#>>> REGLAS: las reglas de texto del proyecto, opcionales. Fuera del bloque KMP a propósito: su sed
+## no las activa. Se descomentan aparte, cada una con los nombres de tus capas y módulos, y solo
+## las que reglas.sh del kit da en verde sobre el código de hoy:
+##     sed '/^#>>> REGLAS/,/^#<<< REGLAS/s/^# //'
+## Una regla es: nombre, ficheros, expresión prohibida y, si hace falta, excepto y sus rutas.
+## Miran el código de producción, sin los tests. La cáscara (shared, androidApp, iosApp) compone
+## y resuelve, así que queda fuera de las de capa. regla_catch_mudo lleva el nombre de la función
+## de tu registro de errores; un catch que no la llama ni relanza es mudo.
+# reglas() {
+#     regla "View sin Logic ni datos" '*View.kt' '\b\w*(Logic|Store|Storing|Service|Servicing)\b' excepto 'shared/*'
+#     regla "ViewModel sin datos" '*ViewModel.kt' '\b(\w*Store|\w*Service|Supabase\w*|PowerSync\w*|Container)\b'
+#     regla "Logic sin Compose ni navegación" '*Logic.kt' '^import (androidx\.compose|org\.jetbrains\.compose)|\b(Router|Coordinator)\b'
+#     regla "resolve solo en los módulos" '*.kt' '\.resolve<' excepto '*Module.kt' 'shared/*' 'androidApp/*' 'iosApp/*'
+#     regla_secretos
+#     regla_consola
+#     regla_http
+#     regla_catch_mudo registraError
+# }
+#<<< REGLAS

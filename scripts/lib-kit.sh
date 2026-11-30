@@ -547,3 +547,85 @@ derivados_propios() {
     DD_PROPIO=("$HOME/Library/Developer/Xcode/DerivedData/${proyecto}-"*)
     eval "$_ng"
 }
+
+# Las reglas de `kit.conf`. Un proyecto las declara dentro de una función `reglas()`, como declara
+# sus pasos dentro de `verificaciones()`, y las corren `verifica.sh` —como un paso más, «reglas del
+# proyecto»— y `reglas.sh`, sin compilar nada. El motor es `reglas.py`; aquí solo se le pasan los
+# argumentos. Cada regla rota suma uno a REGLAS_ROTAS. Los DIR por defecto son `FUENTES`.
+#
+#   regla "<nombre>" '<ficheros>' '<expresión>' [DIR…] [excepto '<ruta>'…]
+#   regla_secretos
+#   regla_consola [DIR…]
+#   regla_http [DIR…]
+#   regla_catch_mudo '<función del registro>' [DIR…] [excepto '<patrón>'…]
+#
+# Se cargan siempre, y un `kit.conf` que no las usa no cambia en nada.
+FUENTES_POR_DEFECTO="App Sources Packages"
+KIT_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REGLAS_ROTAS=0
+_reglas_py() { python3 -I "$KIT_SCRIPTS/reglas.py" "$@" || REGLAS_ROTAS=$((REGLAS_ROTAS + 1)); }
+
+# _parte_excepto <args…> — deja en _DIRS los argumentos hasta `excepto`, y en _EXCEPTO los de
+# después, cada uno precedido de `--excepto`. Sin DIR, los de `FUENTES`.
+_parte_excepto() {
+    _DIRS=(); _EXCEPTO=()
+    while [ $# -gt 0 ] && [ "$1" != excepto ]; do _DIRS+=("$1"); shift; done
+    [ "${1:-}" = excepto ] && shift
+    while [ $# -gt 0 ]; do _EXCEPTO+=(--excepto "$1"); shift; done
+    # shellcheck disable=SC2206
+    [ ${#_DIRS[@]} -eq 0 ] && _DIRS=(${FUENTES:-$FUENTES_POR_DEFECTO})
+    return 0
+}
+
+regla() {
+    local nombre="$1" ficheros="$2" expr="$3"; shift 3
+    _parte_excepto "$@"
+    # Con `=`: una expresión que empieza por `-` no se toma por una opción.
+    _reglas_py expresion --nombre="$nombre" --ficheros="$ficheros" --expr="$expr" \
+        ${_EXCEPTO[@]+"${_EXCEPTO[@]}"} -- "${_DIRS[@]}"
+}
+regla_secretos() { _reglas_py secretos --nombre "secretos"; }
+regla_consola() { _parte_excepto "$@"; _reglas_py consola --nombre "consola" -- "${_DIRS[@]}"; }
+regla_http() { _parte_excepto "$@"; _reglas_py http --nombre "http" -- "${_DIRS[@]}"; }
+regla_catch_mudo() {
+    local registro="$1"; shift
+    _parte_excepto "$@"
+    _reglas_py catch-mudo --nombre "catch mudo" --registro "$registro" \
+        ${_EXCEPTO[@]+"${_EXCEPTO[@]}"} -- "${_DIRS[@]}"
+}
+
+# reglas_sin_cargar <kit.conf> — sale con 0 si el texto de `kit.conf` declara `reglas()` y, ya
+# cargado, la función no existe. Pasa con un error de sintaxis, que hace a `.` dejar de leer, o con
+# un heredoc mal cerrado, que se traga como texto lo que viene detrás: `reglas()` suele ir al final,
+# y sin esto la firma saldría en verde sin haberlas mirado. Se pregunta DESPUÉS de cargar, y no con
+# un `bash -n` antes, porque `bash -n` no ejecuta un `shopt -s extglob` del propio `kit.conf` y
+# rechazaría uno válido. La usan `verifica.sh` y `reglas.sh`.
+#
+# LÍMITE DECLARADO: reconoce la declaración al principio de una línea —`reglas()`, `reglas ( )`,
+# `function reglas`—, no detrás de otra cosa en la misma línea (`X=1; reglas() {`). Y una línea de
+# texto que empiece por `reglas()` dentro de un heredoc o una cadena cuenta como declaración: sin
+# una `reglas()` de verdad, bloquea la firma en vez de darla.
+reglas_sin_cargar() {
+    grep -Eq '^[[:space:]]*(function[[:space:]]+reglas([[:space:]({]|$)|reglas[[:space:]]*\([[:space:]]*\))' "$1" \
+        && ! declare -F reglas >/dev/null
+}
+
+# reglas_del_proyecto — corre `reglas()` y sale con 1 si alguna regla se rompió. Un comando de
+# `reglas()` que falla —una errata como `regla_secreto`, que no existe— también cuenta como rota:
+# si no, una regla mal escrita dejaría la firma en verde sin haber mirado nada. El `trap ERR` con
+# `set -E` llega dentro de `reglas()`; las reglas que sí existen nunca lo disparan, porque
+# `_reglas_py` cuenta su propio fallo. El retorno de `reglas` mismo no cuenta —el ERR salta entonces
+# en `reglas_del_proyecto`—: ya contó el comando. Ojo: bash no dispara el ERR dentro de un `if` o
+# de un `||`, así que esto no se llama así.
+_regla_fallida() {
+    [ "${FUNCNAME[1]:-}" = reglas_del_proyecto ] && return 0
+    REGLAS_ROTAS=$((REGLAS_ROTAS + 1))
+    echo "  ❌ en reglas() falla un comando: $BASH_COMMAND" >&2
+}
+reglas_del_proyecto() {
+    REGLAS_ROTAS=0
+    set -E; trap _regla_fallida ERR
+    reglas
+    trap - ERR; set +E
+    [ "$REGLAS_ROTAS" -eq 0 ]
+}

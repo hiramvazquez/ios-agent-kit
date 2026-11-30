@@ -100,22 +100,32 @@ paso() {  # paso "<nombre>" <comando...>   ← lo usa kit.conf
     fi
 }
 
-FUENTES="App Sources Packages"      # default razonable; kit.conf puede pisarlo
+FUENTES="$FUENTES_POR_DEFECTO"      # default razonable; kit.conf puede pisarlo
 
 # Qué NO cubre la firma de ESTE proyecto, en prosa y opcional. Vacío por defecto: un proyecto
 # que no lo declara no miente, pero el informe lo dice en vez de dejar creer que no hay
 # límites. Lo escribe el proyecto porque el kit no puede saberlo.
 LIMITES=""
+# Una `reglas` heredada del entorno (`export -f`) taparía un `kit.conf` que no la llega a definir.
+unset -f reglas
 # shellcheck disable=SC1090
 . "$CONF"
 type verificaciones >/dev/null 2>&1 || {
     echo "❌ kit.conf no define la función verificaciones()" >&2; exit 3; }
+if reglas_sin_cargar "$CONF"; then
+    echo "❌ kit.conf declara reglas() pero, cargado, no la define: un error de sintaxis o un heredoc" >&2
+    echo "   sin cerrar la dejan fuera. No se firma: las reglas no se habrían mirado." >&2
+    exit 3
+fi
 
 # La foto se toma dos veces, antes y después de los pasos: si difieren, lo que hay al
 # terminar no es lo que los pasos vieron, y firmarlo sería firmar un árbol que nadie probó.
 ANTES="$(arbol_foto)" || ANTES=""
 
 verificaciones
+# Las reglas de texto del proyecto, si las declara: un paso más, con el motor del kit.
+# `declare -F`, y no `type`: un ejecutable `reglas` en el PATH no es la función de `kit.conf`.
+declare -F reglas >/dev/null && paso "reglas del proyecto" reglas_del_proyecto
 
 DESPUES="$(arbol_foto)" || DESPUES=""
 if [ -n "$ANTES" ] && [ -n "$DESPUES" ] && [ "$ANTES" != "$DESPUES" ]; then

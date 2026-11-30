@@ -37,7 +37,7 @@ Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 | comando | qué hace |
 |---|---|
-| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto |
+| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto |
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
 | `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
@@ -212,6 +212,26 @@ faltaba otra pasada: cuándo correrlo y qué significa está en [FLUJO.md](FLUJO
 stagee; se repite trabajo, no se pierde. Lo commiteado antes de que el cambio empezara no
 entra en su rodaja, lo haya revisado alguien o no. Y una línea de ronda o de presupuesto escrita
 a mano con otro formato no se cuenta.
+
+### `reglas.sh` y `reglas.py` — las reglas de texto de `kit.conf`
+
+Un proyecto declara en `kit.conf`, dentro de una función `reglas()`, las reglas que se comprueban
+buscando texto: `regla "<nombre>" '<ficheros>' '<expresión prohibida>' [DIR…] [excepto
+'<ruta>'…]`, y cuatro que el kit trae hechas porque una expresión no basta —`regla_secretos`
+(`sb_secret_…` y JWT con `role` `service_role`), `regla_consola`, `regla_http` (fuera de un
+`xmlns` o un `DOCTYPE`) y `regla_catch_mudo '<función del registro>'`—. Miran el código de
+producción, sin los tests ni lo generado, salvo `regla_secretos`, que mira todo lo que git ve. Una
+regla que no puede mirar, o un comando de `reglas()` que falla, cuenta como rota. `verifica.sh`
+las corre como el paso «reglas del proyecto», y `reglas.sh` sin compilar, enseñándolas todas: el
+informe de un paso en rojo solo guarda sus últimas líneas. Sale con 0, con 1 si alguna se rompe, y
+con 3 si no hay nada que mirar —fuera de git, sin `kit.conf` o sin `reglas()`—. Si `kit.conf`
+declara `reglas()` y, cargado, no la define —un error de sintaxis, un heredoc sin cerrar—, la
+verificación sale con 3 sin firmar.
+
+**Límites declarados:** son texto. Un `catch` que registra el error en otra función a la que llama
+sale como mudo, y un secreto partido o en otra codificación no se ve. Por eso son opcionales y cada
+proyecto las ajusta. Y la declaración de `reglas()` se reconoce al principio de una línea, no
+detrás de otra orden en la misma (`X=1; reglas() {`).
 
 ### `busca-duplicados.py` — el mismo cuerpo en dos sitios
 

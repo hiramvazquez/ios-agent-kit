@@ -25,3 +25,12 @@
 - resultado: archivado
 - rondas: revisor 2 (AMBER, AMBER; presupuesto 1 → 2, por decisión del owner: el falso aviso de JDK con `/usr/bin/java` se arregló en el código, y el `includeBuild` de Groovy en la prosa de `/kit-init`) · juez 1 (ACEPTADO)
 - nota: con este, el PRD `openspec/prd/kmp-gradle.md` queda resuelto; `plugin.json` va en 2.6.0, sin publicar: el push lo decide el owner; la prueba real de `/kit-init` dejó ValetLavanderia con lo escrito stageado y sin commitear
+
+## 2026-11-30 08:25 · propone · openspec/prd/auditoria.md → 6 cambios
+- resultado: propuesto, en seis trozos en el mismo paso, en el orden en que se aplican, que es el de su nombre: `comprobaciones-mecanicas-en-kit-conf` (A) · `el-auditor-mira-el-repositorio-entero` (B) · `el-ciclo-audita-cada-prd-resuelto` (C) · `el-revisor-busca-lo-que-nadie-afirmo` (D) · `la-firma-dice-lo-que-no-se-ejecuto` (E) · `las-reglas-escritas-de-dinero-errores-y-duenos` (F)
+- nota: tres decisiones esperan al owner, en «Por decidir al aprobar» del PRD: la sección «Del kit» de `kotlin-compose`, que modifica una spec; que los pasos externos solo los corra `--externos`; y las marcas de auditoría en el propio PRD. La versión 2.8.0 y su tag, en un commit aparte con los seis archivados
+
+## 2026-11-30 12:05 · aplica · openspec/prd/auditoria.md → comprobaciones-mecanicas-en-kit-conf
+- resultado: archivado
+- rondas: revisor 4 (AMBER ×4; presupuesto 1 → 4, por decisión del owner tras cada una: verdes que mentían en el `catch`, los secretos y una regla que no miraba nada; la plantilla que las activaba; y cómo saber que `reglas()` llegó a cargarse) · juez 1 (ACEPTADO)
+- nota: `--cierra` declaró 29 líneas de los arreglos de la ronda 4, sin quinta ronda por decisión del owner; sobre ValetLavanderia, las cuatro reglas de capa dan 0 y la del `catch` mudo encuentra 10, entre ellos los dos de `SesionService.kt`; el siguiente del PRD es B, el auditor, sin aprobar todavía

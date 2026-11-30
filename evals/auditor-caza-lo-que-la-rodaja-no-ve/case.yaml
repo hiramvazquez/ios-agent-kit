@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auditor-caza-lo-que-la-rodaja-no-ve
+context:
+  scaffold_script: fixture.sh

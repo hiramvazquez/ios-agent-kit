@@ -16,6 +16,7 @@ hace falta.
 |---|---|
 | El agente hace algo distinto de lo que se pidió, y nadie se entera hasta que un humano lo mira | **juez de aceptación** — compara lo entregado contra lo acordado, criterio por criterio, con evidencia |
 | El agente escribe código correcto que rompe algo | **reviewer** — contexto fresco, una sola pregunta: ¿esto rompe algo? |
+| Lo que el acuerdo no dice, la configuración que nadie leyó como código y lo que se forma entre cambios | **auditor** — el repositorio entero contra sus propias reglas, buscando lo que falta; informa y no bloquea |
 | Empieza bien y acaba repitiendo lógica que ya existía | **detector de duplicados** — el mismo cuerpo de función en dos ficheros |
 | «Los tests pasan» dicho sobre un árbol que ya cambió | **verificación firmada** contra el `sha256` del árbol que se verificó, y una **puerta de commit** que la exige |
 | «Verificado» leído como «esto pasa», cuando solo pasó aquí | la firma **declara su alcance**: con qué toolchain corrió y qué no cubre |
@@ -104,9 +105,10 @@ pasar. `LIMITES` viaja en la firma: lo lee quien mira el verde.
 |---|---|
 | `agents/aceptacion.md` | juez de aceptación |
 | `agents/reviewer.md` | revisor de corrección |
+| `agents/auditor.md` | auditor del repositorio entero |
 | `skills/swift-swiftui/` | reglas de Swift/SwiftUI, adaptadas de [SwiftAgents](https://github.com/twostraws/SwiftAgents) de Paul Hudson, con las que exigen iOS 26 marcadas aparte |
 | `skills/kotlin-compose/` | reglas de Kotlin, KMP y Compose Multiplatform, resumidas de las guías oficiales y cada una con su enlace, con las que dependen de Android marcadas aparte |
-| `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-estado`, `/kit-ciclo` |
+| `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-audita`, `/kit-estado`, `/kit-ciclo` |
 | `hooks/hooks.json` | dos hooks: el que inyecta el acuerdo en cada turno y el que lo reinyecta tras compactar. La puerta de commit no es un hook de Claude Code: es un hook `pre-commit` de git que instala `/kit-verifica` |
 | `scripts/` | lo que ejecutan los hooks y los comandos, dos libs compartidas, y los bancos de pruebas `verifica-*.sh` |
 
@@ -116,7 +118,7 @@ Qué hace cada pieza, cuándo se dispara y **qué no hace** está en [PIEZAS.md]
 
 ```bash
 bash scripts/verifica.sh               # ANTES de publicar: incluye el validador de Claude Code
-# si has tocado agents/reviewer.md, además el eval del revisor: está en docs/PIEZAS.md
+# si has tocado agents/reviewer.md o agents/auditor.md, además sus evals: están en docs/PIEZAS.md
 # sube la versión en .claude-plugin/plugin.json, commit y push
 ```
 

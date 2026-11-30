@@ -33,6 +33,29 @@ nuevo: *¿pasaría igual con el código roto?*
 
 Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
+### `auditor` — ¿qué hay que nadie ha mirado?
+
+**Cuándo:** a mano, con `/kit-audita`: al terminar una serie de cambios, o cuando quieras saber
+qué hay que nadie ha mirado. No en cada tarea ni en cada cambio, porque lee el repositorio entero.
+
+El revisor ancla su búsqueda en lo que afirma el cambio, y el juez en lo acordado: ninguno ve lo
+que el acuerdo omite, la configuración que nadie leyó como código, ni lo que se forma entre
+cambios. El auditor tiene otro alcance —el repositorio entero, con contexto fresco— y otro
+mandato. Antes de leer corre `reglas.sh`. Después convierte en una lista las reglas escritas del
+proyecto (`AGENTS.md`, `CLAUDE.md`, su doc de arquitectura) y comprueba cada una sobre todo el
+código. Y busca cinco clases de problema: ciclos de vida sin dueño, errores tragados, la
+configuración como superficie de seguridad, el dinero y los datos con la configuración
+equivocada o desfasada, y la deuda anotada en los acuerdos archivados que los cambios siguientes
+han ido empeorando.
+
+Devuelve hallazgos numerados por gravedad —ALTA, MEDIA, BAJA—, cada uno con `fichero:línea` y el
+caso que lo rompe, con lo no reproducido marcado como hipótesis, y una última línea
+`AUDITORÍA: N hallazgos · A altos`.
+
+**No hace:** editar nada, ni dar veredicto de commit ni bloquear: informa, y decide el owner. Y no
+juzga el cambio en curso, que es cosa del juez. **Lo que cuesta:** como varias rondas del revisor,
+y crece con el repositorio, no con el cambio.
+
 ## Comandos
 
 | comando | qué hace |
@@ -43,6 +66,7 @@ Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 | `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
+| `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
 | `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación o aplicar uno— y lo anota en la bitácora. Se encadena con `/loop` |
 | `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, los duplicados y la versión del kit. Al instante y sin compilar |
 
@@ -315,24 +339,37 @@ existen, y que comandos y agentes citen scripts que existen y lo hagan por la ra
 Que los manifiestos carguen lo comprueba `claude plugin validate --strict`, que corre como paso
 aparte en la verificación del kit. Es para quien mejora el kit, no para quien lo usa.
 
-### `evals/` — el revisor, contra un bug sembrado
+### `evals/` — el revisor y el auditor, contra fallos sembrados
 
-Dos casos de `claude plugin eval` sobre el mismo repositorio de juguete: en uno el cambio
-lleva un bug —el indicador de carga no se apaga si la carga falla— y el revisor tiene que dar
-RED por eso; en el otro el cambio está bien y no puede darlo. Es para quien toca los prompts
-del kit, antes de publicar:
+Casos de `claude plugin eval` por parejas: en uno hay un fallo sembrado que el agente tiene que
+ver, y en el otro, el mismo repositorio sin el fallo, no puede inventárselo. Son para quien toca
+los prompts del kit, antes de publicar.
+
+- **El revisor**, sobre un repositorio de juguete con un cambio abierto. En `revisor-caza-un-bug`
+  el indicador de carga no se apaga si la carga falla, y tiene que dar RED por eso; en
+  `revisor-no-inventa-un-bug` el cambio está bien y no puede darlo.
+- **El auditor**, sobre una app Kotlin con sus reglas escritas y dos cambios archivados. En
+  `auditor-caza-lo-que-la-rodaja-no-ve`, `elegirOferta` no compara las ofertas con el precio
+  normal y cada cambio dejó un `catch` que traga el error: tiene que nombrar los dos fallos, con
+  al menos un hallazgo ALTA. En `auditor-no-inventa` los dos cambios están bien hechos, y su línea
+  tiene que decir `0 altos`.
 
 ```bash
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 ```
 
-No va en la verificación: cada corrida son llamadas reales al modelo —medido el 2026-11-17,
-unos 0,65 USD y un minuto los dos casos con una corrida cada uno— y no da siempre lo mismo.
+`--case 'revisor-*'` o `--case 'auditor-*'` corre solo una pareja. No van en la verificación: cada
+corrida son llamadas reales al modelo, y no dan siempre lo mismo. Medido con una corrida por caso:
+la pareja del revisor, unos 0,65 USD y un minuto (2026-11-17); la del auditor, entre 0,81 y
+0,88 USD y un minuto y medio (2026-11-30), sobre un repositorio de 16 ficheros.
 
-**Límites declarados.** Un eval verde dice que el revisor cazó ESTE bug en esas corridas, no
-que cace los demás. Y en el sandbox del eval `git` no arranca en macOS, así que `rodaja.sh`
-falla y el revisor reconstruye el diff leyendo los ficheros: lo que se prueba es su juicio, no
-la rodaja, que tiene su propio banco.
+**Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
+cace los demás. Los graders son expresiones regulares sobre el informe, que es texto libre: los del
+auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un informe bueno
+escrito fuera de su plantilla puede no pasarlos. Por eso las trazas se leen a mano. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
+reconstruye el diff leyendo los ficheros, y `reglas.sh` sale con 3 y el auditor audita sin las
+comprobaciones mecánicas —su repositorio tampoco trae `kit.conf`—. Lo que se prueba es su juicio,
+no esos scripts, que tienen su propio banco.
 
 ## Skills
 

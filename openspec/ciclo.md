@@ -34,3 +34,8 @@
 - resultado: archivado
 - rondas: revisor 4 (AMBER ×4; presupuesto 1 → 4, por decisión del owner tras cada una: verdes que mentían en el `catch`, los secretos y una regla que no miraba nada; la plantilla que las activaba; y cómo saber que `reglas()` llegó a cargarse) · juez 1 (ACEPTADO)
 - nota: `--cierra` declaró 29 líneas de los arreglos de la ronda 4, sin quinta ronda por decisión del owner; sobre ValetLavanderia, las cuatro reglas de capa dan 0 y la del `catch` mudo encuentra 10, entre ellos los dos de `SesionService.kt`; el siguiente del PRD es B, el auditor, sin aprobar todavía
+
+## 2026-11-30 17:14 · aplica · openspec/prd/auditoria.md → el-auditor-mira-el-repositorio-entero
+- resultado: archivado
+- rondas: revisor 2 (RED, AMBER; presupuesto 1 → 2 por decisión del owner: los graders de la eval de caza pasaban con un auditor roto, y el prompt decía de `reglas.sh` más de lo que hace; en la 2, que un grader de regex sobre texto libre aún se puede engañar con otra redacción, declarado en los límites de `docs/PIEZAS.md` por decisión del owner) · juez 0 (el acuerdo no lo pide: no toca `scripts/`, aunque `/kit-estado` lo marcaba por sus 17 ficheros)
+- nota: tres corridas de las dos evals del auditor, todas con 1.00, a unos 0,85 USD cada una; `--cierra` declaró 4 líneas, las del límite de PIEZAS; el siguiente del PRD es C, que lanza al auditor desde el ciclo, sin aprobar todavía

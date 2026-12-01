@@ -39,3 +39,8 @@
 - resultado: archivado
 - rondas: revisor 2 (RED, AMBER; presupuesto 1 → 2 por decisión del owner: los graders de la eval de caza pasaban con un auditor roto, y el prompt decía de `reglas.sh` más de lo que hace; en la 2, que un grader de regex sobre texto libre aún se puede engañar con otra redacción, declarado en los límites de `docs/PIEZAS.md` por decisión del owner) · juez 0 (el acuerdo no lo pide: no toca `scripts/`, aunque `/kit-estado` lo marcaba por sus 17 ficheros)
 - nota: tres corridas de las dos evals del auditor, todas con 1.00, a unos 0,85 USD cada una; `--cierra` declaró 4 líneas, las del límite de PIEZAS; el siguiente del PRD es C, que lanza al auditor desde el ciclo, sin aprobar todavía
+
+## 2026-11-30 22:29 · aplica · openspec/prd/auditoria.md → el-ciclo-audita-cada-prd-resuelto
+- resultado: archivado
+- rondas: revisor 1 (AMBER: un corte entre la marca y la bitácora perdía los ALTA, arreglado en prosa con la bitácora antes que la marca; y la spec principal se contradecía, resuelto con dos MODIFIED en el delta por decisión del owner) · juez 1 (DEVUELTO: el camino de error de `audita` no dejaba entrada en la bitácora, arreglado en prosa; archivado sin segunda ronda por decisión del owner)
+- nota: `ciclo.sh` da `audita` y `espera-auditoría` entre `revisa-árbol` y `propone`; banco 21 de 21, también con bash 3.2; `--cierra` declaró 39 líneas de prosa y pruebas; tras instalar 2.8.0, la primera vuelta de `/kit-ciclo` en este repo pedirá auditar `kmp-gradle.md`; quedan D, E y F, sin aprobar

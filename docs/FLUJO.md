@@ -309,6 +309,12 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    ciclo escribe `- En curso:` en su acuerdo, y mientras no esté archivado ni aparcado no empieza
    otro. Un PRD con `Depende de: <otro PRD>`, en una línea propia y sin negrita, espera a que el
    otro esté archivado.
+4. **Al resolver un PRD, una auditoría.** Con su último cambio archivado, y antes de proponer o
+   aplicar nada más, el ciclo lanza `/kit-audita` —una vez para todos los PRDs resueltos sin
+   auditar— y apunta en cada uno `- Auditado: AAAA-MM-DD · N hallazgos, A altos`. Con algún alto,
+   para hasta que escribas `- Auditoría vista por el owner: AAAA-MM-DD` en esos PRDs, o se lo
+   pidas en el chat nombrándolos. Qué se arregla lo decides tú, con su propio cambio. La primera
+   vuelta tras instalar esta versión audita también los PRDs que ya tuvieras resueltos.
 
 Si un cambio choca con algo que decides tú, **se aparca** y la serie sigue con el siguiente que
 no dependa de él. Lo hecho va a un stash con nombre y el motivo, al acuerdo. Qué aparca, y cómo,

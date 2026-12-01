@@ -22,7 +22,8 @@ Lo que costó la tuya lo dice la notificación del sub-agente.
 
 ## Qué hacer con lo que devuelva
 
-No es un veredicto de commit: no bloquea nada y no se marca en ningún sitio.
+No es un veredicto de commit: no bloquea nada. Lanzada a mano no se marca en ningún sitio; cuando
+la lanza `/kit-ciclo` al resolver un PRD, el ciclo apunta el recuento en el PRD.
 
 Enséñale al owner el informe tal cual, con su gravedad y su línea `AUDITORÍA:`, y no arregles nada
 por tu cuenta: qué se arregla, cuándo y en qué orden lo decide él. Una hipótesis no es un fallo

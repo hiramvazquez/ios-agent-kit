@@ -38,6 +38,13 @@ cambio() {
     return 0
 }
 
+# auditado <repo> <prd> <altos> [visto:si] — las marcas de la auditoría en el PRD
+auditado() {
+    printf -- '- Auditado: 2026-11-30 · 3 hallazgos, %s altos\n' "$3" >> "$TMP/$1/docs/prd/$2.md"
+    [ "${4:-}" = si ] && printf -- '- Auditoría vista por el owner: 2026-11-30\n' >> "$TMP/$1/docs/prd/$2.md"
+    return 0
+}
+
 archiva() {
     mkdir -p "$TMP/$1/openspec/changes/archive"
     mv "$TMP/$1/openspec/changes/$2" "$TMP/$1/openspec/changes/archive/2026-11-26-$2"
@@ -114,17 +121,79 @@ S="$(ciclo dependencia)"
     "un PRD que depende de uno aparcado no se aplica, y dice de cuál espera"
 
 repo_base dependencia_resuelta no; prd dependencia_resuelta PRD2; prd dependencia_resuelta PRD3 docs/prd/PRD2.md
-cambio dependencia_resuelta dos PRD2 si 1; archiva dependencia_resuelta dos
+cambio dependencia_resuelta dos PRD2 si 1; archiva dependencia_resuelta dos; auditado dependencia_resuelta PRD2 0
 cambio dependencia_resuelta tres PRD3 si 0
 S="$(ciclo dependencia_resuelta)"
 igual "$(primera "$S")" "aplica openspec/changes/tres"; caso $? \
     "con la dependencia archivada, se aplica"
 
+echo "▶ cada PRD resuelto se audita antes de seguir"
+
+repo_base recien_resuelto no; prd recien_resuelto PRD1; prd recien_resuelto PRD2
+cambio recien_resuelto uno PRD1 si 1; archiva recien_resuelto uno
+S="$(ciclo recien_resuelto)"
+igual "$(primera "$S")" "audita docs/prd/PRD1.md"; caso $? \
+    "un PRD recién resuelto se audita antes de proponer el siguiente"
+
+repo_base dos_sin_auditar no; prd dos_sin_auditar PRD1; prd dos_sin_auditar PRD2
+cambio dos_sin_auditar uno PRD1 si 1; archiva dos_sin_auditar uno
+cambio dos_sin_auditar dos PRD2 si 1; archiva dos_sin_auditar dos
+S="$(ciclo dos_sin_auditar)"
+igual "$(primera "$S")" "audita docs/prd/PRD1.md docs/prd/PRD2.md"; caso $? \
+    "dos resueltos sin auditar: una sola acción los nombra a los dos"
+
+repo_base cero_altos no; prd cero_altos PRD1; prd cero_altos PRD2
+cambio cero_altos uno PRD1 si 1; archiva cero_altos uno; auditado cero_altos PRD1 0
+S="$(ciclo cero_altos)"
+igual "$(primera "$S")" "propone docs/prd/PRD2.md"; caso $? \
+    "auditado con 0 altos: sigue con lo siguiente"
+
+repo_base altos_sin_proponer no; prd altos_sin_proponer PRD1; prd altos_sin_proponer PRD2
+cambio altos_sin_proponer uno PRD1 si 1; archiva altos_sin_proponer uno; auditado altos_sin_proponer PRD1 2
+S="$(ciclo altos_sin_proponer)"
+igual "$(primera "$S")" "espera-auditoría docs/prd/PRD1.md"; caso $? \
+    "con 2 altos sin la línea del owner, espera al owner y no propone"
+
+repo_base altos_sin_aplicar no; prd altos_sin_aplicar PRD1; prd altos_sin_aplicar PRD2
+cambio altos_sin_aplicar uno PRD1 si 1; archiva altos_sin_aplicar uno; auditado altos_sin_aplicar PRD1 2
+cambio altos_sin_aplicar dos PRD2 si 0
+S="$(ciclo altos_sin_aplicar)"
+igual "$(primera "$S")" "espera-auditoría docs/prd/PRD1.md"; caso $? \
+    "con 2 altos sin la línea del owner, espera al owner y no aplica el aprobado"
+
+repo_base altos_vistos no; prd altos_vistos PRD1; prd altos_vistos PRD2
+cambio altos_vistos uno PRD1 si 1; archiva altos_vistos uno; auditado altos_vistos PRD1 2 si
+cambio altos_vistos dos PRD2 si 0
+S="$(ciclo altos_vistos)"
+igual "$(primera "$S")" "aplica openspec/changes/dos"; caso $? \
+    "con la línea del owner, sigue"
+
+repo_base altos_ilegibles no; prd altos_ilegibles PRD1; prd altos_ilegibles PRD2
+cambio altos_ilegibles uno PRD1 si 1; archiva altos_ilegibles uno
+printf -- '- Auditado: 2026-11-30\n' >> "$TMP/altos_ilegibles/docs/prd/PRD1.md"
+S="$(ciclo altos_ilegibles)"
+igual "$(primera "$S")" "espera-auditoría docs/prd/PRD1.md"; caso $? \
+    "una «- Auditado:» sin altos que se lean cuenta como con altos: espera al owner"
+
+repo_base sucio_sin_auditar no; prd sucio_sin_auditar PRD1
+cambio sucio_sin_auditar uno PRD1 si 1; archiva sucio_sin_auditar uno
+echo codigo > "$TMP/sucio_sin_auditar/codigo.txt"
+S="$(ciclo sucio_sin_auditar)"
+igual "$(primera "$S")" "revisa-árbol"; caso $? \
+    "con código sin commitear se revisa el árbol antes de auditar"
+
+repo_base en_curso_sin_auditar no; prd en_curso_sin_auditar PRD1; prd en_curso_sin_auditar PRD2
+cambio en_curso_sin_auditar uno PRD1 si 1; archiva en_curso_sin_auditar uno
+cambio en_curso_sin_auditar dos PRD2 si 1
+S="$(ciclo en_curso_sin_auditar)"
+igual "$(primera "$S")" "aplica openspec/changes/dos"; caso $? \
+    "un cambio en curso se termina antes de auditar"
+
 echo "▶ la serie termina"
 
 repo_base todo_hecho no; prd todo_hecho PRD1; prd todo_hecho PRD2
-cambio todo_hecho uno PRD1 si 1; archiva todo_hecho uno
-cambio todo_hecho dos PRD2 si 1; archiva todo_hecho dos
+cambio todo_hecho uno PRD1 si 1; archiva todo_hecho uno; auditado todo_hecho PRD1 0
+cambio todo_hecho dos PRD2 si 1; archiva todo_hecho dos; auditado todo_hecho PRD2 0
 S="$(ciclo todo_hecho)"
 [ "$(primera "$S")" = "terminado" ] && ! contiene "$S" "aparcados"; caso $? \
     "todo archivado: terminado, sin nada pendiente que listar"

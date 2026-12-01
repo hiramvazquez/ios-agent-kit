@@ -35,8 +35,9 @@ Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 ### `auditor` — ¿qué hay que nadie ha mirado?
 
-**Cuándo:** a mano, con `/kit-audita`: al terminar una serie de cambios, o cuando quieras saber
-qué hay que nadie ha mirado. No en cada tarea ni en cada cambio, porque lee el repositorio entero.
+**Cuándo:** con `/kit-audita`: al terminar una serie de cambios, o cuando quieras saber qué hay
+que nadie ha mirado. `/kit-ciclo` lo lanza solo al resolver cada PRD. No en cada tarea ni en cada
+cambio, porque lee el repositorio entero.
 
 El revisor ancla su búsqueda en lo que afirma el cambio, y el juez en lo acordado: ninguno ve lo
 que el acuerdo omite, la configuración que nadie leyó como código, ni lo que se forma entre
@@ -67,7 +68,7 @@ y crece con el repositorio, no con el cambio.
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
-| `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación o aplicar uno— y lo anota en la bitácora. Se encadena con `/loop` |
+| `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Se encadena con `/loop` |
 | `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
@@ -316,17 +317,23 @@ aunque algo esté en rojo.
 
 Decide el paso siguiente de `/kit-ciclo` leyendo solo el disco. Lee los PRDs de `PRDS` y los
 cambios activos y archivados, y une cada cambio con su PRD por la línea `- PRD:` de su propuesta.
-También lee cuatro marcas de texto: la aprobación del owner, el `- En curso:` que `/kit-ciclo`
-escribe al empezar a aplicar, el aparcado y el `Depende de:` de cada PRD. Responde `propone <prd>`, `revisa-árbol`, `espera-aprobación`, `aplica <cambio>` o
-`terminado`, con lo que
-espera, lo aparcado y lo bloqueado debajo. Un cambio en curso —aprobado, sin aparcar, y con `- En curso:` o alguna
+También lee marcas de texto: la aprobación del owner, el `- En curso:` que `/kit-ciclo`
+escribe al empezar a aplicar y el aparcado, en el acuerdo; y en cada PRD, su `Depende de:`, su
+`- Auditado:` y la línea del owner que dice que ha visto la auditoría. Responde `propone <prd>`,
+`revisa-árbol`, `audita <prd>…`, `espera-auditoría <prd>…`, `espera-aprobación`,
+`aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo bloqueado debajo. Un PRD
+resuelto se audita antes de proponer o aplicar nada más, y con algún hallazgo alto el ciclo
+espera al owner. Un cambio en curso —aprobado, sin aparcar, y con `- En curso:` o alguna
 tarea cerrada— siempre sigue antes que otro. Con
 `--aparcar <cambio>` imprime los dos comandos que lo aparcan, sacados de la misma lista de lo que
 no es código con la que mira el árbol. Solo lee, como `estado.sh`, y tiene banco.
 
 **Límites declarados:**
 - La aprobación es una línea de texto. Nada técnico impide escribirla sin el owner; lo impide
-  `/kit-ciclo`, y queda en el diff del acuerdo.
+  `/kit-ciclo`, y queda en el diff del acuerdo. Lo mismo `- Auditado:` sin auditar; y una cuyos
+  altos no se leen cuenta como con altos.
+- La bitácora guarda los hallazgos ALTA de cada auditoría, con su `fichero:línea`, y se
+  commitea: en un repositorio público, se publican antes de estar arreglados.
 - Las propuestas de la fase 1 se escriben contra el código de antes de aplicar las anteriores.
   Si al aplicar hay que mover el alcance, se aparca.
 - Todo `.md` del primer nivel de `PRDS` cuenta como PRD, y `PRDS` tiene que ser una carpeta: en

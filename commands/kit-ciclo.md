@@ -1,5 +1,5 @@
 ---
-description: Da el siguiente paso de una serie de PRDs —proponer, esperar al owner o aplicar uno— y lo deja en la bitácora. Uno por invocación; repítelo con /loop.
+description: Da el siguiente paso de una serie de PRDs —proponer, aplicar uno, auditar lo resuelto o esperar al owner— y lo deja en la bitácora. Uno por invocación; repítelo con /loop.
 ---
 
 Resuelve la carpeta de PRDs **un paso cada vez**. Lo que toca lo decide el disco, no tu memoria:
@@ -16,6 +16,8 @@ así que da igual que el contexto se compacte o que la sesión sea nueva.
 
 - **Escribir la línea de aprobación** (`- Aprobado por el owner: AAAA-MM-DD`). La escribe el owner,
   o tú solo cuando él te lo pide en el chat nombrando los cambios. Sin esa línea no se aplica nada.
+  Lo mismo con la de una auditoría vista (`- Auditoría vista por el owner: AAAA-MM-DD`), nombrando
+  los PRDs.
 - **Empujar, sacar versión ni abrir una PR.** Commitea por la puerta y para ahí.
 - **Llevar dos cambios a la vez.** Si `ciclo.sh` da un cambio en curso, es ese.
 - **Saltarse una de las paradas** de abajo. Una parada no detiene la serie: aparca ese cambio y
@@ -36,6 +38,27 @@ ficheros. Si son de un cambio que ya archivaste y no llegaste a commitear, termi
 `/kit-verifica` y commit por la puerta. Si no sabes de qué son, no los toques: para, dilo al
 owner y, si estás en `/loop`, deja de programar vueltas. Nunca los aparques ni los guardes en un
 stash: no son de ningún cambio del ciclo.
+
+**`audita <prd>…`.** Esos PRDs están resueltos y nadie ha mirado todavía el repositorio entero:
+lo que aparezca ahora se arregla antes de construir encima. Una sola auditoría los cubre a todos.
+1. `/kit-audita`.
+2. Si el informe no acaba en `AUDITORÍA: N hallazgos · A altos`, no escribas `- Auditado:` en
+   ningún PRD: deja la entrada de la bitácora con `resultado: sin auditar: <por qué>`, dilo al
+   owner y para; si estás en `/loop`, deja de programar vueltas. Sin marca, la vuelta siguiente
+   pediría otra vez la misma auditoría.
+3. Si acaba así, **primero la entrada de la bitácora**, con los hallazgos ALTA: es lo que verá el
+   owner si la vuelta siguiente da `espera-auditoría`, aunque sea en otra sesión. **Después**, al
+   final de cada PRD que nombra `ciclo.sh` y en una línea propia,
+   `- Auditado: AAAA-MM-DD · N hallazgos, A altos`, con los números de esa línea. En este orden:
+   un corte entre los dos repite la auditoría; al revés, perdería los ALTA.
+4. No arregles nada: qué se arregla lo decide el owner, y entra con su propio cambio.
+
+**`espera-auditoría <prd>…`.** La auditoría de esos PRDs dio algún hallazgo alto. Enséñale al
+owner los ALTA de la entrada `audita` de la bitácora —si no la hay, o no los lleva, dile que el
+informe se perdió y que `/kit-audita` lo vuelve a sacar— y di cómo se sigue: la línea
+`- Auditoría vista por el owner: AAAA-MM-DD` en cada PRD que nombra `ciclo.sh`. Escribirla dice
+que los ha visto, no que estén arreglados. No hay nada más que hacer sin el owner; si estás en
+`/loop`, deja de programar vueltas.
 
 **`espera-aprobación`.** Enseña la lista que da `ciclo.sh` y di cómo se aprueba: la línea
 `- Aprobado por el owner: AAAA-MM-DD` en el `proposal.md` de cada cambio. No hay nada más que
@@ -101,10 +124,14 @@ Nunca reescribas las anteriores.
 
 ```markdown
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
-- resultado: propuesto | esperando aprobación | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
+- resultado: propuesto | esperando aprobación | auditado: N hallazgos, A altos | sin auditar: <por qué> | esperando al owner: auditoría con altos | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```
+
+En `audita`, la cabecera lleva los PRDs y ningún cambio, y debajo de la nota va una línea por
+hallazgo ALTA: ``- ALTA: <qué rompe> — `fichero:línea` ``. La bitácora se commitea: en un
+repositorio público, esos ALTA se publican antes de estar arreglados.
 
 Va en el commit del paso cuando lo hay, sin su sha: una entrada no puede citar el commit que la
 trae, y es ese. Está en `openspec/`, así que escribirla no invalida la

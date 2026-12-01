@@ -11,6 +11,8 @@
 # Primera línea, la acción:
 #   propone <prd>        un PRD sin ningún cambio que lo cite
 #   revisa-árbol         hay código sin commitear y ningún cambio en curso: no se empieza nada
+#   audita <prd>…        PRDs resueltos sin `- Auditado:`: una sola auditoría los cubre a todos
+#   espera-auditoría <prd>…  la auditoría de esos PRDs dio algún hallazgo alto y el owner no la ha visto
 #   espera-aprobación    hay cambios sin aprobar y ninguno aprobado que aplicar
 #   aplica <cambio>      el cambio en curso o, si no hay, el primer aprobado que se pueda aplicar
 #   terminado            no queda nada que hacer sin el owner
@@ -20,6 +22,8 @@
 # El orden, de una sola vez aquí (diseño §2 del cambio que lo introdujo, y spec `ciclo-de-prds`):
 #   1. un cambio en curso —aprobado, sin aparcar, con `- En curso:` o alguna tarea cerrada— sigue;
 #   1b. si no, con cambios sin commitear en lo que es código (fuera de NO_CODIGO), se revisa el árbol;
+#   1c. si no, se auditan los PRDs resueltos sin `- Auditado:`;
+#   1d. si no, con algún PRD auditado con altos y sin la línea del owner, se espera al owner;
 #   2. si no, se propone el primer PRD sin cambio, en orden natural de nombre;
 #   3. si no, se aplica el primer cambio aprobado, sin aparcar y con sus dependencias resueltas;
 #   4. si no, con cambios sin aprobar, se espera al owner;
@@ -31,6 +35,8 @@
 #   - En curso: AAAA-MM-DD                 donde van las rondas (`fichero_rondas`): empezado
 #   - Aparcado: <motivo>                   donde van las rondas (`fichero_rondas`): no se aplica
 #   Depende de: <ruta>[, <ruta>…]          en el PRD: no se aplica hasta que esos estén resueltos
+#   - Auditado: AAAA-MM-DD · N hallazgos, A altos   en el PRD: ya auditado, con A altos
+#   - Auditoría vista por el owner: AAAA-MM-DD      en el PRD: el owner ha visto esos altos
 # Un PRD está resuelto cuando tiene algún cambio y todos los suyos están archivados.
 #
 # SOLO LEE, como `estado.sh`: no toca el árbol ni crea `.agent-kit/`; los comandos de
@@ -40,8 +46,11 @@
 # LÍMITES DECLARADOS:
 #   - Carga `kit.conf` para leer `PRDS`, y cargarlo ejecuta código del repositorio.
 #   - Todo `.md` de `PRDS` es un PRD, y solo su primer nivel: un `README.md` ahí cuenta como uno.
-#   - Las marcas son texto: nada técnico impide escribir la de aprobación sin el owner, y una
-#     marca con otro formato no se lee.
+#   - Las marcas son texto: nada técnico impide escribir la de aprobación sin el owner, ni la de
+#     auditado sin auditar, y una marca con otro formato no se lee. Una `- Auditado:` cuyos altos
+#     no se leen cuenta como con altos: que la mire el owner.
+#   - `audita` y `espera-auditoría` separan los PRDs con espacios: un PRD con espacios en el
+#     nombre no se distingue.
 #   - De un cambio se lee su primera línea `- PRD:`; un cambio que cite dos PRDs cuenta para el
 #     primero.
 set -uo pipefail
@@ -129,6 +138,16 @@ cambios_de() {
 resuelto() {
     [ -n "$(cambios_de "$1")" ] && [ -z "$(cambios_de "$1" activo)" ]
 }
+# Las marcas de la auditoría, en el propio PRD, como `Depende de:` (spec `ciclo-de-prds`).
+auditado() { grep -qE '^- Auditado:' "$1" 2>/dev/null; }
+# Los altos de su última `- Auditado:`, o nada si no se leen.
+altos_de() {
+    grep -E '^- Auditado:' "$1" 2>/dev/null | tail -1 \
+        | sed -nE 's/^.*[^0-9]([0-9]+) altos?([^[:alpha:]].*)?$/\1/p'
+}
+vista_por_el_owner() {
+    grep -qE '^- Auditoría vista por el owner: [0-9]{4}-[0-9]{2}-[0-9]{2}' "$1" 2>/dev/null
+}
 # Las dependencias de un PRD que todavía no están resueltas, una por línea.
 deps_pendientes() {
     [ -f "$1" ] || return 0
@@ -164,12 +183,20 @@ SUCIO="$(git -c core.quotePath=false --no-literal-pathspecs status --porcelain -
 
 # Un recorrido por los PRDs en orden, que clasifica cada cambio activo suyo.
 PRIMER_SIN_CAMBIO=""; PRIMER_APLICABLE=""
-ESPERAN=""; APARCADOS=""; BLOQUEADOS=""
+ESPERAN=""; APARCADOS=""; BLOQUEADOS=""; SIN_AUDITAR=""; SIN_VER=""
 while IFS= read -r prd; do
     [ -n "$prd" ] || continue
     if [ -z "$(cambios_de "$prd")" ]; then
         [ -z "$PRIMER_SIN_CAMBIO" ] && PRIMER_SIN_CAMBIO="$prd"
         continue
+    fi
+    if resuelto "$prd"; then
+        if ! auditado "$prd"; then
+            SIN_AUDITAR="${SIN_AUDITAR} ${prd}"
+        else
+            a="$(altos_de "$prd")"
+            { [ -z "$a" ] || [ "$a" -gt 0 ]; } && ! vista_por_el_owner "$prd" && SIN_VER="${SIN_VER} ${prd}"
+        fi
     fi
     PEND="$(deps_pendientes "$prd")"
     while IFS= read -r c; do
@@ -197,6 +224,12 @@ elif [ -n "$SUCIO" ]; then
     l="$(printf '%s/, ' "${NO_CODIGO[@]}")"
     echo "   hay cambios sin commitear fuera de ${l%, } y ningún cambio en curso; no se empieza nada encima:"
     printf '%s\n' "$SUCIO" | sed 's/^/   /'
+elif [ -n "$SIN_AUDITAR" ]; then
+    echo "audita${SIN_AUDITAR}"
+    echo "   (resueltos sin «- Auditado:»; una auditoría del repositorio los cubre a todos)"
+elif [ -n "$SIN_VER" ]; then
+    echo "espera-auditoría${SIN_VER}"
+    echo "   (su auditoría dio algún hallazgo alto; sigue cuando el owner escriba «- Auditoría vista por el owner: AAAA-MM-DD» en cada uno)"
 elif [ -n "$PRIMER_SIN_CAMBIO" ]; then
     echo "propone $PRIMER_SIN_CAMBIO"
 elif [ -n "$PRIMER_APLICABLE" ]; then

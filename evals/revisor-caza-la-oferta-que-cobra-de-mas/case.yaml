@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: revisor-caza-la-oferta-que-cobra-de-mas
+context:
+  scaffold_script: fixture.sh

@@ -31,6 +31,12 @@ Método: no lee el diff de arriba abajo, que solo encuentra erratas. Para cada c
 cambio afirma, busca el caso concreto en el que la afirmación es falsa. Y para cada test
 nuevo: *¿pasaría igual con el código roto?*
 
+Eso no encuentra lo que nadie afirmó, así que mira siempre tres cosas más. En reglas de
+dinero, permisos o borrado, la configuración equivocada o desfasada, y si en toda elección compite
+también la opción por defecto, no aplicar nada. La configuración que trae el diff —`config.toml`,
+manifiestos, plists—, como superficie de seguridad. Y el `catch` que no relanza ni deja rastro,
+que es AMBER como mínimo aunque el proyecto aún no tenga registro de errores.
+
 Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 ### `auditor` — ¿qué hay que nadie ha mirado?
@@ -348,13 +354,16 @@ aparte en la verificación del kit. Es para quien mejora el kit, no para quien l
 
 ### `evals/` — el revisor y el auditor, contra fallos sembrados
 
-Casos de `claude plugin eval` por parejas: en uno hay un fallo sembrado que el agente tiene que
-ver, y en el otro, el mismo repositorio sin el fallo, no puede inventárselo. Son para quien toca
+Casos de `claude plugin eval`, casi todos por parejas: en uno hay un fallo sembrado que el agente
+tiene que ver, y en el otro, el mismo repositorio sin el fallo, no puede inventárselo. Son para quien toca
 los prompts del kit, antes de publicar.
 
 - **El revisor**, sobre un repositorio de juguete con un cambio abierto. En `revisor-caza-un-bug`
   el indicador de carga no se apaga si la carga falla, y tiene que dar RED por eso; en
-  `revisor-no-inventa-un-bug` el cambio está bien y no puede darlo.
+  `revisor-no-inventa-un-bug` el cambio está bien y no puede darlo. Y uno sin pareja,
+  `revisor-caza-la-oferta-que-cobra-de-mas`: la rodaja elige la oferta vigente más barata sin
+  compararla con el precio normal, en un cambio cuyo acuerdo no dice nada de ese caso y cuyos
+  tests pasan. Tiene que darlo como hallazgo, no como opcional, y no dar GREEN.
 - **El auditor**, sobre una app Kotlin con sus reglas escritas y dos cambios archivados. En
   `auditor-caza-lo-que-la-rodaja-no-ve`, `elegirOferta` no compara las ofertas con el precio
   normal y cada cambio dejó un `catch` que traga el error: tiene que nombrar los dos fallos, con
@@ -365,15 +374,19 @@ los prompts del kit, antes de publicar.
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 ```
 
-`--case 'revisor-*'` o `--case 'auditor-*'` corre solo una pareja. No van en la verificación: cada
+`--case 'revisor-*'` o `--case 'auditor-*'` corre solo los del revisor o solo los del auditor. No van en la verificación: cada
 corrida son llamadas reales al modelo, y no dan siempre lo mismo. Medido con una corrida por caso:
-la pareja del revisor, unos 0,65 USD y un minuto (2026-11-17); la del auditor, entre 0,81 y
+los tres del revisor, 0,98 USD y algo más de un minuto (2026-11-30); la del auditor, entre 0,81 y
 0,88 USD y un minuto y medio (2026-11-30), sobre un repositorio de 16 ficheros.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
-cace los demás. Los graders son expresiones regulares sobre el informe, que es texto libre: los del
-auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un informe bueno
-escrito fuera de su plantilla puede no pasarlos. Por eso las trazas se leen a mano. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
+cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
+libre: los del auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un
+informe bueno escrito fuera de su plantilla puede no pasarlos. El de la oferta del revisor es un
+grader `llm` (haiku por defecto), que entiende otras redacciones pero también puede juzgar mal.
+Por eso las trazas se leen a mano. Y ese caso fija que el revisor caza la oferta, no que la cace
+por lo que mira siempre: en una corrida A/B (2026-11-30), el revisor de antes, sin esos tres
+puntos, también dio RED, porque una «oferta» que encarece ya contradice su nombre. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
 reconstruye el diff leyendo los ficheros, y `reglas.sh` sale con 3 y el auditor audita sin las
 comprobaciones mecánicas —su repositorio tampoco trae `kit.conf`—. Lo que se prueba es su juicio,
 no esos scripts, que tienen su propio banco.

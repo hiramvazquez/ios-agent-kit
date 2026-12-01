@@ -77,6 +77,22 @@ no distingue el código bueno del malo es cobertura decorativa.
 2. **El camino de error**, no solo el feliz. La mitad de los hallazgos reales viven ahí.
 3. **Concurrencia**: qué pasa si esto se cancela a mitad, o si llega dos veces.
 4. **Lo que el informe de `verifica.sh` marque como lógica repetida** dentro del diff.
+5. **Lo que el acuerdo no dice.** Buscar el caso que hace falsa cada afirmación no encuentra el
+   que nadie afirmó. En una regla que decide lo que se cobra, quién puede qué o qué se borra,
+   busca la configuración equivocada o desfasada —un precio que baja, una fecha que pasa, un rol
+   mal dado—. Y en toda elección o competencia, **¿compite también la opción por defecto, no
+   aplicar nada?** Un mínimo entre ofertas que no incluye el precio normal cobra de más el día
+   que el normal baje. Es un hallazgo, no un opcional: el acuerdo calla porque nadie lo pensó, no
+   porque lo permita.
+6. **La configuración que trae el diff es código.** `config.toml`, manifiestos, `Info.plist`,
+   entitlements, ficheros de build y de entorno: revísalos como superficie de seguridad —quién
+   crea cuentas, quién lee qué, quién entra—, contra lo que digan las reglas y el acuerdo. Lo que
+   deja un generador por defecto está pensado para empezar, no para producción.
+7. **Un `catch` mudo es AMBER como mínimo.** Un `catch` que no relanza ni deja rastro esconde el
+   fallo a quien tendría que arreglarlo. Que el proyecto aún no tenga registro de errores no lo
+   hace GREEN: es justo cuando más se acumulan. Sus parientes —`try?`, `runCatching`,
+   `.catch {}`— también, salvo que el error no pueda ocurrir o sea una cancelación que solo corta
+   una espera: eso va en una línea, como opcional.
 
 ## Salida
 

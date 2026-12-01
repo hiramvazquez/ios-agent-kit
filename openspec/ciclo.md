@@ -44,3 +44,8 @@
 - resultado: archivado
 - rondas: revisor 1 (AMBER: un corte entre la marca y la bitácora perdía los ALTA, arreglado en prosa con la bitácora antes que la marca; y la spec principal se contradecía, resuelto con dos MODIFIED en el delta por decisión del owner) · juez 1 (DEVUELTO: el camino de error de `audita` no dejaba entrada en la bitácora, arreglado en prosa; archivado sin segunda ronda por decisión del owner)
 - nota: `ciclo.sh` da `audita` y `espera-auditoría` entre `revisa-árbol` y `propone`; banco 21 de 21, también con bash 3.2; `--cierra` declaró 39 líneas de prosa y pruebas; tras instalar 2.8.0, la primera vuelta de `/kit-ciclo` en este repo pedirá auditar `kmp-gradle.md`; quedan D, E y F, sin aprobar
+
+## 2026-11-30 23:00 · aplica · openspec/prd/auditoria.md → el-revisor-busca-lo-que-nadie-afirmo
+- resultado: archivado
+- rondas: revisor 2 (AMBER, GREEN; presupuesto 1 → 2 por decisión del owner: el acuerdo de juguete de la eval delataba el caso, los graders aprobaban la oferta como opcional y el punto 7 obligaba a AMBER en un `try?` imposible; arreglados los tres, con una corrida A/B) · juez 0 (el acuerdo no lo pide: no toca `scripts/`)
+- nota: la A/B dice que el revisor de antes también caza la oferta: la eval fija que se caza, no que la cace el punto 5, declarado en `docs/PIEZAS.md`; evals del revisor 1.00 con el prompt nuevo; unos 2,4 USD en evals; `--cierra` declaró 5 líneas; quedan E y F, sin aprobar

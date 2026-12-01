@@ -52,6 +52,11 @@ cat openspec/changes/<nombre>/proposal.md        # el acuerdo, para saber qué e
 `<nombre>` es el cambio que te han dicho que se implementa. Sin ruta, `rodaja.sh` usa el único
 cambio activo; con varios, los nombra y para: pregunta a quien te invocó, no elijas tú.
 
+Si el informe lleva una línea `externos:` y no dice «verde, sobre este árbol» —nunca
+ejecutados, en rojo o sobre otro árbol—, dilo en tu salida: esos pasos, los que necesitan red o
+credenciales, nadie los ha visto pasar con este código. Si la rodaja toca lo que cubren, es justo
+lo que queda sin comprobar.
+
 `rodaja.sh` dice además qué tareas de ese cambio se cerraron desde la última vez: eso es lo que
 se revisa. La rodaja no empieza antes que el cambio ni trae `openspec/` —el acuerdo lo lees del
 disco—. Si no hay marca previa, es todo lo que haya: la primera siempre es la más grande.

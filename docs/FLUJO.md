@@ -109,6 +109,12 @@ significa «esto pasó aquí».
 Los duplicados avisan, no bloquean: uno puede ser deliberado, y eso lo decide quien tiene el
 cambio delante.
 
+Lo que necesita red o credenciales —los tests contra el servidor, por ejemplo— se declara con
+`paso_externo` en vez de `paso`. `/kit-verifica` no lo ejecuta, pero su firma lleva una línea
+`externos:` con cuántos hay y cuándo se ejecutaron por última vez, en verde o en rojo, y si fue
+sobre este mismo árbol: `externos: 1 declarado · nunca ejecutado` dice justo lo que el verde no
+cubre. Los ejecuta `verifica.sh --externos`, que no toca la firma. No bloquean.
+
 Si tu `kit.conf` declara `reglas()` —las reglas de texto de tu proyecto, de capas o de seguridad—,
 la verificación las corre como un paso más, «reglas del proyecto», y una rota lo pone en rojo con
 su `fichero:línea`. Para probarlas sin compilar, `scripts/reglas.sh` del kit.

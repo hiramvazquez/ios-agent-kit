@@ -788,4 +788,110 @@ contiene "$S" "ÁRBOL SUCIO" && contiene "$S" "App/Nuevo.swift"
 caso $? "y el aviso de árbol sucio nombra el fichero sin trackear" \
     "el aviso solo miraba los ficheros trackeados"
 
+echo "▶ los pasos externos: la firma dice lo que no se ejecutó"
+
+cabecera() { sed '/^$/q' "$TMP/$1/.agent-kit/verificacion.txt"; }
+
+repo_base sin_externos no ; conf sin_externos 0
+codigo "$TMP/sin_externos" >/dev/null
+! contiene "$(cabecera sin_externos)" "externos:"
+caso $? "sin paso_externo, la cabecera no lleva la línea externos:"
+C="$(codigo "$TMP/sin_externos" --externos)"
+igual "$C" 3 && ! existe "$TMP/sin_externos/.agent-kit/externos.txt"
+caso $? "sin paso_externo, --externos no tiene nada que ejecutar: sale 3 y no apunta nada ($C)"
+
+# El comando externo deja un testigo FUERA del repositorio, y falla si existe otro fichero que
+# el caso crea cuando lo necesita: así ni el testigo ni el interruptor cambian el árbol.
+repo_base externo no
+printf 'FUENTES="."\nverificaciones() {\n    paso "uno bueno" true\n    paso_externo "pgtap" bash -c %s\n}\n' \
+    "'touch \"$TMP/testigo_externo\"; [ ! -e \"$TMP/externo_falla\" ]'" > "$TMP/externo/kit.conf"
+C="$(codigo "$TMP/externo")"
+igual "$C" 0 && ! existe "$TMP/testigo_externo"
+caso $? "la verificación de siempre no ejecuta el paso externo ($C)"
+contiene "$(cabecera externo)" "externos: 1 declarado · nunca ejecutado"
+caso $? "y la cabecera dice que hay uno declarado y nunca ejecutado"
+
+cp "$TMP/externo/.agent-kit/verificacion.txt" "$TMP/firma_antes"
+C="$(codigo "$TMP/externo" --externos)"
+igual "$C" 0 && existe "$TMP/testigo_externo" && cmp -s "$TMP/firma_antes" "$TMP/externo/.agent-kit/verificacion.txt"
+caso $? "--externos lo ejecuta y no toca la firma de siempre ($C)"
+codigo "$TMP/externo" >/dev/null
+contiene "$(cabecera externo)" "externos: 1 declarado · última vez " \
+    && contiene "$(cabecera externo)" ", verde, sobre este árbol"
+caso $? "la verificación siguiente dice cuándo se ejecutó, en verde y sobre este árbol"
+contiene "$(salida "$TMP/externo" --informe)" "externos: 1 declarado"
+caso $? "--informe lleva la línea, que es donde la leen el revisor y el juez"
+
+( cd "$TMP/externo" && echo cambio > cambio.txt )
+codigo "$TMP/externo" >/dev/null
+contiene "$(cabecera externo)" ", verde, sobre otro árbol"
+caso $? "tras cambiar el árbol, la cabecera dice «sobre otro árbol»"
+
+touch "$TMP/externo_falla"
+C="$(codigo "$TMP/externo" --externos)"
+igual "$C" 1; caso $? "un paso externo en rojo hace salir 1 a --externos ($C)"
+C="$(codigo "$TMP/externo")"
+igual "$C" 0 && contiene "$(cabecera externo)" "resultado: verde" \
+    && contiene "$(cabecera externo)" ", rojo (1 paso(s)), sobre este árbol"
+caso $? "y no pone en rojo la verificación de siempre: la cabecera dice rojo y firma en verde ($C)"
+
+# `--externos` deja `paso` mudo: si el modo se pudiera pisar desde `kit.conf`, seguiría por el
+# camino de firma y firmaría en verde sin ejecutar los pasos. Aquí `kit.conf` usa `MODO` para lo
+# suyo y tiene un test en rojo.
+repo_base externo_modo no
+printf 'FUENTES="."\nMODO="debug"\nverificaciones() {\n    paso "tests" false\n    paso "normal" bash -c %s\n    paso_externo "servidor" true\n}\n' \
+    "'touch \"$TMP/testigo_normal\"'" > "$TMP/externo_modo/kit.conf"
+C="$(codigo "$TMP/externo_modo" --externos)"
+igual "$C" 0 && existe "$TMP/externo_modo/.agent-kit/externos.txt" \
+    && ! existe "$TMP/externo_modo/.agent-kit/verificacion.txt"
+caso $? "con MODO en kit.conf, --externos solo ejecuta los externos: no firma nada ($C)" \
+    "el modo se miraba dos veces y kit.conf lo pisaba en medio: firmaba en verde un test en rojo"
+C="$(codigo "$TMP/externo_modo" --comprueba)"
+igual "$C" 1; caso $? "y la puerta no encuentra firma que valga ($C)"
+! existe "$TMP/testigo_normal"
+caso $? "--externos no ejecuta los paso de siempre"
+
+# Un paso externo que cambia el árbol, y el árbol que vuelve a estar como antes: lo apuntado no
+# puede decir «sobre este árbol», porque el paso no lo vio así.
+repo_base externo_mueve no
+( cd "$TMP/externo_mueve" && echo malo > migracion.sql && git add migracion.sql && git commit -qm sql --no-verify ) >/dev/null 2>&1
+printf 'FUENTES="."\nverificaciones() {\n    paso "uno" true\n    paso_externo "servidor" bash -c %s\n}\n' \
+    "'echo bueno > migracion.sql'" > "$TMP/externo_mueve/kit.conf"
+C="$(codigo "$TMP/externo_mueve" --externos)"
+( cd "$TMP/externo_mueve" && git checkout -q migracion.sql )
+codigo "$TMP/externo_mueve" >/dev/null
+contiene "$(cabecera externo_mueve)" ", verde, sobre otro árbol"
+caso $? "si el árbol cambió mientras corrían los externos, la firma dice «sobre otro árbol» ($C)" \
+    "se apuntaba la foto de antes, y al volver el árbol a ella decía «sobre este árbol»"
+
+# Un `kit.conf` con su propia función auxiliar `corre_paso` —el nombre de la que usa el kit por
+# dentro— y un contador `EXTERNOS` suyo: ni lo uno firma en verde un test en rojo, ni lo otro
+# inventa un paso externo que no declara.
+repo_base auxiliar no
+printf 'FUENTES="."\nEXTERNOS=1\ncorre_paso() { local d="$1"; shift; ( cd "$d" 2>/dev/null && "$@" ); }\nverificaciones() { paso "tests" false; }\n' \
+    > "$TMP/auxiliar/kit.conf"
+C="$(codigo "$TMP/auxiliar")"
+igual "$C" 1 && contiene "$(cabecera auxiliar)" "resultado: rojo (1 paso(s))"
+caso $? "un corre_paso del proyecto no hace firmar en verde un test en rojo ($C)" \
+    "kit.conf se cargaba después de definir corre_paso, y su versión ganaba"
+! contiene "$(cabecera auxiliar)" "externos:"
+caso $? "y un EXTERNOS del proyecto no cuenta un paso externo que no declara"
+
+# Y el auxiliar USADO, que es cuando el nombre importa: el paso es del proyecto y su rojo cuenta.
+repo_base auxiliar_usado no
+printf 'FUENTES="."\ncorre_paso() { local d="$1"; shift; ( cd "$d" 2>/dev/null && "$@" ); }\nverificaciones() { paso "tests" corre_paso . false; }\n' \
+    > "$TMP/auxiliar_usado/kit.conf"
+C="$(codigo "$TMP/auxiliar_usado")"
+igual "$C" 1 && contiene "$(cabecera auxiliar_usado)" "resultado: rojo (1 paso(s))"
+caso $? "un paso que usa el corre_paso del proyecto sale en rojo si su comando falla ($C)" \
+    "la versión del kit pisaba la del proyecto: el rojo se perdía en un subshell y firmaba en verde"
+
+# Un `paso` suelto en `kit.conf` se ejecuta al cargarse: `paso` existe antes de cargarlo.
+repo_base paso_al_cargar no
+printf 'FUENTES="."\npaso "al cargar" false\nverificaciones() { paso "uno" true; }\n' > "$TMP/paso_al_cargar/kit.conf"
+C="$(codigo "$TMP/paso_al_cargar")"
+igual "$C" 1 && contiene "$(cabecera paso_al_cargar)" "resultado: rojo (1 paso(s))"
+caso $? "un paso llamado al cargar kit.conf se ejecuta y su rojo cuenta ($C)" \
+    "paso se definía después de cargar kit.conf: «command not found» y firma en verde"
+
 resumen "verifica.sh" "la-firma-solo-vale-por-lo-que-vio"

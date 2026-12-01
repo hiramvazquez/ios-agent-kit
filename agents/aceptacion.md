@@ -25,6 +25,11 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --entregado openspec/changes/<nom
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/verifica.sh" --informe    # build, tests y duplicados
 ```
 
+Si el informe lleva una línea `externos:` que no dice «verde, sobre este árbol» —nunca
+ejecutados, en rojo o sobre otro árbol—, nómbrala en tu salida. Esos pasos necesitan red o
+credenciales y la verificación de siempre no los ejecuta: un criterio que dependa de ellos no tiene
+evidencia de este árbol.
+
 **Escribe la ruta literal en cada comando, no una variable.** Cada invocación de Bash es un
 shell nuevo: una `CAMBIO=…` llega vacía a la siguiente, y `--entregado` sin argumento solo
 sirve con un único cambio activo — con varios los nombra y para, sin entregarte nada.

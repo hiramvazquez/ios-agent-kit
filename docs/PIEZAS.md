@@ -87,9 +87,9 @@ entra lo que git sabe y un script no: submódulos, enlaces simbólicos, permisos
 nombre de fichero. Fuera, `openspec/` y `.agent-kit/`. El índice del caché vive en
 `~/.cache/ios-agent-kit/`, fuera de tu repositorio, y cuesta unas décimas de segundo por foto.
 Si el árbol no se puede fotografiar —un fichero sin permiso de lectura, un filtro de
-`.gitattributes` sin instalar— **no se firma nada** y la verificación sale con «no pude mirar». Tres modos: verificar y
-firmar, `--informe` (imprime sin volver a correr) y `--comprueba` (¿la firma es de este árbol,
-de una verificación verde, y el índice no lleva otra cosa?).
+`.gitattributes` sin instalar— **no se firma nada** y la verificación sale con «no pude mirar». Cuatro modos: verificar y
+firmar, `--informe` (imprime sin volver a correr), `--comprueba` (¿la firma es de este árbol,
+de una verificación verde, y el índice no lleva otra cosa?) y `--externos` (abajo).
 
 **La foto se toma dos veces**, antes y después de correr los pasos. Si difieren —otra sesión
 editó algo, un paso reescribió un fichero— la verificación sale en rojo y el informe nombra
@@ -108,6 +108,20 @@ que nombra puede no ser el que compila: `org.gradle.java.home` y `jvmToolchain` 
 que se vea desde fuera de Gradle. Los límites salen en el informe y en `/kit-estado`; el toolchain
 sale además en `--comprueba` y en el digest de cada turno: «verificado» significa «esto pasó
 aquí», no «esto pasa».
+
+**Los pasos externos se cuentan, no se ejecutan.** Lo que necesita red o credenciales se declara
+en `kit.conf` con `paso_externo`. La verificación de siempre no lo ejecuta, y la cabecera lleva
+una línea `externos:` —`1 declarado · nunca ejecutado`, o `· última vez <fecha>, verde, sobre este
+árbol`—, que el informe repite y que el revisor y el juez nombran si no dice «verde, sobre este
+árbol». Los ejecuta `verifica.sh --externos`, que apunta en `.agent-kit/externos.txt` cuándo, con
+qué resultado y la huella del árbol, sin tocar la firma; esa huella es la que dice «sobre este
+árbol» o «sobre otro». Si el árbol cambia mientras corren, lo apunta así, y la línea dirá «sobre
+otro árbol». La línea se escribe al firmar: un `--externos` posterior no la cambia hasta la
+verificación siguiente, y hasta entonces `--informe` enseña la de antes, aunque el nuevo saliera
+en rojo. `kit.conf` comparte el shell con el kit: lo que ejecuta y cuenta los pasos lleva prefijo
+del kit, pero las rutas no —como las de la firma—, y un `kit.conf` que use `EXTERNOS_TXT` para lo
+suyo hace que `--externos` escriba en su fichero. No bloquean ni entran en `--comprueba`. Con `--externos`,
+`verificaciones()` corre con `paso` mudo: lo que haga fuera de un `paso` se ejecuta también.
 
 **Se firma el árbol, y el índice se comprueba aparte.** Son dos preguntas distintas: «¿es
 este el árbol que se probó?» la responde el sha; «¿lleva el índice algo que no es ese árbol?»

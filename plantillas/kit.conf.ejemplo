@@ -54,6 +54,13 @@ verificaciones() {
     # Los UI tests suelen quedarse fuera (arrancan simulador, tardan minutos): van en CI.
     # Cuando dejes algo fuera, ponlo en `LIMITES`, arriba — no en un comentario como este: un
     # comentario no viaja a la firma, y alguien creerá que un cambio de UI está cubierto.
+
+    # LO QUE NECESITA RED O CREDENCIALES, con `paso_externo`: los tests contra el servidor, por
+    # ejemplo. Esta verificación no lo ejecuta, pero la firma dice que existe y cuándo se
+    # ejecutó por última vez —con `verifica.sh --externos`—, en verde o en rojo, y si fue sobre
+    # este mismo árbol. No bloquea. Las credenciales las pone tu comando, no el kit.
+    #
+    # paso_externo "servidor · tests" ./scripts/tests-servidor.sh
 }
 
 #>>> KMP (Gradle): en lugar del FUENTES, el LIMITES y el verificaciones() de arriba.
@@ -76,6 +83,7 @@ verificaciones() {
 #     paso "shared · tests"       ./gradlew :shared:allTests
 #     paso "androidApp · build"   ./gradlew :androidApp:assembleDebug
 #     paso "lint"                 ./gradlew lint
+##    paso_externo "servidor · tests" ./scripts/tests-servidor.sh   ← con red o credenciales: ver arriba
 # }
 #<<< KMP
 

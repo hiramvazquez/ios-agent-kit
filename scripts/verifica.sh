@@ -18,6 +18,15 @@
 # Uso:  verifica.sh              verifica y firma
 #       verifica.sh --informe    imprime el último informe, sin volver a correr
 #       verifica.sh --comprueba  ¿hay firma válida para este árbol? (exit 1 si no)
+#       verifica.sh --externos   ejecuta solo los `paso_externo` y guarda cuándo, con qué
+#                                resultado y sobre qué árbol; no firma ni toca la firma
+#
+# Los pasos externos —los que necesitan red o credenciales— se declaran en `kit.conf` con
+# `paso_externo`, junto a `paso`. La verificación de siempre NO los ejecuta: los cuenta, y la
+# firma lleva una línea `externos:` con cuántos hay y cuándo se ejecutaron por última vez, con
+# qué resultado y si fue sobre este mismo árbol. No bloquean: lo que se decide con esa línea es
+# de quien la lee. `--externos` ejecuta `verificaciones()` con `paso` mudo, así que lo que haga
+# fuera de un `paso` se ejecuta también ahí.
 set -uo pipefail
 
 # `$DIR` se resuelve ANTES del `cd`: después, una invocación relativa desde un subdirectorio
@@ -32,6 +41,8 @@ cd "$RAIZ" || exit 1
 CONF="$RAIZ/kit.conf"
 ESTADO="$RAIZ/.agent-kit"
 MARKER="$ESTADO/verificacion.txt"
+EXTERNOS_TXT="$ESTADO/externos.txt"
+KIT_MODO_VERIFICA=firma
 
 # Los dos modos de abajo solo LEEN, y no crean `.agent-kit/`: una pregunta no puede dejar un
 # directorio en un repositorio que nunca pidió el kit. Lo crea verificar.
@@ -64,7 +75,12 @@ case "${1:-}" in
     TC="$(sed -n 's/^toolchain: //p' "$MARKER" | head -1)"
     echo "✅ firma válida para este árbol${TC:+ · toolchain: $TC}"; exit 0
     ;;
+--externos) KIT_MODO_VERIFICA=externos ;;
 esac
+# El modo se mira antes y después de cargar `kit.conf`, que es código del proyecto: con un nombre
+# propio y de solo lectura, una variable suya no puede cambiarlo a medias —`paso` mudo y el camino
+# de firma, que firmaría en verde sin haber ejecutado nada—.
+readonly KIT_MODO_VERIFICA
 mkdir -p "$ESTADO"
 limpia_copias_viejas
 
@@ -89,7 +105,15 @@ SUCIO="$( { git diff --name-only
 
 FALLOS=0
 INFORME=""
-paso() {  # paso "<nombre>" <comando...>   ← lo usa kit.conf
+# Lo que ejecuta y cuenta los pasos lleva prefijo del kit: `kit.conf` se carga en este mismo shell,
+# y una función o una variable suya con un nombre corriente —un `corre_paso` auxiliar, un
+# `EXTERNOS`— no puede cambiar cómo se ejecuta un paso ni cuántos externos hay. Las rutas no lo
+# llevan, como antes: un `EXTERNOS_TXT` del proyecto pisa la de `externos.txt`, igual que un
+# `MARKER` pisa la de la firma. `paso` y `paso_externo` son la API: van antes de cargar
+# `kit.conf`, como siempre, para que un `paso` suelto al cargarse se ejecute.
+_KIT_EXTERNOS=0
+# Ejecuta un paso y lo apunta en el informe. Lo llaman `paso` y, con `--externos`, `paso_externo`.
+_kit_corre_paso() {
     local n="$1"; shift
     printf '▶ %s\n' "$n"
     if out=$("$@" 2>&1); then
@@ -99,6 +123,13 @@ paso() {  # paso "<nombre>" <comando...>   ← lo usa kit.conf
         FALLOS=$((FALLOS+1))
     fi
 }
+if [ "$KIT_MODO_VERIFICA" = externos ]; then
+    paso() { :; }
+    paso_externo() { _KIT_EXTERNOS=$((_KIT_EXTERNOS+1)); _kit_corre_paso "$@"; }
+else
+    paso() { _kit_corre_paso "$@"; }   # paso "<nombre>" <comando...>   ← lo usa kit.conf
+    paso_externo() { _KIT_EXTERNOS=$((_KIT_EXTERNOS+1)); }   # paso_externo "<nombre>" <comando...>
+fi
 
 FUENTES="$FUENTES_POR_DEFECTO"      # default razonable; kit.conf puede pisarlo
 
@@ -116,6 +147,31 @@ if reglas_sin_cargar "$CONF"; then
     echo "❌ kit.conf declara reglas() pero, cargado, no la define: un error de sintaxis o un heredoc" >&2
     echo "   sin cerrar la dejan fuera. No se firma: las reglas no se habrían mirado." >&2
     exit 3
+fi
+
+# Con `--externos`, solo los pasos externos, y se apunta sobre qué árbol corrieron. La foto se
+# toma antes y después, como al firmar: si difieren, o no se pudo tomar, lo apuntado no cuadra con
+# ningún árbol y la firma dirá «sobre otro árbol». La firma de siempre no se toca.
+if [ "$KIT_MODO_VERIFICA" = externos ]; then
+    H="$(huella_diff)" || H=""
+    verificaciones
+    [ "$_KIT_EXTERNOS" -gt 0 ] || { echo "ℹ️  kit.conf no declara ningún paso_externo: no hay nada que ejecutar."; exit 3; }
+    H2="$(huella_diff)" || H2=""
+    if [ -z "$H" ] || [ "$H" != "$H2" ]; then
+        H="el árbol cambió mientras corrían, o no se pudo fotografiar"
+        INFORME="${INFORME}⚠️  ${H}: la firma dirá «sobre otro árbol»."$'\n'
+    fi
+    {
+        echo "ejecutado: $(date -u +%FT%TZ)"
+        echo "diff: $H"
+        [ "$FALLOS" -eq 0 ] && echo "resultado: verde" || echo "resultado: rojo ($FALLOS paso(s))"
+        echo
+        printf '%s' "$INFORME"
+    } > "$EXTERNOS_TXT"
+    printf '%s' "$INFORME"
+    [ "$FALLOS" -eq 0 ] && echo "✅ pasos externos en verde — apuntado en .agent-kit/externos.txt; la firma no cambia." \
+                        || echo "❌ $FALLOS paso(s) externo(s) en rojo — apuntado en .agent-kit/externos.txt; la firma no cambia."
+    [ "$FALLOS" -eq 0 ] && exit 0 || exit 1
 fi
 
 # La foto se toma dos veces, antes y después de los pasos: si difieren, lo que hay al
@@ -277,6 +333,22 @@ NOFOTO
     exit 3
 }
 
+# Los pasos externos declarados, en una línea: cuántos, y cuándo se ejecutaron por última vez
+# con `--externos`, con qué resultado y sobre qué árbol. Sin ninguno declarado, ni una palabra.
+LINEA_EXTERNOS=""
+if [ "$_KIT_EXTERNOS" -gt 0 ]; then
+    pl=""; [ "$_KIT_EXTERNOS" -eq 1 ] || pl=s
+    if [ -f "$EXTERNOS_TXT" ]; then
+        cuando="$(sed -n 's/^ejecutado: //p' "$EXTERNOS_TXT" | head -1)"
+        res="$(sed -n 's/^resultado: //p' "$EXTERNOS_TXT" | head -1)"
+        if firma_dice "$EXTERNOS_TXT" "diff: $HUELLA"; then sobre="sobre este árbol"; else sobre="sobre otro árbol"; fi
+        LINEA_EXTERNOS="externos: $_KIT_EXTERNOS declarado$pl · última vez ${cuando:-?}, ${res:-?}, $sobre"
+    else
+        LINEA_EXTERNOS="externos: $_KIT_EXTERNOS declarado$pl · nunca ejecutado$pl"
+    fi
+    INFORME="${INFORME}"$'\n'"ℹ️  ${LINEA_EXTERNOS} — esta verificación no los ejecuta; los ejecuta verifica.sh --externos."$'\n'
+fi
+
 {
     echo "verificado: $(date -u +%FT%TZ)"
     echo "diff: $HUELLA"
@@ -284,6 +356,7 @@ NOFOTO
     # Lo que hace que «verificado» no se lea como «esto pasa» sino como «esto pasó aquí».
     echo "toolchain: $TOOLCHAIN"
     [ -n "$LIMITES" ] && echo "limites: declarados" || echo "limites: sin declarar"
+    [ -z "$LINEA_EXTERNOS" ] || echo "$LINEA_EXTERNOS"
     # Lo lee `--comprueba`: sin esta línea, un marker de una corrida en rojo sería
     # indistinguible de uno verde.
     [ "$FALLOS" -eq 0 ] && echo "resultado: verde" || echo "resultado: rojo ($FALLOS paso(s))"

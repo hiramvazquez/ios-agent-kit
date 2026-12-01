@@ -54,3 +54,8 @@
 - resultado: archivado
 - rondas: revisor 4 (RED, AMBER, RED, AMBER; presupuesto 1 → 4 por decisiones del owner: un `MODO` de `kit.conf` hacía firmar en verde a `--externos`; el árbol que cambia durante los externos; un `corre_paso` del proyecto, cuyo arreglo fabricó una regresión que se restó volviendo a la estructura de HEAD con los nombres internos prefijados; `EXTERNOS_TXT` sin prefijo, declarado) · juez 1 (ACEPTADO)
 - nota: `paso_externo` + `verifica.sh --externos`; sin `paso_externo`, la firma sale igual que en HEAD (15 `kit.conf` comparados por el revisor); banco 131 de 131, también con bash 3.2; `--cierra` declaró 14 líneas de comentario y doc; queda F, sin aprobar
+
+## 2026-12-01 10:05 · aplica · openspec/prd/auditoria.md → las-reglas-escritas-de-dinero-errores-y-duenos
+- resultado: archivado
+- rondas: revisor 1 (AMBER, de prosa: el README seguía diciendo que toda regla de `kotlin-compose` lleva su enlace; arreglado sin otra ronda, con las citas fechadas en el commit `0c4aac0` de ValetLavanderia) · juez 0 (el acuerdo no lo pide: no toca `scripts/`)
+- nota: errata del delta `preparacion-del-proyecto` completada por decisión del owner; `--cierra` declaró 22 líneas de prosa; con F archivado, los seis trozos de `openspec/prd/auditoria.md` están resueltos y lo que queda es la release 2.8.0

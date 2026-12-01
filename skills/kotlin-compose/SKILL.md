@@ -1,6 +1,6 @@
 ---
 name: kotlin-compose
-description: Reglas de Kotlin, Kotlin Multiplatform y Compose Multiplatform para código escrito por agentes, resumidas de las guías oficiales y cada una con su enlace; las que dependen de Android, marcadas aparte. Úsala al escribir o revisar cualquier fichero .kt de un proyecto KMP o Compose Multiplatform; para los .swift, `swift-swiftui`.
+description: Reglas de Kotlin, Kotlin Multiplatform y Compose Multiplatform para código escrito por agentes, resumidas de las guías oficiales y cada una con su enlace; las que dependen de Android, marcadas aparte, y dos del kit que citan el fallo real del que salen. Úsala al escribir o revisar cualquier fichero .kt de un proyecto KMP o Compose Multiplatform; para los .swift, `swift-swiftui`.
 ---
 
 # Kotlin, KMP y Compose — reglas de código
@@ -8,7 +8,8 @@ description: Reglas de Kotlin, Kotlin Multiplatform y Compose Multiplatform para
 Resumidas de las guías oficiales: las de Kotlin y KMP (kotlinlang.org), las de Compose y corrutinas
 de Android (developer.android.com) y las guías de API de Compose de androidx. Cada regla enlaza la
 sección de la que sale, y si discrepan, manda la guía. De las de Android solo entra lo que también
-vale en Compose Multiplatform; lo que depende de Android va al final, aparte.
+vale en Compose Multiplatform; lo que depende de Android va aparte, hacia el final. Las de «Del
+kit», después, no resumen ninguna guía: citan el fallo real que las motiva.
 
 No es una lista de deuda, es una barandilla para el código que se escriba a partir de ahora.
 
@@ -72,6 +73,25 @@ state holder propio, como admite la guía. [ViewModels as state owner](https://d
 
 - La pantalla recibe el `ViewModel` y pasa a sus hijos estado y lambdas, nunca el `ViewModel`. [Screen UI state](https://developer.android.com/develop/ui/compose/state-hoisting#screen-ui-state)
 - El `ViewModel` lanza las corrutinas del negocio y expone estado, no funciones `suspend`. [The ViewModel should create coroutines](https://developer.android.com/kotlin/coroutines/coroutines-best-practices#viewmodel-coroutines)
+
+## Del kit: lo que cazó una auditoría
+
+Estas dos no salen de una guía oficial: salen de una auditoría a mano de una app real, y cada una
+cita el fallo en lugar del enlace. Las guías dicen qué excepción capturar y que un `ViewModel` vive
+lo que su dueño; no dicen dónde queda el error ni dónde se escribe quién es ese dueño.
+
+- Un `catch` que no relanza —ni lanza otro error en su lugar, como uno de dominio— deja rastro en
+  el registro de errores del proyecto; si aún no lo tiene, en un punto único que lo recibirá
+  después. Nunca en silencio. Fallo: ValetLavanderia, `platform/data/src/commonMain/.../sesion/SesionService.kt`
+  antes de su commit `0c4aac0`, dos `catch (_: PowerSyncException)` mudos: si la sincronización
+  fallaba al conectar, la sesión entera se quedaba sin sincronizar y la app solo decía «Sin
+  conexión».
+- Todo ámbito, almacén de ViewModels, conexión o suscripción tiene un dueño que lo crea y lo
+  destruye, escrito en la doc de arquitectura del proyecto. No vale «lo destruye Compose al salir
+  de la composición» si el dueño real vive más. Fallo, como hipótesis de la auditoría sin
+  reproducir: ValetLavanderia, `shared/src/commonMain/.../RootView.kt` antes de su commit `0c4aac0`,
+  donde los ViewModels de la navegación del negocio se guardan en el almacén de la actividad, que
+  vive más que la sesión.
 
 ## Por encima de esta skill: las reglas de tu proyecto
 

@@ -426,8 +426,10 @@ oficial y con el enlace a su sección**: las convenciones de Kotlin y las págin
 kotlinlang.org, las buenas prácticas de corrutinas y de Compose de developer.android.com, y las
 guías de API de Compose de androidx. De las de Android solo entra lo que también vale en Compose
 Multiplatform, y lo que depende del `ViewModel` de Android va aparte. Si una regla y su guía
-discrepan, manda la guía. Las mismas dos precedencias que `swift-swiftui`: las reglas del proyecto
-por encima, y el linter, si lo hay, en verde.
+discrepan, manda la guía. Y una sección aparte, «Del kit», con dos reglas que no salen de una guía
+sino de una auditoría real —el `catch` que no deja rastro y el dueño de cada ámbito o almacén de
+ViewModels—: cada una cita el fallo en vez del enlace. Las mismas dos precedencias que
+`swift-swiftui`: las reglas del proyecto por encima, y el linter, si lo hay, en verde.
 
 ## Coste
 

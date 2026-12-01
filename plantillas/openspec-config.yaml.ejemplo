@@ -28,6 +28,10 @@ rules:
     - 'Y cuida el predicado: si cuentas por cómo se LLAMA algo y la regla habla de lo que
        SIGNIFICA, el censo y la regla no cubren lo mismo, y por el hueco se cuela un caso
        real.'
+    - 'Si la propuesta toca dinero, permisos o borrado de datos, incluye al menos un
+       escenario con la configuración equivocada o desfasada: un precio normal que baja por
+       debajo de una oferta, un rol mal dado, una fecha que ya pasó. Es el caso que nadie
+       afirma, y el juez solo puede echar de menos lo que está escrito.'
   tasks:
     - 'La última tarea de todo cambio es `/kit-verifica` en verde.'
   design:

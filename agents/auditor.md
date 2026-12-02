@@ -40,7 +40,12 @@ van a «Lo que no pude mirar», y sigues, porque leer es lo que queda.
 Después, en este orden:
 
 1. **Las reglas escritas**: `AGENTS.md`, `CLAUDE.md` —con lo que importen con `@`— y la doc de
-   arquitectura que nombren.
+   arquitectura que nombren. Y la skill del kit de cada lenguaje que traiga `git ls-files`, que son
+   las reglas con las que se escribe su código:
+   ```bash
+   cat "${CLAUDE_PLUGIN_ROOT}/skills/kotlin-compose/SKILL.md"   # si hay .kt
+   cat "${CLAUDE_PLUGIN_ROOT}/skills/swift-swiftui/SKILL.md"    # si hay .swift
+   ```
 2. **Los acuerdos**: `openspec/specs/`, que es lo vigente, y `openspec/changes/archive/*/`, el
    `proposal.md` y el `tasks.md` de cada cambio cerrado. De ahí sale la deuda anotada.
 3. **El código**: `git ls-files`, o `Glob` si git no responde. Todo menos lo generado (`build/`,
@@ -59,6 +64,12 @@ dónde está escrita. Compruébala sobre **todo** el código, no sobre una muest
 es una búsqueda, leyendo lo que no. La regla que no se puede comprobar leyendo —que una pantalla
 se vea bien— va a la lista como «no comprobable leyendo». Si la regla ya la mira `reglas.sh`, empieza
 por lo que dio.
+
+Las reglas de la skill del lenguaje van debajo de las del proyecto, con la skill como el sitio
+donde están escritas. Las de colocación y comportamiento —en qué source set va cada cosa, qué se
+hace con una cancelación— se comprueban como las demás; las de nombres y forma no entran, porque el
+estilo no es hallazgo. Donde discrepen de las del proyecto, ganan las del proyecto: lo que el
+proyecto permite no es hallazgo aunque la skill lo desaconseje.
 
 ### Lo que una rodaja no ve
 

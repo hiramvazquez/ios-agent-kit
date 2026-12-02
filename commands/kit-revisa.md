@@ -21,8 +21,9 @@ hace falta el diff. Ejecutarlo antes lo vuelca también en esta conversación, d
 siempre, y el diff se acaba pagando dos veces.
 
 Dile qué cambio se está implementando —por su ruta— y que corra él la rodaja **de ese cambio**,
-el informe de `/kit-verifica` y su `proposal.md`. Su única pregunta es **¿esto rompe algo?** —
-corrección, seguridad o un requisito explícito del encargo.
+el informe de `/kit-verifica`, su `proposal.md` y la skill del kit de cada lenguaje que traiga la
+rodaja. Su única pregunta es **¿esto rompe algo?** — corrección, seguridad o un requisito
+explícito del encargo.
 
 ## Qué hacer con lo que devuelva, antes de tocar nada
 

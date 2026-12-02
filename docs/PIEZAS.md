@@ -37,6 +37,15 @@ también la opción por defecto, no aplicar nada. La configuración que trae el 
 manifiestos, plists—, como superficie de seguridad. Y el `catch` que no relanza ni deja rastro,
 que es AMBER como mínimo aunque el proyecto aún no tenga registro de errores.
 
+Consulta también la skill del kit de cada lenguaje que trae la rodaja, y solo esas:
+`kotlin-compose` con `.kt`, `swift-swiftui` con `.swift`. Leída entera, son unos 11,6 KB más de
+contexto por ronda con Kotlin y 3,5 KB con Swift. Una regla suya incumplida es hallazgo si rompe
+algo —en KMP, lo que las dos plataformas necesitan copiado en cada una en vez de en `commonMain`;
+una cancelación tragada—, y opcional si es de nombres o de forma. Donde la skill y el proyecto
+discrepen, gana el proyecto. **Límite:** la consulta, pero no siempre entera: a veces busca en ella
+con un `grep` lo que necesita, y con un fallo evidente puede dar su veredicto sin haber leído nada
+suyo.
+
 Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 ### `auditor` — ¿qué hay que nadie ha mirado?
@@ -49,8 +58,9 @@ El revisor ancla su búsqueda en lo que afirma el cambio, y el juez en lo acorda
 que el acuerdo omite, la configuración que nadie leyó como código, ni lo que se forma entre
 cambios. El auditor tiene otro alcance —el repositorio entero, con contexto fresco— y otro
 mandato. Antes de leer corre `reglas.sh`. Después convierte en una lista las reglas escritas del
-proyecto (`AGENTS.md`, `CLAUDE.md`, su doc de arquitectura) y comprueba cada una sobre todo el
-código. Y busca cinco clases de problema: ciclos de vida sin dueño, errores tragados, la
+proyecto (`AGENTS.md`, `CLAUDE.md`, su doc de arquitectura) y, debajo, las de la skill del kit de
+cada lenguaje del repositorio, sin las de nombres y forma y con las del proyecto por encima donde
+discrepen; y comprueba cada una sobre todo el código. Y busca cinco clases de problema: ciclos de vida sin dueño, errores tragados, la
 configuración como superficie de seguridad, el dinero y los datos con la configuración
 equivocada o desfasada, y la deuda anotada en los acuerdos archivados que los cambios siguientes
 han ido empeorando.
@@ -384,21 +394,27 @@ los prompts del kit, antes de publicar.
   al menos un hallazgo ALTA. En `auditor-no-inventa` los dos cambios están bien hechos, y su línea
   tiene que decir `0 altos`.
 
+Y cada caso mira en la traza que un comando del agente nombró la skill del lenguaje que tenía
+delante: `kotlin-compose` en los de Kotlin, y `swift-swiftui`, sin `kotlin-compose`, en los dos de
+Swift del revisor.
+
 ```bash
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 ```
 
 `--case 'revisor-*'` o `--case 'auditor-*'` corre solo los del revisor o solo los del auditor. No van en la verificación: cada
 corrida son llamadas reales al modelo, y no dan siempre lo mismo. Medido con una corrida por caso:
-los tres del revisor, 0,98 USD y algo más de un minuto (2026-11-30); la del auditor, entre 0,81 y
-0,88 USD y un minuto y medio (2026-11-30), sobre un repositorio de 16 ficheros.
+los tres del revisor, 1,24 USD y algo más de un minuto (2026-12-02); los dos del
+auditor, 0,99 USD y algo más de un minuto y medio (2026-12-02), sobre un repositorio de 16 ficheros.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
 libre: los del auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un
 informe bueno escrito fuera de su plantilla puede no pasarlos. El de la oferta del revisor es un
 grader `llm` (haiku por defecto), que entiende otras redacciones pero también puede juzgar mal.
-Por eso las trazas se leen a mano. Y ese caso fija que el revisor caza la oferta, no que la cace
+Por eso las trazas se leen a mano. El de la skill busca su ruta en la traza: dice que un comando la
+nombró, no que el agente la leyera entera ni que aplicara sus reglas. Un `grep` sobre la skill que
+no devuelve nada también lo pasa: ocurrió en una corrida del 2026-12-02. Y el caso de la oferta fija que el revisor caza la oferta, no que la cace
 por lo que mira siempre: en una corrida A/B (2026-11-30), el revisor de antes, sin esos tres
 puntos, también dio RED, porque una «oferta» que encarece ya contradice su nombre. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
 reconstruye el diff leyendo los ficheros, y `reglas.sh` sale con 3 y el auditor audita sin las

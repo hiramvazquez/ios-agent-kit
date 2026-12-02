@@ -47,10 +47,16 @@ trocea fino; crearlo, no.
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" openspec/changes/<nombre>   # qué ha cambiado DESDE la última revisión
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/verifica.sh" --informe   # build, tests y duplicados
 cat openspec/changes/<nombre>/proposal.md        # el acuerdo, para saber qué es "fuera de scope"
+cat "${CLAUDE_PLUGIN_ROOT}/skills/kotlin-compose/SKILL.md"   # si la rodaja trae .kt
+cat "${CLAUDE_PLUGIN_ROOT}/skills/swift-swiftui/SKILL.md"    # si la rodaja trae .swift
 ```
 
 `<nombre>` es el cambio que te han dicho que se implementa. Sin ruta, `rodaja.sh` usa el único
 cambio activo; con varios, los nombra y para: pregunta a quien te invocó, no elijas tú.
+
+Las dos últimas son la skill del kit de cada lenguaje que trae la rodaja, y solo de esos: las
+reglas con las que se escribió el código. También si la rodaja la reconstruyes tú porque
+`rodaja.sh` no pudo darla.
 
 Si el informe lleva una línea `externos:` y no dice «verde, sobre este árbol» —nunca
 ejecutados, en rojo o sobre otro árbol—, dilo en tu salida: esos pasos, los que necesitan red o
@@ -98,6 +104,12 @@ no distingue el código bueno del malo es cobertura decorativa.
    hace GREEN: es justo cuando más se acumulan. Sus parientes —`try?`, `runCatching`,
    `.catch {}`— también, salvo que el error no pueda ocurrir o sea una cancelación que solo corta
    una espera: eso va en una línea, como opcional.
+8. **Las reglas de la skill del lenguaje son reglas escritas.** Una incumplida es hallazgo si
+   rompe algo: en KMP, lo que las dos plataformas necesitan copiado en cada una, o puesto en una
+   sola, en vez de en `commonMain` o en un source set intermedio; o un `catch` que se traga la
+   `CancellationException` y deja seguir a una corrutina que ya se canceló. Si solo es de nombres o
+   de forma, va como opcional, en una línea. Donde la skill y las reglas del proyecto discrepen,
+   ganan las del proyecto.
 
 ## Salida
 

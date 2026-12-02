@@ -52,6 +52,14 @@ despliega en una versión anterior a la que cada una pide, quedan fuera:
 - "target iOS 26.0 o superior" — es el objetivo del propio SwiftAgents, no un hecho de tu
   proyecto: usa el `deployment target` que tu proyecto declare, sea cual sea.
 
+## Además de SwiftAgents
+
+Esta regla no sale de SwiftAgents, que no trae ninguna parecida, ni entra en la medición del
+2026-09-05: la respalda la documentación de Apple que enlaza.
+
+- Lo que toca un test de interfaz lleva `accessibilityIdentifier(_:)`, aunque el proyecto aún no
+  tenga esos tests, estable y distinto del texto visible, que cambia con cada traducción. Apple lo da para tests, y el usuario no lo ve. [accessibilityIdentifier(_:)](https://developer.apple.com/documentation/swiftui/view/accessibilityidentifier(_:))
+
 ## Por encima de esta skill: las reglas de tu proyecto
 
 Esta skill viaja instalada en el plugin, así que no sabe nada de tu repositorio. Lo que

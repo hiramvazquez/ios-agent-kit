@@ -61,6 +61,17 @@ verificaciones() {
     # este mismo árbol. No bloquea. Las credenciales las pone tu comando, no el kit.
     #
     # paso_externo "servidor · tests" ./scripts/tests-servidor.sh
+
+    # LOS FLUJOS DE INTERFAZ, también con `paso_externo`: un `maestro test` necesita un emulador
+    # o un simulador arrancado, tarda minutos y puede fallar por el dispositivo y no por el
+    # código, así que no es un `paso`. Arrancar el dispositivo, instalar Maestro y fijar su
+    # versión son cosa de tu proyecto, no del kit:
+    # https://docs.maestro.dev/maestro-cli/maestro-cli-commands-and-options
+    # La app, en cambio, se compila e instala desde este árbol en el mismo comando, encadenada
+    # con `&&`: la firma dice «sobre este árbol» por el código, no por lo que haya instalado.
+    # Si lo declaras, di en `LIMITES` que los tests de UI corren con `--externos`.
+    #
+    # paso_externo "interfaz · maestro" bash -c './scripts/instala-app.sh && maestro test .maestro/'
 }
 
 #>>> KMP (Gradle): en lugar del FUENTES, el LIMITES y el verificaciones() de arriba.
@@ -84,6 +95,7 @@ verificaciones() {
 #     paso "androidApp · build"   ./gradlew :androidApp:assembleDebug
 #     paso "lint"                 ./gradlew lint
 ##    paso_externo "servidor · tests" ./scripts/tests-servidor.sh   ← con red o credenciales: ver arriba
+##    paso_externo "interfaz · maestro" bash -c './scripts/instala-app.sh && maestro test .maestro/'   ← con dispositivo: ver arriba
 # }
 #<<< KMP
 

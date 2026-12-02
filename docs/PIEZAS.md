@@ -38,8 +38,8 @@ manifiestos, plists—, como superficie de seguridad. Y el `catch` que no relanz
 que es AMBER como mínimo aunque el proyecto aún no tenga registro de errores.
 
 Consulta también la skill del kit de cada lenguaje que trae la rodaja, y solo esas:
-`kotlin-compose` con `.kt`, `swift-swiftui` con `.swift`. Leída entera, son unos 11,6 KB más de
-contexto por ronda con Kotlin y 3,5 KB con Swift. Una regla suya incumplida es hallazgo si rompe
+`kotlin-compose` con `.kt`, `swift-swiftui` con `.swift`. Leída entera, son unos 12,6 KB más de
+contexto por ronda con Kotlin y 4,1 KB con Swift. Una regla suya incumplida es hallazgo si rompe
 algo —en KMP, lo que las dos plataformas necesitan copiado en cada una en vez de en `commonMain`;
 una cancelación tragada—, y opcional si es de nombres o de forma. Donde la skill y el proyecto
 discrepen, gana el proyecto. **Límite:** la consulta, pero no siempre entera: a veces busca en ella
@@ -433,7 +433,9 @@ Las reglas de [SwiftAgents](https://github.com/twostraws/SwiftAgents) de Paul Hu
 en un proyecto que despliega en 17 empuja al agente hacia APIs que no compilan. Es una
 barandilla para el código que se escriba a partir de ahora, no una lista de deuda. **La regla
 que se cumple sola es la que está mecanizada**: el compilador, SwiftLint y el linter de
-arquitectura hacen más que cualquier skill.
+arquitectura hacen más que cualquier skill. Aparte, en «Además de SwiftAgents», una regla que no
+sale de él: lo que toca un test de interfaz lleva `accessibilityIdentifier(_:)`, para que un flujo
+no dependa del texto visible. Enlaza la documentación de Apple.
 
 ### `kotlin-compose`
 
@@ -441,10 +443,13 @@ Reglas de Kotlin, Kotlin Multiplatform y Compose Multiplatform, **cada una resum
 oficial y con el enlace a su sección**: las convenciones de Kotlin y las páginas de KMP de
 kotlinlang.org, las buenas prácticas de corrutinas y de Compose de developer.android.com, y las
 guías de API de Compose de androidx. De las de Android solo entra lo que también vale en Compose
-Multiplatform, y lo que depende del `ViewModel` de Android va aparte. Si una regla y su guía
-discrepan, manda la guía. Y una sección aparte, «Del kit», con dos reglas que no salen de una guía
-sino de una auditoría real —el `catch` que no deja rastro y el dueño de cada ámbito o almacén de
-ViewModels—: cada una cita el fallo en vez del enlace. Las mismas dos precedencias que
+Multiplatform, y lo que depende de Android va aparte: el `ViewModel` y `testTagsAsResourceId`. Lo
+que toca un test de interfaz lleva `Modifier.testTag`, que en iOS es su `accessibilityIdentifier`;
+en Android, para que lo vea una herramienta de fuera de Compose, hace falta además ese
+`testTagsAsResourceId` en un ancestro. Si una regla y su guía discrepan, manda la guía. Y una
+sección aparte, «Del kit», con dos reglas que no salen de una guía sino de una auditoría real —el
+`catch` que no deja rastro y el dueño de cada ámbito o almacén de ViewModels—: cada una cita el
+fallo en vez del enlace. Las mismas dos precedencias que
 `swift-swiftui`: las reglas del proyecto por encima, y el linter, si lo hay, en verde.
 
 ## Coste

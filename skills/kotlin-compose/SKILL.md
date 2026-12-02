@@ -65,6 +65,9 @@ No es una lista de deuda, es una barandilla para el código que se escriba a par
 - Para derivar de un estado que cambia rápido, como el scroll, `computedStateOf` desde Compose Runtime 1.13; `derivedStateOf` antes, o si el cálculo es caro y se lee varias veces. [computedStateOf or derivedStateOf](https://developer.android.com/develop/ui/compose/performance/bestpractices#use-derivedstateof)
 - Ante un problema de rendimiento, lecturas de estado diferidas: lambdas como `() -> Int` o `Modifier.offset { }`. [Defer reads](https://developer.android.com/develop/ui/compose/performance/bestpractices#defer-reads)
 - Nunca escribas un estado que ya se ha leído en la misma composición. [Avoid backwards writes](https://developer.android.com/develop/ui/compose/performance/bestpractices#avoid-backwards)
+- Lo que toca un test de interfaz lleva `Modifier.testTag`, aunque el proyecto aún no tenga esos
+  tests, estable y distinto del texto visible, que cambia con cada traducción. En iOS, Compose
+  Multiplatform lo da como su `accessibilityIdentifier`. [Test accessibility with XCTest framework](https://kotlinlang.org/docs/multiplatform/compose-ios-accessibility.html#test-accessibility-with-xctest-framework)
 
 ## Marcadas aparte: dependen del `ViewModel` de Android
 
@@ -73,6 +76,15 @@ state holder propio, como admite la guía. [ViewModels as state owner](https://d
 
 - La pantalla recibe el `ViewModel` y pasa a sus hijos estado y lambdas, nunca el `ViewModel`. [Screen UI state](https://developer.android.com/develop/ui/compose/state-hoisting#screen-ui-state)
 - El `ViewModel` lanza las corrutinas del negocio y expone estado, no funciones `suspend`. [The ViewModel should create coroutines](https://developer.android.com/kotlin/coroutines/coroutines-best-practices#viewmodel-coroutines)
+
+## Marcada aparte: solo en Android
+
+Va en el código de Android de tu proyecto, no en el común: la describe la guía de Android, y
+ninguna de las de kotlinlang.org que enlaza esta skill la menciona.
+
+- Para que una herramienta que lee la jerarquía desde fuera de Compose, como UiAutomator, encuentre
+  un composable por su `testTag`, un ancestro lleva `Modifier.semantics { testTagsAsResourceId = true }`.
+  Sin él, solo lo encuentra por su texto o su descripción. [Interoperability with UiAutomator](https://developer.android.com/develop/ui/compose/testing/interoperability#uiautomator-interop)
 
 ## Del kit: lo que cazó una auditoría
 

@@ -1,0 +1,134 @@
+## MODIFIED Requirements
+
+### Requirement: Las plantillas sirven para Swift y para KMP
+
+`plantillas/kit.conf.ejemplo` SHALL traer un bloque KMP comentado: `JAVA_HOME` fijado en vez de
+heredado del shell, salvo cuando `CI=true`, que usa el que deja el CI; tests del código compartido,
+build de Android, lint, `FUENTES` y un `LIMITES` propio de KMP. `plantillas/openspec-config.yaml.ejemplo`
+SHALL tener un contexto que no dependa del lenguaje.
+
+#### Scenario: El bloque KMP, descomentado
+
+- **WHEN** se descomenta el bloque KMP de `kit.conf.ejemplo`
+- **THEN** el fichero pasa `bash -n`
+
+#### Scenario: Una configuración de OpenSpec neutra
+
+- **WHEN** se busca Swift, SPM o Xcode en `openspec-config.yaml.ejemplo`
+- **THEN** no aparece
+
+#### Scenario: El JAVA_HOME en el CI
+
+- **WHEN** se carga el bloque KMP descomentado con `CI=true` y `JAVA_HOME` ya puesto
+- **THEN** `JAVA_HOME` sigue siendo el que estaba
+
+## ADDED Requirements
+
+### Requirement: La plantilla enseña a exigir un doble por ViewModel
+
+El bloque de reglas de `plantillas/kit.conf.ejemplo` SHALL traer, comentado, un `paso` que nombre
+cada `*ViewModel.kt` de producción cuyos tests no tengan una clase que implemente su
+`*LogicProtocol`, y SHALL decir por qué es un `paso` y no una `regla_tests`. Descomentar el bloque
+KMP NO SHALL activarlo.
+
+#### Scenario: El paso, descomentado
+
+- **WHEN** se descomenta ese `paso`
+- **THEN** el fichero pasa `bash -n`
+
+### Requirement: /kit-init propone tests de arquitectura con Konsist
+
+En un repositorio Gradle, `/kit-init` SHALL proponer un módulo JVM `konsist/` con los tests de
+`plantillas/konsist/` y un `paso "arquitectura · konsist"` que los corra sin darlos por al día. NO
+SHALL añadir la dependencia, el módulo ni el `paso` sin el sí del owner, y NO SHALL instalar nada.
+
+#### Scenario: Un proyecto KMP sin respuesta
+
+- **WHEN** `/kit-init` propone Konsist y el owner no dice que sí
+- **THEN** ni `settings.gradle.kts` ni el catálogo de versiones ni `kit.conf` cambian
+
+#### Scenario: Un proyecto Swift
+
+- **WHEN** se corre `/kit-init` en un proyecto sin Gradle
+- **THEN** no propone Konsist
+
+### Requirement: /kit-init propone el CI que corre la misma verificación
+
+`plantillas/ci-kit-verifica.yml.ejemplo` SHALL ser un workflow de GitHub Actions con un job
+`kit-verifica` que corra `verifica.sh` del kit, fijado a una versión, y que falle si sale con 1 o
+con 3. NO SHALL filtrar por rutas. `/kit-init` SHALL proponerlo con la versión del kit instalada, y
+NO SHALL escribirlo en `.github/workflows/` sin el sí del owner.
+
+**Límite declarado.** No corre los `paso_externo`.
+
+#### Scenario: La plantilla
+
+- **WHEN** se lee `ci-kit-verifica.yml.ejemplo`
+- **THEN** su job `kit-verifica` corre `verifica.sh`, y no lleva `paths:` ni `paths-ignore:`
+
+#### Scenario: Sin respuesta del owner
+
+- **WHEN** `/kit-init` propone el CI y el owner no dice que sí
+- **THEN** no existe `.github/workflows/kit-verifica.yml`
+
+### Requirement: /kit-init averigua si se puede proteger la rama, sin escribir en GitHub
+
+Al proponer el CI, `/kit-init` SHALL leer con `gh`, solo con lecturas, si el repositorio es público y
+si la rama principal está protegida y exige el check `kit-verifica`. Si es privado y la rama no está
+protegida, o si no puede leerlo, SHALL preguntar al owner si su plan permite proteger ramas. NO SHALL
+deducir el plan de un error, NO SHALL escribir en GitHub y NO SHALL proteger la rama.
+
+#### Scenario: Un repositorio privado sin la rama protegida
+
+- **WHEN** se corre `/kit-init` en un repositorio privado cuya rama principal no está protegida
+- **THEN** pregunta al owner si su plan permite proteger ramas en privados
+- **AND** la configuración del repositorio en GitHub no cambia
+
+#### Scenario: Sin gh
+
+- **WHEN** se corre `/kit-init` en una máquina sin `gh` o sin sesión
+- **THEN** pregunta al owner, en vez de suponer un camino
+
+#### Scenario: La rama ya protegida con el check del kit
+
+- **WHEN** la rama principal está protegida y exige `kit-verifica`
+- **THEN** `/kit-init` dice que el CI ya bloquea, y no pregunta el plan
+
+### Requirement: /kit-init describe el camino que toca, y los dos si no lo sabe
+
+Con la protección de rama disponible, `/kit-init` SHALL recomendar proteger `main`, exigir el check
+`kit-verifica` y no dejar que se lo salten los administradores, y SHALL decir que lo hace el owner.
+Sin ella, SHALL decir que el CI solo avisa y que lo que bloquea es la puerta `pre-commit` local, con
+su límite. Si no sabe cuál es, SHALL describir los dos, sin suponer ninguno.
+
+#### Scenario: Con protección de rama
+
+- **WHEN** el repositorio es público, o el owner dice que su plan permite proteger ramas en privados
+- **THEN** `/kit-init` recomienda proteger `main` y exigir `kit-verifica`, sin excepción para los
+  administradores
+- **AND** dice que el kit no lo hace: lo hace el owner en GitHub
+
+#### Scenario: Sin protección de rama
+
+- **WHEN** el owner dice que su plan no permite proteger ramas en un repositorio privado
+- **THEN** `/kit-init` dice que el CI avisa en cada push pero no impide el merge
+- **AND** dice que la defensa que bloquea es la puerta `pre-commit` local, que se salta con
+  `--no-verify` y no existe en una máquina donde no se ha corrido `/kit-verifica`
+- **AND** remite a la lista de `docs/PIEZAS.md` con lo que hay que activar si el plan cambia
+
+#### Scenario: Sin respuesta del owner
+
+- **WHEN** el repositorio es privado y el owner no contesta qué plan tiene
+- **THEN** `/kit-init` describe los dos caminos y no da ninguno por hecho
+
+### Requirement: Qué activar al pasar a un plan con protección está escrito en un sitio
+
+`docs/PIEZAS.md`, en «La puerta de commit», SHALL traer la lista de qué activar en GitHub para que el
+CI bloquee: proteger `main`, exigir el check `kit-verifica`, exigir pull request, no dejar que se lo
+salten los administradores, y cómo comprobarlo solo leyendo. La plantilla de CI SHALL remitir a ella.
+
+#### Scenario: Un proyecto que pasa a Pro
+
+- **WHEN** el owner de un repositorio privado en Free pasa a un plan con protección de rama
+- **THEN** encuentra en `docs/PIEZAS.md` los pasos, con `kit-verifica` y «Do not allow bypassing the
+  above settings»

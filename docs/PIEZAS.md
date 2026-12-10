@@ -202,9 +202,9 @@ dentro de la misma máquina.
 
 **Cuándo:** en cada turno (`UserPromptSubmit`) y tras cada compactación.
 
-**Son los dos únicos hooks de Claude Code del kit**, y los dos llaman a este script. Cada uno
-existe porque resuelve un fallo observado, no por simetría. Un tercero tiene que traer escrito
-el fallo que lo motiva.
+**El kit tiene tres hooks de Claude Code, y dos llaman a este script.** El tercero es el de
+`PostToolUse`, que corre las reglas al escribir (abajo). Cada uno existe porque resuelve un fallo
+observado, no por simetría. Uno nuevo tiene que traer escrito el fallo que lo motiva.
 
 Inyecta cinco cosas y ninguna más: de qué repositorio habla —el plugin se instala para el
 usuario, no para un proyecto, así que no es un dato gratis—, las reglas que ningún linter
@@ -287,6 +287,55 @@ verificación sale con 3 sin firmar.
 sale como mudo, y un secreto partido o en otra codificación no se ve. Por eso son opcionales y cada
 proyecto las ajusta. Y la declaración de `reglas()` se reconoce al principio de una línea, no
 detrás de otra orden en la misma (`X=1; reglas() {`).
+
+`reglas.sh --fichero <ruta>` corre las mismas reglas sobre un fichero solo, con el `kit.conf` del
+repositorio que lo contiene. Una regla que no aplica a ese fichero —otro directorio, otro patrón,
+un test— no dice nada. Sale con 0, 1 o 3, como sin la opción.
+
+### Las reglas al escribir — el hook `PostToolUse`
+
+**Cuándo:** después de cada `Edit`, `Write` o `MultiEdit` del agente, también los de un sub-agente.
+
+**El fallo que lo motiva:** en ValetLavanderia, una View calculaba la zona horaria del negocio con
+`TimeZone.currentSystemDefault()`. Entró en un commit de 64 ficheros y la regla que la caza solo se
+pasaba al cerrar el cambio, cuando el agente ya había escrito todo lo demás encima. Así lo encontró
+la auditoría de arquitectura del 2026-12-09.
+
+**Qué hace:** `reglas.sh --al-escribir` lee el JSON que Claude Code le da, saca la ruta del
+fichero y le pasa las reglas de `kit.conf`, como `--fichero`. Si rompe una, sale con 2 y Claude
+Code enseña al agente, en ese mismo turno, cada hallazgo con su `fichero:línea` y dos líneas fijas:
+que lo arregle ahora si lo acaba de escribir, y que si ya estaba, no lo arregle fuera de alcance y
+lo diga en su informe. Si no rompe nada, calla. También avisa si `kit.conf` declara `reglas()` y
+no la deja definida, o si una regla no pudo mirar el fichero.
+
+**Solo mira el proyecto de la sesión:** el fichero tiene que ser del repositorio de
+`CLAUDE_PROJECT_DIR`. Uno de otro repositorio —otro proyecto, un clon dentro de este— no se mira,
+y su `kit.conf` no se carga: cargarlo ejecutaría código ajeno solo por escribir en él.
+
+Fuera del proyecto de la sesión, sin `CLAUDE_PROJECT_DIR`, sin `kit.conf`, sin `reglas()`, con el
+fichero fuera de git o con una entrada que no trae ruta, sale con 0 sin escribir nada. No escribe en
+disco nunca.
+
+**Lo que cuesta:** unas décimas por escritura. Medido en un clon de ValetLavanderia, sobre
+`NuevoPedidoView.kt`, con sus reglas: 0,42 s. `hooks.json` le pone un tope de 10 s.
+
+**Límites declarados:**
+- Avisa; no deshace lo escrito. Lo que obliga es la firma: `verifica.sh` no firma con una regla
+  rota, y sin firma no hay commit.
+- Lo escrito por `Bash`, por un generador o por un editor no pasa por aquí. Lo ven la verificación
+  y el CI.
+- Carga el `kit.conf` del proyecto de la sesión en cada escritura, y cargarlo ejecuta su código sin
+  que nadie lo pida. Si su texto no declara `reglas()`, no se carga.
+- Lo que el agente escribe fuera del repositorio de la sesión —otro proyecto, un clon anidado, un
+  directorio añadido con `--add-dir`, un worktree enlazado del mismo repositorio— no pasa por las
+  reglas al escribir. Lo ve la verificación de ese repositorio o de ese worktree.
+- No recuerda lo ya avisado ni sabe qué es nuevo: un hallazgo de antes se repite en cada escritura
+  de ese fichero, y solo de ese. Si molesta, se arregla o el owner lo exceptúa en `kit.conf`.
+- En un sub-agente, el aviso llega al sub-agente. Quien lo orquesta no lo recibe: solo lo sabe si
+  el sub-agente lo cuenta en su informe.
+- Lee lo que Claude Code le da con un tope de un segundo, y en ese tiempo el bash de macOS no pasa
+  de unos 2,5 MiB. Un `Edit` trae el fichero entero en esa entrada, así que el de un fichero más
+  grande no se mira.
 
 ### `busca-duplicados.py` — el mismo cuerpo en dos sitios
 
@@ -464,7 +513,8 @@ Lo que ocupa siempre activo y lo que cuesta cargar cada agente o comando sale de
 ningún comando dice: el código de los hooks no cuesta nada, porque corre fuera del contexto
 del modelo, pero el digest que inyecta uno de ellos entra en cada turno y no se descuenta
 hasta compactar. Crece con el acuerdo que describe —el bloque «fuera de alcance», las tareas
-pendientes— y ronda el millar de caracteres. Se recuenta así:
+pendientes— y ronda el millar de caracteres. El aviso de las reglas al escribir entra solo cuando
+salta, con una línea por hallazgo. El digest se recuenta así:
 
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/inyecta-contexto.sh" </dev/null \

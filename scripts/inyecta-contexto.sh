@@ -33,19 +33,16 @@ cd "$RAIZ" || exit 0
 
 # El JSON que este hook emite declara en `hookEventName` el evento que lo invocó: el mismo
 # script está registrado en `UserPromptSubmit` y en `SessionStart` con el matcher `compact`.
-# El evento viaja en el JSON de stdin; sin señal reconocible se asume `UserPromptSubmit`.
-#
-# CON TOPE DE TIEMPO: `[ -t 0 ]` solo reconoce el caso terminal, y con un stdin que nunca
-# cierra, esperar EOF es colgar la sesión. `read -t 1 -d ''` devuelve en cuanto llega EOF y
-# corta al segundo si no llega; sin el JSON solo se pierde saber qué evento invoca.
+# El evento viaja en el JSON de stdin; sin señal reconocible se asume `UserPromptSubmit`. Se lee
+# con tope de tiempo (`lee_entrada_hook`, en `lib-kit.sh`): sin el JSON solo se pierde saber qué
+# evento invoca.
 #
 # Aquí solo se lee: quién invoca se decide abajo, en el MISMO `python3` que serializa la
 # salida, para no arrancar un intérprete aparte en cada turno.
 #
 # LÍMITE DECLARADO: aquí se fija la FORMA del JSON. Que el acuerdo reaparezca de verdad tras
 # una compactación solo se ve compactando una sesión real con el plugin instalado.
-ENTRADA=""
-[ -t 0 ] || IFS= read -r -t 1 -d '' ENTRADA 2>/dev/null || true
+lee_entrada_hook
 
 L=""
 add() { L="${L}$1"$'\n'; }

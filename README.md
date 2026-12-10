@@ -21,6 +21,7 @@ hace falta.
 | «Los tests pasan» dicho sobre un árbol que ya cambió | **verificación firmada** contra el `sha256` del árbol que se verificó, y una **puerta de commit** que la exige |
 | «Verificado» leído como «esto pasa», cuando solo pasó aquí | la firma **declara su alcance**: con qué toolchain corrió y qué no cubre |
 | Se olvida de las reglas a mitad de sesión, o tras compactar | **inyección del acuerdo** en cada turno y tras cada compactación |
+| Escribe código que rompe una regla del proyecto y sigue escribiendo encima | **las reglas al escribir** — cada fichero que escribe pasa por las reglas de `kit.conf`, y el aviso le llega en ese turno |
 
 Lo que **no** hace: no impide que un modelo alucine, no obliga a nadie a leer una skill, y no
 defiende contra alguien decidido a saltárselo; qué deja abierto la puerta de commit está en
@@ -109,7 +110,7 @@ pasar. `LIMITES` viaja en la firma: lo lee quien mira el verde.
 | `skills/swift-swiftui/` | reglas de Swift/SwiftUI, adaptadas de [SwiftAgents](https://github.com/twostraws/SwiftAgents) de Paul Hudson, con las que exigen iOS 26 marcadas aparte, y una que no sale de él: el `accessibilityIdentifier` en lo que toca un test de interfaz |
 | `skills/kotlin-compose/` | reglas de Kotlin, KMP y Compose Multiplatform, resumidas de las guías oficiales y cada una con su enlace, el `testTag` en lo que toca un test de interfaz incluido, con las que dependen de Android marcadas aparte; y dos del kit, que citan el fallo real del que salen |
 | `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-audita`, `/kit-estado`, `/kit-ciclo` |
-| `hooks/hooks.json` | dos hooks: el que inyecta el acuerdo en cada turno y el que lo reinyecta tras compactar. La puerta de commit no es un hook de Claude Code: es un hook `pre-commit` de git que instala `/kit-verifica` |
+| `hooks/hooks.json` | tres hooks: el que inyecta el acuerdo en cada turno, el que lo reinyecta tras compactar y el que pasa las reglas de `kit.conf` a cada fichero que se escribe. La puerta de commit no es un hook de Claude Code: es un hook `pre-commit` de git que instala `/kit-verifica` |
 | `scripts/` | lo que ejecutan los hooks y los comandos, dos libs compartidas, y los bancos de pruebas `verifica-*.sh` |
 
 Qué hace cada pieza, cuándo se dispara y **qué no hace** está en [PIEZAS.md](docs/PIEZAS.md).

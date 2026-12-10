@@ -11,9 +11,18 @@ Uso:  reglas.py expresion  --nombre N --ficheros GLOB --expr RE [--excepto GLOB�
       reglas.py http       --nombre N -- DIR…
       reglas.py catch-mudo --nombre N --registro FUNCION [--excepto PATRON…] -- DIR…
 
+      Cualquiera de ellos con `--solo RUTA` delante de sus opciones: solo ese fichero.
+
 Sale 1 con algún hallazgo, 0 sin ninguno, y 2 si la regla no puede mirar: una expresión inválida,
 un DIR que no existe, o ningún fichero que mirar. Una regla que no mira nada no puede decir que
 está limpia.
+
+Con `--solo RUTA` (relativa a la raíz del repositorio, que es el directorio de trabajo) se mira ese
+fichero y ningún otro: lo usa el hook que corre las reglas al escribir. La regla lo mira si lo
+miraría sin `--solo` —bajo sus DIR, con su patrón o su extensión, no un test ni algo generado, no
+exceptuado—, y `secretos` si git lo ve, esté donde esté. Si no entra, sale con 0: con un fichero,
+lo normal es que la mayoría de las reglas no apliquen, y eso no es «no puede mirar». Un DIR que no
+existe tampoco lo es: el fichero no puede estar debajo. Una expresión inválida sí sigue siéndolo.
 
 Qué es cada cosa:
   - Lo generado no se mira: `build/`, `.build/`, `.gradle/`, `.kotlin/`, `checkouts`, `.git`,
@@ -74,8 +83,34 @@ class SinMirar(Exception):
     """Una regla que no puede mirar: no dice «limpio», dice por qué."""
 
 
+SOLO = None  # con `--solo`, la ruta del único fichero que se mira
+
+
+def bajo(ruta, d):
+    """La parte de `ruta` debajo de `d`, o None si no está debajo. Se comparan absolutas, para que
+    un DIR escrito `./src` o con su ruta entera no deje de casar."""
+    ruta, d = os.path.abspath(ruta), os.path.abspath(d)
+    return os.path.relpath(ruta, d) if ruta.startswith(d.rstrip("/") + "/") else None
+
+
 def recorre(dirs, sufijos=None, patron=None):
-    """Los ficheros de DIR que casan, sin lo generado, en orden de ruta."""
+    """Los ficheros de DIR que casan, sin lo generado, en orden de ruta. Con `--solo`, ese fichero
+    si casa, o ninguno, con la ruta escrita como la daría el recorrido."""
+    if SOLO is not None:
+        n = os.path.basename(SOLO)
+        if sufijos is not None and Path(n).suffix not in sufijos:
+            return
+        if patron is not None and not fnmatch.fnmatch(n, patron):
+            return
+        for d in dirs:
+            resto = bajo(SOLO, d)
+            if resto is None or any(p in GENERADOS for p in Path(resto).parts[:-1]):
+                continue
+            ruta = os.path.normpath(os.path.join(d, resto))
+            if os.path.isfile(ruta):
+                yield ruta
+            return
+        return
     faltan = [d for d in dirs if not os.path.isdir(d)]
     if faltan:
         raise SinMirar(f"no existe {', '.join(faltan)}: quítalo de FUENTES o de la regla")
@@ -147,7 +182,7 @@ class Informe:
             print(f"  {ruta}:{num} · {self.nombre} — {extracto}")
 
     def cierra(self, que):
-        if self.vistos == 0:
+        if self.vistos == 0 and SOLO is None:
             raise SinMirar(f"no ha mirado ningún fichero ({que}). Si aún no existen, coméntala")
         if self.n > TOPE:
             print(f"  … y {self.n - TOPE} más de «{self.nombre}»")
@@ -192,8 +227,15 @@ def rol_jwt(carga):
 def secretos(a):
     inf = Informe(a.nombre)
     try:
-        salida = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"],
-                                capture_output=True, check=True).stdout
+        # `--literal-pathspecs`: un `[` o un `*` del nombre no es un patrón. Sin las variables
+        # `GIT_*_PATHSPECS` del entorno: git no deja combinar esa opción con otra global, y con
+        # `GIT_ICASE_PATHSPECS` o `GIT_GLOB_PATHSPECS` se niega a mirar una ruta.
+        entorno = {k: v for k, v in os.environ.items()
+                   if k not in ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS",
+                                "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")}
+        salida = subprocess.run(["git", "--literal-pathspecs", "ls-files", "-co", "--exclude-standard",
+                                 "-z"] + (["--", SOLO] if SOLO is not None else []),
+                                capture_output=True, check=True, env=entorno).stdout
     except (OSError, subprocess.CalledProcessError):
         raise SinMirar("no es un repositorio git")
     # Lo que git ve es lo que se commitea: aquí no se salta nada, ni lo generado ni lo binario.
@@ -311,7 +353,11 @@ def main():
     c.add_argument("--registro", required=True)
     c.add_argument("--excepto", action="append", default=[])
     c.add_argument("dirs", nargs="*")
+    for x in (e, s, c) + tuple(sub.choices[t] for t in ("consola", "http")):
+        x.add_argument("--solo")
     a = p.parse_args()
+    global SOLO
+    SOLO = a.solo
     funcion = {"expresion": expresion, "secretos": secretos, "consola": consola,
                "http": http, "catch-mudo": catch_mudo}[a.tipo]
     try:

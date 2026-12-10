@@ -560,10 +560,41 @@ derivados_propios() {
 #   regla_catch_mudo '<función del registro>' [DIR…] [excepto '<patrón>'…]
 #
 # Se cargan siempre, y un `kit.conf` que no las usa no cambia en nada.
+#
+# Con `REGLAS_SOLO=<ruta>` (relativa a la raíz del repositorio) miran ese fichero y ningún otro: es
+# lo que hace `reglas.sh --fichero` y el hook que corre al escribir. Una regla que no aplica a ese
+# fichero no dice nada, y para no arrancar python por cada una se descarta antes aquí: el fichero
+# tiene que estar bajo uno de sus DIR y, en `regla`, su nombre tiene que casar con el patrón. Lo
+# demás —extensión, tests, generados, excepciones— lo decide `reglas.py --solo`.
 FUENTES_POR_DEFECTO="App Sources Packages"
 KIT_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REGLAS_ROTAS=0
-_reglas_py() { python3 -I "$KIT_SCRIPTS/reglas.py" "$@" || REGLAS_ROTAS=$((REGLAS_ROTAS + 1)); }
+# Vacía al cargar, y no heredada del entorno: una variable suelta haría que `verifica.sh` firmara
+# habiendo mirado un solo fichero. La pone `reglas.sh`.
+REGLAS_SOLO=""
+_reglas_py() {
+    local tipo="$1"; shift
+    python3 -I "$KIT_SCRIPTS/reglas.py" "$tipo" ${REGLAS_SOLO:+--solo "$REGLAS_SOLO"} "$@" \
+        || REGLAS_ROTAS=$((REGLAS_ROTAS + 1))
+}
+
+# _no_aplica [<patrón de nombre>] — con `REGLAS_SOLO`, sale con 0 si ese fichero no está bajo ninguno
+# de `_DIRS`, o si su nombre no casa con el patrón: la regla no aplica. Sin `REGLAS_SOLO`, sale con 1.
+_no_aplica() {
+    [ -n "$REGLAS_SOLO" ] || return 1
+    local d
+    if [ -n "${1:-}" ]; then
+        # shellcheck disable=SC2254
+        case "${REGLAS_SOLO##*/}" in $1) ;; *) return 0 ;; esac
+    fi
+    for d in "${_DIRS[@]}"; do
+        d="${d%/}"; d="${d#./}"
+        # Un DIR que no es una ruta relativa simple lo decide `reglas.py`, que compara absolutas.
+        case "$d" in ""|.|/*|*..*|*/./*|*//*) return 1 ;; esac
+        case "$REGLAS_SOLO" in "$d"/*) return 1 ;; esac
+    done
+    return 0
+}
 
 # _parte_excepto <args…> — deja en _DIRS los argumentos hasta `excepto`, y en _EXCEPTO los de
 # después, cada uno precedido de `--excepto`. Sin DIR, los de `FUENTES`.
@@ -580,16 +611,23 @@ _parte_excepto() {
 regla() {
     local nombre="$1" ficheros="$2" expr="$3"; shift 3
     _parte_excepto "$@"
+    _no_aplica "$ficheros" && return 0
     # Con `=`: una expresión que empieza por `-` no se toma por una opción.
     _reglas_py expresion --nombre="$nombre" --ficheros="$ficheros" --expr="$expr" \
         ${_EXCEPTO[@]+"${_EXCEPTO[@]}"} -- "${_DIRS[@]}"
 }
 regla_secretos() { _reglas_py secretos --nombre "secretos"; }
-regla_consola() { _parte_excepto "$@"; _reglas_py consola --nombre "consola" -- "${_DIRS[@]}"; }
-regla_http() { _parte_excepto "$@"; _reglas_py http --nombre "http" -- "${_DIRS[@]}"; }
+regla_consola() {
+    _parte_excepto "$@"; _no_aplica && return 0
+    _reglas_py consola --nombre "consola" -- "${_DIRS[@]}"
+}
+regla_http() {
+    _parte_excepto "$@"; _no_aplica && return 0
+    _reglas_py http --nombre "http" -- "${_DIRS[@]}"
+}
 regla_catch_mudo() {
     local registro="$1"; shift
-    _parte_excepto "$@"
+    _parte_excepto "$@"; _no_aplica && return 0
     _reglas_py catch-mudo --nombre "catch mudo" --registro "$registro" \
         ${_EXCEPTO[@]+"${_EXCEPTO[@]}"} -- "${_DIRS[@]}"
 }
@@ -605,10 +643,13 @@ regla_catch_mudo() {
 # `function reglas`—, no detrás de otra cosa en la misma línea (`X=1; reglas() {`). Y una línea de
 # texto que empiece por `reglas()` dentro de un heredoc o una cadena cuenta como declaración: sin
 # una `reglas()` de verdad, bloquea la firma en vez de darla.
-reglas_sin_cargar() {
-    grep -Eq '^[[:space:]]*(function[[:space:]]+reglas([[:space:]({]|$)|reglas[[:space:]]*\([[:space:]]*\))' "$1" \
-        && ! declare -F reglas >/dev/null
+#
+# declara_reglas <kit.conf> — sale con 0 si su texto declara `reglas()`, sin cargarlo. La usa también
+# `reglas.sh` sobre un fichero, para no ejecutar un `kit.conf` sin reglas.
+declara_reglas() {
+    grep -Eq '^[[:space:]]*(function[[:space:]]+reglas([[:space:]({]|$)|reglas[[:space:]]*\([[:space:]]*\))' "$1"
 }
+reglas_sin_cargar() { declara_reglas "$1" && ! declare -F reglas >/dev/null; }
 
 # reglas_del_proyecto — corre `reglas()` y sale con 1 si alguna regla se rompió. Un comando de
 # `reglas()` que falla —una errata como `regla_secreto`, que no existe— también cuenta como rota:
@@ -628,4 +669,21 @@ reglas_del_proyecto() {
     reglas
     trap - ERR; set +E
     [ "$REGLAS_ROTAS" -eq 0 ]
+}
+
+# lee_entrada_hook — deja en ENTRADA el JSON que Claude Code da a un hook por stdin, o vacío. La usan
+# los dos scripts de hook, `inyecta-contexto.sh` y `reglas.sh --al-escribir`.
+#
+# CON TOPE DE TIEMPO: `[ -t 0 ]` solo reconoce el caso terminal, y con un stdin que nunca cierra,
+# esperar EOF es colgar la sesión. `read -t 1 -d ''` devuelve en cuanto llega EOF y corta al segundo
+# si no llega; sin el JSON, cada hook decide qué pierde.
+#
+# LÍMITE DECLARADO: el bash 3.2 de macOS lee una tubería byte a byte, y si el segundo se acaba antes
+# del EOF, `read` descarta lo leído. Por encima de unos 2,5 MiB —medido en reposo; menos con la
+# máquina cargada— ENTRADA queda vacía y el hook actúa como si no hubiera recibido nada.
+# SC2034: ENTRADA la leen los scripts que llaman a esta función, no esta lib.
+# shellcheck disable=SC2034
+lee_entrada_hook() {
+    ENTRADA=""
+    [ -t 0 ] || IFS= read -r -t 1 -d '' ENTRADA 2>/dev/null || true
 }

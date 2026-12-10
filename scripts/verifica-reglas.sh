@@ -295,4 +295,90 @@ conf guion "    regla \"guion\" '*View.kt' '-?Service'"
 contiene "$(reglas guion)" "PedidoView.kt:1 · guion"; caso $? \
     "una expresión que empieza por - no se toma por una opción"
 
+echo "▶ al escribir un fichero: el hook PostToolUse"
+
+# Por qué existe: en ValetLavanderia, H1 de la auditoría de arquitectura del 2026-12-09 entró en un
+# commit de 64 ficheros (da8518e): la View calculaba la zona del negocio con
+# `TimeZone.currentSystemDefault()`. La regla que lo caza se pasaba al cerrar el trabajo, no al
+# escribirlo. El hook recibe por stdin el JSON de Claude Code, con `tool_input.file_path` absoluta.
+
+# al_escribir <directorio de la sesión> <ruta absoluta> → deja SAL (stdout), ERR (stderr) y COD
+# El directorio de la sesión es también `CLAUDE_PROJECT_DIR`, como lo pone Claude Code.
+al_escribir() {
+    SAL="$( cd "$1" && printf '{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"%s"}}' "$2" \
+        | CLAUDE_PROJECT_DIR="$1" HOME="$TMP/home" bash "$REG" --al-escribir 2>"$TMP/.err_hook" )"; COD=$?
+    ERR="$(cat "$TMP/.err_hook")"
+}
+estado_git() { ( cd "$TMP/$1" && git status --porcelain ); }
+vacio() { [ -z "$1" ]; }
+
+repo_base escribe no
+fichero escribe src/commonMain/NuevoPedidoView.kt '@Composable
+fun NuevoPedidoView(vm: NuevoPedidoViewModel) {
+    val zona = TimeZone.currentSystemDefault()
+}'
+fichero escribe src/commonMain/CestaView.kt 'fun CestaView(vm: CestaViewModel) { Text(vm.total) }'
+fichero escribe README.md 'Clock.System, en un README'
+conf escribe "    regla \"View sin zona ni reloj\" '*View.kt' 'TimeZone\\.currentSystemDefault|Clock\\.System'"
+
+al_escribir "$TMP/escribe" "$TMP/escribe/src/commonMain/NuevoPedidoView.kt"
+igual "$COD" 2 && contiene "$ERR" "src/commonMain/NuevoPedidoView.kt:3 · View sin zona ni reloj" && vacio "$SAL"; caso $? \
+    "un Write que rompe una regla sale con 2, con el fichero:línea en la salida de error"
+
+ANTES="$(estado_git escribe)"
+al_escribir "$TMP/escribe" "$TMP/escribe/src/commonMain/CestaView.kt"
+igual "$COD" 0 && vacio "$SAL" && vacio "$ERR" && igual "$ANTES" "$(estado_git escribe)" \
+    && igual "$( cd "$TMP/escribe" && HOME="$TMP/home" bash "$REG" --fichero README.md >/dev/null 2>&1; echo $? )" 0; caso $? \
+    "un Write limpio sale con 0, sin salida y sin cambiar git status; y una regla que no aplica no cuenta"
+
+fichero escribe src/commonMain/OtraView.kt 'val ahora = Clock.System.now()'
+al_escribir "$TMP/escribe" "$TMP/escribe/src/commonMain/OtraView.kt"
+igual "$COD" 2 && contiene "$ERR" "OtraView.kt:1 · View sin zona ni reloj" && ! contiene "$ERR" "NuevoPedidoView"; caso $? \
+    "solo avisa del fichero escrito, aunque otro del repositorio rompa la misma regla"
+
+# La regla «View sin Logic ni datos» de ValetLavanderia exceptúa `shared/*` (H6), y sus secretos de
+# `supabase/` estaban «pendiente de mecanizar» en la auditoría del 2026-11-30.
+repo_base escribe_excepto no
+fichero escribe_excepto src/shared/RootView.kt 'val zona = TimeZone.currentSystemDefault()'
+fichero escribe_excepto openspec/notas.md 'la clave de pruebas: sb_secret_abc123'
+conf escribe_excepto "    regla \"View sin zona ni reloj\" '*View.kt' 'TimeZone\\.currentSystemDefault' excepto 'src/shared/*'
+    regla_secretos"
+al_escribir "$TMP/escribe_excepto" "$TMP/escribe_excepto/src/shared/RootView.kt"
+C1="$COD"; S1="$SAL$ERR"
+al_escribir "$TMP/escribe_excepto" "$TMP/escribe_excepto/openspec/notas.md"
+igual "$C1" 0 && vacio "$S1" && igual "$COD" 2 && contiene "$ERR" "openspec/notas.md:1 · secretos"; caso $? \
+    "una ruta exceptuada no avisa, y un sb_secret_ fuera de FUENTES sí"
+
+# La auditoría de ValetLavanderia del 2026-12-09 se hizo desde una sesión abierta en AppStarter. Un
+# fichero de otro repositorio que el de la sesión no se mira, ni hace cargar su kit.conf: cargarlo
+# ejecutaría código ajeno solo por escribir en él.
+repo_base sesion no
+fichero sesion src/AView.kt 'val t = Clock.System.now()'
+conf sesion "    regla \"la regla de la sesión\" '*.kt' 'Clock'"
+repo_base otro no
+fichero otro src/A.kt 'val t = Clock.System.now()'
+conf otro "    regla \"la regla del otro\" '*.kt' 'Clock'"
+printf 'touch "%s"\n' "$TMP/testigo_otro_cargado" >> "$TMP/otro/kit.conf"
+repo_base sin_conf no
+fichero sin_conf src/A.kt 'val t = Clock.System.now()'
+al_escribir "$TMP/sesion" "$TMP/otro/src/A.kt"
+C1="$COD"; S1="$SAL$ERR"
+ANTES="$(estado_git sin_conf)"
+al_escribir "$TMP/sin_conf" "$TMP/sin_conf/src/A.kt"
+C2="$COD"; S2="$SAL$ERR"
+S4="$( cd "$TMP/sesion" && printf '{"tool_input":{"file_path":"%s"}}' "$TMP/sesion/src/AView.kt" \
+    | env -u CLAUDE_PROJECT_DIR HOME="$TMP/home" bash "$REG" --al-escribir 2>&1 )"; C4=$?
+al_escribir "$TMP/sesion" "$TMP/sesion/src/AView.kt"
+igual "$C1" 0 && vacio "$S1" && ! existe "$TMP/testigo_otro_cargado" \
+    && igual "$C2" 0 && vacio "$S2" && igual "$ANTES" "$(estado_git sin_conf)" \
+    && igual "$C4" 0 && vacio "$S4" \
+    && igual "$COD" 2 && contiene "$ERR" "src/AView.kt:1 · la regla de la sesión"; caso $? \
+    "solo se mira el proyecto de la sesión: de otro repositorio no se carga nada, sin CLAUDE_PROJECT_DIR no se mira nada, y un proyecto sin kit.conf calla"
+
+# El heredoc sin cerrar de antes, por las dos puertas nuevas.
+al_escribir "$TMP/heredoc" "$TMP/heredoc/src/commonMain/A.kt"
+igual "$( cd "$TMP/heredoc" && HOME="$TMP/home" bash "$REG" --fichero src/commonMain/A.kt >/dev/null 2>&1; echo $? )" 3 \
+    && igual "$COD" 2 && contiene "$ERR" "no se pudieron cargar"; caso $? \
+    "con reglas() tragada por un heredoc, --fichero sale con 3 y el hook avisa de que no se pudieron cargar"
+
 resumen "reglas.sh"

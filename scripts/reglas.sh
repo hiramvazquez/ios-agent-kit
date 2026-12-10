@@ -3,52 +3,174 @@
 #
 # Las mismas que `/kit-verifica` corre como el paso «reglas del proyecto», con el mismo motor
 # (`regla*` en `lib-kit.sh`, `reglas.py`). Sirven para mirar antes de leer el código —lo hace el
-# auditor— y para probar una regla nueva sin esperar al build. Enseña todos los hallazgos: en el
-# informe de la verificación, un paso en rojo solo guarda sus últimas líneas.
+# auditor—, para probar una regla nueva sin esperar al build y, sobre un solo fichero, para avisar
+# al agente en cuanto lo escribe. Enseña todos los hallazgos: en el informe de la verificación, un
+# paso en rojo solo guarda sus últimas líneas.
 #
-# Uso:  reglas.sh
+# Uso:  reglas.sh                    todo el repositorio del directorio actual
+#       reglas.sh --fichero <ruta>   ese fichero y ningún otro, con el kit.conf de SU repositorio
+#       reglas.sh --al-escribir      lo mismo, para el hook PostToolUse de `hooks/hooks.json`, y
+#                                    solo con un fichero del proyecto de la sesión
 #
-# Sale con 0 sin hallazgos, 1 con alguno —o con una regla que no puede mirar—, y 3 si no hay nada
-# que mirar: fuera de un repositorio git, sin `kit.conf`, sin `reglas()` en él, o con una
-# `reglas()` declarada que no llega a definirse al cargarlo.
+# Sin opción y con `--fichero`, sale con 0 sin hallazgos, 1 con alguno —o con una regla que no
+# puede mirar—, y 3 si no hay nada que mirar: fuera de un repositorio git, sin `kit.conf`, sin
+# `reglas()` en él, con una `reglas()` declarada que no llega a definirse al cargarlo, o, con
+# `--fichero`, con una ruta que no existe. Con `--fichero`, una regla que no aplica a ese fichero
+# —otro directorio, otro patrón, un test— no dice nada: no es «no pude mirar».
 #
-# LÍMITE DECLARADO: carga `kit.conf`, y cargarlo ejecuta código del repositorio, como en
-# `verifica.sh`. Sus `paso` no se ejecutan aquí.
+# `--al-escribir` lee el JSON que Claude Code da al hook, saca de él `tool_input.file_path` y hace
+# lo de `--fichero` con esa ruta. Traduce para el hook: un hallazgo, una regla que no pudo mirar o
+# unas reglas que no se pudieron cargar salen con 2 y el texto en la salida de error, que Claude
+# Code enseña al agente; lo demás, con 0 y sin escribir nada.
+#
+# Con `--fichero`, el repositorio sale de la ruta del fichero. Con `--al-escribir`, además, tiene que
+# ser el de `CLAUDE_PROJECT_DIR`, el proyecto de la sesión: un fichero de otro repositorio —otro
+# proyecto, un clon dentro de este— no se mira ni hace cargar nada. Cargar el `kit.conf` de un
+# repositorio ajeno ejecutaría su código solo por escribir en él. Sin `CLAUDE_PROJECT_DIR`, el hook
+# no mira nada.
+#
+# LÍMITES DECLARADOS:
+#   - Carga `kit.conf`, y cargarlo ejecuta código del repositorio, como en `verifica.sh`. Sus
+#     `paso` no se ejecutan aquí. Con `--al-escribir`, eso ocurre en CADA escritura del proyecto de
+#     la sesión. Sobre un fichero solo se carga si su texto declara `reglas()` al principio de una
+#     línea: una `reglas()` que llegue de otro fichero cargado desde `kit.conf` no se ve.
+#   - Lo que el agente escribe fuera del repositorio de la sesión —otro proyecto, un clon anidado,
+#     un directorio añadido con `--add-dir`, un worktree enlazado del mismo repositorio— no pasa por
+#     las reglas al escribir. Lo ve la verificación de ese repositorio o de ese worktree.
+#   - `--al-escribir` avisa; no deshace lo escrito. Lo que obliga es la firma: `verifica.sh` no
+#     firma con una regla rota.
+#   - Lo escrito por `Bash`, por un generador o por un editor no pasa por el hook.
+#   - No recuerda lo ya avisado ni sabe qué es nuevo: un hallazgo de antes se repite en cada
+#     escritura de ese fichero.
 set -uo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$DIR/lib-kit.sh"
 
-RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "❌ no es un repo git: no hay reglas que mirar."; exit 3; }
-cd "$RAIZ" || exit 3
+MODO=todo
+RUTA=""
+RAIZ_SESION=""
+case "${1:-}" in
+    "") ;;
+    --fichero)
+        MODO=fichero; RUTA="${2:-}"
+        [ -n "$RUTA" ] || { echo "❌ --fichero necesita una ruta."; exit 3; } ;;
+    --al-escribir) MODO=hook ;;
+    *) echo "❌ uso: reglas.sh [--fichero <ruta> | --al-escribir]"; exit 3 ;;
+esac
 
-CONF="$RAIZ/kit.conf"
-[ -f "$CONF" ] || { echo "❌ falta kit.conf en la raíz del proyecto: no hay reglas que mirar."; exit 3; }
+# mira — carga `kit.conf` y corre sus reglas: las de todo el repositorio o, con RUTA, las de ese
+# fichero. Sale con 0, 1 o 3, como dice la cabecera, y con 4 cuando `kit.conf` declara `reglas()`
+# y no la deja definida: `--al-escribir` calla un 3 y avisa de un 4. Fuera, el 4 es un 3.
+#
+# `RAIZ` y `CONF` quedan puestas antes de cargar `kit.conf`, como en `verifica.sh`: un `kit.conf`
+# puede usarlas.
+mira() {
+    local dirf
+    if [ -n "$RUTA" ]; then
+        dirf="$(cd "$(dirname "$RUTA")" 2>/dev/null && pwd -P)" && [ -f "$RUTA" ] \
+            || { echo "❌ no existe $RUTA: no hay nada que mirar."; return 3; }
+        RAIZ="$(git -C "$dirf" rev-parse --show-toplevel 2>/dev/null)" \
+            || { echo "❌ $RUTA no está en un repo git: no hay reglas que mirar."; return 3; }
+        # Ruta relativa a la raíz, como la escribiría el recorrido entero. `pwd -P` y git dan las
+        # dos rutas sin enlaces: en macOS, `/var` es `/private/var`.
+        case "$dirf" in
+            "$RAIZ") REL="${RUTA##*/}" ;;
+            "$RAIZ"/*) REL="${dirf#"$RAIZ"/}/${RUTA##*/}" ;;
+            *) echo "❌ $RUTA queda fuera de $RAIZ."; return 3 ;;
+        esac
+    else
+        RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" \
+            || { echo "❌ no es un repo git: no hay reglas que mirar."; return 3; }
+        REL=""
+    fi
+    # El hook solo mira el proyecto de la sesión: de otro repositorio no se carga nada.
+    if [ -n "${RAIZ_SESION:-}" ] && [ "$RAIZ" != "$RAIZ_SESION" ]; then
+        echo "$RUTA no es del proyecto de la sesión ($RAIZ_SESION): no se mira."; return 3
+    fi
+    cd "$RAIZ" || return 3
 
-# Lo que define `kit.conf` además de las reglas, inerte: aquí solo se miran ellas.
-paso() { :; }
-# Las leen `kit.conf` y las reglas, no este script: shellcheck no ve ese uso.
-# shellcheck disable=SC2034
-FUENTES="$FUENTES_POR_DEFECTO"
-# shellcheck disable=SC2034
-LIMITES=""
-unset -f reglas
-# shellcheck disable=SC1090
-. "$CONF"
+    CONF="$RAIZ/kit.conf"
+    [ -f "$CONF" ] || { echo "❌ falta kit.conf en la raíz de $RAIZ: no hay reglas que mirar."; return 3; }
+    # Sobre un fichero, `kit.conf` no se carga si su texto no declara `reglas()`: cargarlo ejecuta
+    # su código, y el hook corre en cada escritura. Sin `reglas()`, no tiene nada que hacer ahí.
+    if [ -n "$REL" ] && ! declara_reglas "$CONF"; then
+        echo "kit.conf no declara reglas(): no hay reglas que mirar."; return 3
+    fi
 
-if reglas_sin_cargar "$CONF"; then
-    echo "❌ kit.conf declara reglas() pero, cargado, no la define: un error de sintaxis o un heredoc sin cerrar la dejan fuera."
-    exit 3
+    # Lo que define `kit.conf` además de las reglas, inerte: aquí solo se miran ellas.
+    paso() { :; }
+    # Las leen `kit.conf` y las reglas, no este script: shellcheck no ve ese uso.
+    # shellcheck disable=SC2034
+    FUENTES="$FUENTES_POR_DEFECTO"
+    # shellcheck disable=SC2034
+    LIMITES=""
+    unset -f reglas
+    # shellcheck disable=SC1090
+    . "$CONF"
+
+    if reglas_sin_cargar "$CONF"; then
+        echo "❌ las reglas de $CONF no se pudieron cargar: declara reglas() pero, cargado, no la define. Un error de sintaxis o un heredoc sin cerrar la dejan fuera."
+        return 4
+    fi
+    declare -F reglas >/dev/null || {
+        echo "kit.conf no declara reglas(): no hay reglas que mirar."; return 3; }
+
+    # La lee `lib-kit.sh`, que shellcheck no sigue.
+    # shellcheck disable=SC2034
+    REGLAS_SOLO="$REL"
+    # Sin `if`: bash no dispara el `trap ERR` de `reglas_del_proyecto` dentro de una condición.
+    reglas_del_proyecto
+    if [ "$REGLAS_ROTAS" -eq 0 ]; then
+        echo "✅ reglas del proyecto${REL:+ en $REL}: ninguna rota."
+        return 0
+    fi
+    echo "❌ reglas del proyecto${REL:+ en $REL}: $REGLAS_ROTAS rota(s)."
+    return 1
+}
+
+if [ "$MODO" != hook ]; then
+    mira
+    COD=$?
+    [ "$COD" -eq 4 ] && COD=3
+    exit "$COD"
 fi
-declare -F reglas >/dev/null || {
-    echo "kit.conf no declara reglas(): no hay reglas que mirar."; exit 3; }
 
-# Sin `if`: bash no dispara el `trap ERR` de `reglas_del_proyecto` dentro de una condición.
-reglas_del_proyecto
-if [ "$REGLAS_ROTAS" -eq 0 ]; then
-    echo "✅ reglas del proyecto: ninguna rota."
-    exit 0
-fi
-echo "❌ reglas del proyecto: $REGLAS_ROTAS rota(s)."
-exit 1
+# --al-escribir. La ruta sale del JSON con el mismo python que ya necesita el motor; sin JSON o sin
+# ruta, no hay nada que mirar. Una ruta relativa se lee desde el `cwd` de la sesión. El JSON va por
+# stdin y no en una variable de entorno: un `Edit` de un fichero grande trae el fichero entero, y
+# por encima de `ARG_MAX` python no llegaría a arrancar.
+# El proyecto de la sesión, sin enlaces, como lo da git para el fichero. Sin él no se mira nada: un
+# `git -C ""` miraría el directorio actual.
+[ -n "${CLAUDE_PROJECT_DIR:-}" ] || exit 0
+RAIZ_SESION="$(git -C "$CLAUDE_PROJECT_DIR" rev-parse --show-toplevel 2>/dev/null)" || exit 0
+lee_entrada_hook
+RUTA="$(printf '%s' "$ENTRADA" | python3 -I -c '
+import json, os, sys
+try:
+    d = json.loads(sys.stdin.read() or "")
+    p = (d.get("tool_input") or {}).get("file_path")
+    if isinstance(p, str) and p and "\n" not in p:
+        print(os.path.join(d.get("cwd") or os.getcwd(), p), end="")
+except Exception:
+    pass
+' 2>/dev/null)"
+[ -n "$RUTA" ] || exit 0
+
+SALIDA="$(mira 2>&1)"
+COD=$?
+case "$COD" in
+    1)
+        {
+            echo "Las reglas de kit.conf, sobre $RUTA:"
+            printf '%s\n' "$SALIDA"
+            echo "Si lo rompe lo que acabas de escribir, arréglalo ahora, antes de seguir."
+            echo "Si ya estaba antes de este cambio, no lo arregles fuera de alcance: dilo en tu informe."
+        } >&2
+        exit 2 ;;
+    4)
+        printf '%s\n' "$SALIDA" >&2
+        exit 2 ;;
+    *) exit 0 ;;
+esac

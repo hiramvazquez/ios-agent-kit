@@ -12,7 +12,7 @@ Todo el flujo ocurre dentro de una sesión de Claude Code, con comandos de barra
 solo aparece para instalar y actualizar el kit ([INSTALACION.md](INSTALACION.md)). Tú traduces
 el ticket, apruebas el acuerdo y decides lo que es decisión de producto; OpenSpec guarda el
 acuerdo y lo valida; el agente propone, implementa y verifica; dos jueces preguntan *¿rompe
-algo?* y *¿es lo acordado?*; dos hooks recuerdan, y un hook de git bloquea.
+algo?* y *¿es lo acordado?*; dos hooks recuerdan, otro avisa al escribir, y un hook de git bloquea.
 
 ## 0. El ticket
 
@@ -335,6 +335,7 @@ lo que pasó en cada paso.
 |---|---|---|
 | `UserPromptSubmit` | cada turno | reinyecta el acuerdo y las tareas pendientes |
 | `SessionStart(compact)` | tras compactar | lo mismo — es justo cuando se pierden las reglas |
+| `PostToolUse` | tras cada `Edit`, `Write` o `MultiEdit` | pasa las reglas de `kit.conf` al fichero escrito y, si rompe una, se lo dice al agente en ese turno. Avisa, no deshace |
 | `pre-commit` de git | en cada `git commit` | lo bloquea sin firma válida. No es de Claude Code: lo instala `/kit-verifica` en `.git/hooks/` |
 
 Su código corre fuera del contexto del modelo; lo que cuesta es lo que devuelven, y está

@@ -156,18 +156,23 @@ else
     add "· Verificación: sin firmar todavía."
 fi
 
-# UN solo `python3`: decide el evento invocante y serializa la salida.
-ENTRADA_HOOK="$ENTRADA" DIGESTO="$L" python3 - <<'FIN'
+# UN solo `python3`: decide el evento invocante y serializa la salida. La entrada le llega por
+# stdin, no en el entorno: el entorno y los argumentos de macOS no pasan de 1 MiB, y con una
+# entrada mayor python ni arranca. La lee en bytes y en UTF-8, sea cual sea el locale. El programa
+# es ASCII puro (el 📌 va escapado): en Linux, un argumento se lee con el locale. El digest sí va en
+# el entorno: lo compone este script y es corto.
+printf '%s' "$ENTRADA" | DIGESTO="$L" python3 -c '
 import json, os, sys
 evento = "UserPromptSubmit"
 try:
-    if json.loads(os.environ.get("ENTRADA_HOOK") or "{}").get("hook_event_name") == "SessionStart":
+    if json.loads(sys.stdin.buffer.read().decode("utf-8", "surrogateescape") or "{}").get(
+            "hook_event_name") == "SessionStart":
         evento = "SessionStart"
 except Exception:
     pass
 sys.stdout.write(json.dumps({"hookSpecificOutput": {
     "hookEventName": evento,
-    "additionalContext": "📌 Acuerdo vigente (inyectado, no lo pidas de nuevo):\n"
+    "additionalContext": "\U0001f4cc Acuerdo vigente (inyectado, no lo pidas de nuevo):\n"
                          + os.environ.get("DIGESTO", ""),
 }}) + "\n")
-FIN
+'

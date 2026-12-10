@@ -227,6 +227,11 @@ que lo contiene, el hook calla en vez de anunciarte las de otro; pero un proyect
 como el tuyo más un guion (`spm` y `spm-pro`) todavía se cuela. La lista completa vive junto a
 la función, en `scripts/lib-kit.sh`.
 
+**Lee entradas de cualquier tamaño:** un prompt de varios MiB también recibe el acuerdo. Lo que no
+cabe en el segundo de la lectura —unos 2,5 MiB por tubería en macOS— llega vacío, y entonces
+declara `UserPromptSubmit`, aunque la entrada fuera de un `SessionStart`. Se probó dándole la
+entrada al script, no en una sesión real.
+
 **Lo que cuesta:** el recorrido que busca las dependencias se hace una vez al día y tarda una
 fracción de segundo; el resto de turnos leen el caché, que vive en `~/.cache/ios-agent-kit`,
 fuera de tu repositorio.

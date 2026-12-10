@@ -4,7 +4,7 @@ allowed-tools: Bash
 ---
 
 ```bash
-bash -c 'source kit.conf 2>/dev/null; python3 "${CLAUDE_PLUGIN_ROOT}/scripts/busca-duplicados.py" ${FUENTES:-App Sources Packages}'
+bash -c 'source kit.conf 2>/dev/null; python3 -I -S "${CLAUDE_PLUGIN_ROOT}/scripts/busca-duplicados.py" ${FUENTES:-App Sources Packages}'
 ```
 
 Lo que encuentre no es automáticamente un error: dos cuerpos idénticos pueden ser

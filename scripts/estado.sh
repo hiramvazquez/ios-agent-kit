@@ -175,7 +175,8 @@ echo
 echo "▶ Lógica repetida, en todo el proyecto"
 FUENTES="$(valor_kitconf FUENTES "App Sources Packages")"
 # `$FUENTES` sin comillas a propósito: son varios directorios.
-RESUMEN="$(python3 "$DIR/busca-duplicados.py" $FUENTES 2>&1 | grep -E '^(✅|❌|⚠)' | sed 's/:$//')"
+# `-I -S`: sin `PYTHON*` ni el `site` del venv del proyecto; el porqué, en `inyecta-contexto.sh`.
+RESUMEN="$(python3 -I -S "$DIR/busca-duplicados.py" $FUENTES 2>&1 | grep -E '^(✅|❌|⚠)' | sed 's/:$//')"
 if [ -z "$RESUMEN" ]; then
     echo "  no reconozco el resumen del detector: /kit-duplicados lo corre entero"
 else

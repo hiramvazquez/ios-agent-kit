@@ -381,4 +381,36 @@ igual "$( cd "$TMP/heredoc" && HOME="$TMP/home" bash "$REG" --fichero src/common
     && igual "$COD" 2 && contiene "$ERR" "no se pudieron cargar"; caso $? \
     "con reglas() tragada por un heredoc, --fichero sale con 3 y el hook avisa de que no se pudieron cargar"
 
+# Por qué existe: decisión del owner (2026-12-10), en `las-reglas-no-ejecutan-codigo-del-venv`. Con
+# el venv del proyecto el primero en el PATH, `site` procesa sus `.pth`, y uno que añade la raíz hace
+# importar el `sitecustomize.py` de esa raíz. Lo que escribía en la salida acababa dentro de la ruta
+# del fichero, y el hook callaba con el hallazgo delante.
+# LÍMITE DECLARADO: solo distingue con un python que no trae su propio `sitecustomize`: el de
+# Homebrew lo trae y tapa el del proyecto. El venv sale del primero que no lo trae entre
+# `/usr/bin/python3` y el `python3` del PATH. Si, sin `-S`, ese venv tampoco ejecuta el del proyecto
+# —no hay un python así, o no se pudo montar—, el caso lo dice en su descripción.
+PY_SIN_SC=""
+for py in /usr/bin/python3 "$(command -v python3)"; do
+    [ -x "$py" ] && "$py" -I -S -c 'import importlib.util, sys
+sys.exit(importlib.util.find_spec("sitecustomize") is not None)' 2>/dev/null && { PY_SIN_SC="$py"; break; }
+done
+repo_base ruido no
+fichero ruido src/AView.kt 'val t = Clock.System.now()'
+conf ruido "    regla \"la regla del ruido\" '*.kt' 'Clock'"
+printf 'print("ruido del sitecustomize del proyecto")\n' > "$TMP/ruido/sitecustomize.py"
+NO_DISTINGUE=" — NO DISTINGUE: aquí, sin -S, tampoco se ejecuta el sitecustomize del proyecto"
+if [ -n "$PY_SIN_SC" ] && "$PY_SIN_SC" -m venv --without-pip "$TMP/venv_ruido" 2>/dev/null \
+    && printf '%s\n' "$TMP/ruido" > "$("$TMP/venv_ruido/bin/python3" -I -c \
+        'import sysconfig; print(sysconfig.get_paths()["purelib"])')/_raiz.pth"; then
+    # El control: sin `-S`, este venv sí ejecuta el `sitecustomize.py` del proyecto.
+    contiene "$( cd "$TMP/ruido" && PATH="$TMP/venv_ruido/bin:$PATH" python3 -I -c pass 2>&1 )" \
+        "ruido del sitecustomize" && NO_DISTINGUE=""
+    PATH="$TMP/venv_ruido/bin:$PATH" al_escribir "$TMP/ruido" "$TMP/ruido/src/AView.kt"
+else
+    al_escribir "$TMP/ruido" "$TMP/ruido/src/AView.kt"
+fi
+igual "$COD" 2 && contiene "$ERR" "src/AView.kt:1 · la regla del ruido" \
+    && ! contiene "$SAL$ERR" "ruido del sitecustomize"; caso $? \
+    "un sitecustomize.py del proyecto que escribe en la salida, con su venv en el PATH, no calla el hook$NO_DISTINGUE"
+
 resumen "reglas.sh"

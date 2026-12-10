@@ -200,7 +200,8 @@ printf '▶ %s\n' "lógica repetida"
 TOCADOS="$ESTADO/.tocados"
 { git diff --cached --name-only; git diff --name-only
   git ls-files --others --exclude-standard; } 2>/dev/null | sort -u > "$TOCADOS"
-DUP="$(python3 "$(dirname "${BASH_SOURCE[0]}")/busca-duplicados.py" $FUENTES --tocados "$TOCADOS" 2>&1)"
+# `-I -S`: sin `PYTHON*` ni el `site` del venv del proyecto; el porqué, en `inyecta-contexto.sh`.
+DUP="$(python3 -I -S "$(dirname "${BASH_SOURCE[0]}")/busca-duplicados.py" $FUENTES --tocados "$TOCADOS" 2>&1)"
 rm -f "$TOCADOS"
 case "$DUP" in
   # Sin nada que mirar no hay verde ni lista que revisar: el aviso va tal cual.

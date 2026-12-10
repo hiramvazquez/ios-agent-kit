@@ -574,7 +574,8 @@ REGLAS_ROTAS=0
 REGLAS_SOLO=""
 _reglas_py() {
     local tipo="$1"; shift
-    python3 -I "$KIT_SCRIPTS/reglas.py" "$tipo" ${REGLAS_SOLO:+--solo "$REGLAS_SOLO"} "$@" \
+    # `-I -S`: sin `PYTHON*` ni el `site` del venv del proyecto; el porqué, en `inyecta-contexto.sh`.
+    python3 -I -S "$KIT_SCRIPTS/reglas.py" "$tipo" ${REGLAS_SOLO:+--solo "$REGLAS_SOLO"} "$@" \
         || REGLAS_ROTAS=$((REGLAS_ROTAS + 1))
 }
 

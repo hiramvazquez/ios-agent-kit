@@ -146,7 +146,8 @@ fi
 [ -n "${CLAUDE_PROJECT_DIR:-}" ] || exit 0
 RAIZ_SESION="$(git -C "$CLAUDE_PROJECT_DIR" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 lee_entrada_hook
-RUTA="$(printf '%s' "$ENTRADA" | python3 -I -c '
+# `-I -S`: sin `PYTHON*` ni el `site` del venv del proyecto; el porqué, en `inyecta-contexto.sh`.
+RUTA="$(printf '%s' "$ENTRADA" | python3 -I -S -c '
 import json, os, sys
 try:
     d = json.loads(sys.stdin.read() or "")

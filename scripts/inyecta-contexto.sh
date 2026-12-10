@@ -160,8 +160,12 @@ fi
 # stdin, no en el entorno: el entorno y los argumentos de macOS no pasan de 1 MiB, y con una
 # entrada mayor python ni arranca. La lee en bytes y en UTF-8, sea cual sea el locale. El programa
 # es ASCII puro (el 📌 va escapado): en Linux, un argumento se lee con el locale. El digest sí va en
-# el entorno: lo compone este script y es corto.
-printf '%s' "$ENTRADA" | DIGESTO="$L" python3 -c '
+# el entorno: lo compone este script y es corto. `-I -S`: corre en la raíz del proyecto, y sin `-I`
+# un `json.py` de esa raíz se importaría en lugar del de la biblioteca estándar; sin `-S`, con el
+# venv del proyecto en el PATH, se ejecutarían sus `.pth` y su `sitecustomize.py`.
+# LÍMITE DECLARADO: el intérprete es el primer `python3` del PATH. Si es el del venv del proyecto,
+# es del proyecto, y eso ningún flag lo evita.
+printf '%s' "$ENTRADA" | DIGESTO="$L" python3 -I -S -c '
 import json, os, sys
 evento = "UserPromptSubmit"
 try:

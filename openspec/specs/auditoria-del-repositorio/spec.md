@@ -39,14 +39,20 @@ anotada en acuerdos archivados que los cambios siguientes empeoraron.
 
 El auditor SHALL devolver hallazgos numerados por gravedad —ALTA, MEDIA o BAJA—, cada uno con
 `fichero:línea` y el caso que lo rompe, y SHALL marcar como hipótesis lo que no haya reproducido.
-SHALL terminar con `AUDITORÍA: N hallazgos · A altos`. NO SHALL editar código, escribir en el
-acuerdo ni dar un veredicto de commit.
+SHALL terminar con `AUDITORÍA: N hallazgos · A altos · M medias · E etiquetadas`, que cuentan solo
+los hallazgos numerados. NO SHALL editar código, escribir en el acuerdo ni en `openspec/deuda.md`,
+ni dar un veredicto de commit.
 
 #### Scenario: Un repositorio sin problemas
 
 - **WHEN** el auditor no encuentra nada que rompa
-- **THEN** su última línea dice `AUDITORÍA: 0 hallazgos · 0 altos`, o los opcionales que haya con
-  `0 altos`
+- **THEN** su última línea dice `AUDITORÍA: 0 hallazgos · 0 altos · 0 medias · 0 etiquetadas`, o
+  los opcionales que haya con `0 altos · 0 medias · 0 etiquetadas`
+
+#### Scenario: El auditor no escribe la deuda
+
+- **WHEN** el auditor termina con hallazgos BAJA
+- **THEN** `openspec/deuda.md` está como estaba antes de lanzarlo
 
 ### Requirement: Las reglas del lenguaje entran en la lista del auditor
 
@@ -64,3 +70,148 @@ ser hallazgos.
 
 - **WHEN** el `AGENTS.md` del proyecto permite algo que la skill desaconseja
 - **THEN** el auditor no lo da como hallazgo
+
+### Requirement: El auditor etiqueta la clase de una MEDIA
+
+Una MEDIA SHALL llevar, entre su gravedad y el primer `·`, `[datos]` si en algún caso pierde, borra
+o pisa datos guardados; `[cobro]` si cobra o guarda como importe una cantidad distinta de la de las
+reglas; y `[seguridad]` si deja entrar, leer o cambiar lo que no debe, o saca un dato sensible de
+su sitio. Si caben varias, SHALL llevarlas todas. La clase SHALL medirse contra el código de hoy.
+
+#### Scenario: Una MEDIA que pisa lo que otro teléfono cambió
+
+- **WHEN** guardar la edición de un cliente escribe todos los campos del formulario tal como
+  estaban al abrirlo, y los clientes se sincronizan entre teléfonos
+- **THEN** el hallazgo es ALTA, o MEDIA con `[datos]`
+
+#### Scenario: Una MEDIA que solo se ve
+
+- **WHEN** una pantalla enseña las ofertas de ayer pasada la medianoche, y lo que se cobra no pasa
+  por ella
+- **THEN** el hallazgo no lleva `[datos]`, `[cobro]` ni `[seguridad]`
+
+#### Scenario: Un cobro de un código que no existe
+
+- **WHEN** una MEDIA cobraría mal el día que exista una pantalla de pedido que todavía no está
+  escrita
+- **THEN** no lleva `[cobro]`
+
+#### Scenario: Lo que cuenta la última línea
+
+- **WHEN** el informe numera dos MEDIA, una con `[datos]` y marcada como hipótesis, y otra sin
+  etiqueta
+- **THEN** la última línea dice `· 2 medias · 1 etiquetadas`
+
+### Requirement: La etiqueta no depende de la ronda
+
+`/kit-audita` NO SHALL decirle al auditor en qué ronda va. El auditor SHALL etiquetar igual en
+cualquier ronda y lanzado a mano: la etiqueta dice qué rompe el hallazgo, no si va a abrir un
+cambio.
+
+#### Scenario: La misma MEDIA en la primera ronda y en la cuarta
+
+- **WHEN** la misma MEDIA que pisa datos sale en una auditoría de ronda 1 y en una de ronda 4
+- **THEN** las dos veces lleva `[datos]`
+- **AND** el mensaje con el que se lanzó al auditor no nombra la ronda
+
+### Requirement: El auditor no repite lo que ya está en la deuda
+
+El auditor SHALL leer `openspec/deuda.md` si existe. Un hallazgo que ya está en una línea abierta
+—la misma causa en el mismo sitio— NO SHALL numerarse ni contarse, salvo que haya crecido o que lo
+reproduzca cuando la línea decía hipótesis. De cada línea abierta SHALL decir si sigue o si ya no
+está.
+
+#### Scenario: Un catch ya anotado
+
+- **WHEN** `deuda.md` anota el `catch` mudo de `SesionService.entrar` y el código no ha cambiado
+- **THEN** el informe no lo numera ni lo cuenta, y dice que sigue
+
+#### Scenario: Otro hallazgo de la misma clase
+
+- **WHEN** `deuda.md` anota el `catch` de `SesionService` y el de `OfertasService`, también mudo, no
+  está anotado
+- **THEN** el de `OfertasService` es un hallazgo numerado
+
+#### Scenario: Una hipótesis que ahora se reproduce
+
+- **WHEN** `deuda.md` anota una MEDIA como hipótesis y el auditor la reproduce
+- **THEN** es un hallazgo numerado, contado en las medias, que dice desde cuándo estaba anotado
+
+### Requirement: Qué abre un cambio y qué va a la deuda
+
+Al cerrar una auditoría, `/kit-audita` SHALL proponer en cambios, sin aplicarlos, los hallazgos ALTA
+de cualquier ronda y los MEDIA reproducidos. En una ronda que `ciclo.sh` da `con tope`, una MEDIA
+reproducida SHALL abrir cambio solo si lleva etiqueta. Lo demás —los BAJA, los MEDIA sin reproducir
+y, en una ronda `con tope`, los MEDIA sin etiqueta— SHALL ir a `openspec/deuda.md`. Lanzada a mano
+no hay ronda ni tope. NO SHALL escribir un PRD para arreglarlos.
+
+#### Scenario: Un BAJA
+
+- **WHEN** la auditoría da un hallazgo BAJA
+- **THEN** `deuda.md` gana su línea
+- **AND** no se propone ningún cambio por él
+
+#### Scenario: Una MEDIA sin reproducir
+
+- **WHEN** la auditoría da una MEDIA marcada como hipótesis, con etiqueta o sin ella
+- **THEN** su línea en `deuda.md` dice `MEDIA`, su etiqueta si la trae, y lo que falta para
+  confirmarla
+- **AND** no se propone ningún cambio por ella
+
+#### Scenario: Una ALTA
+
+- **WHEN** la auditoría da un hallazgo ALTA, en cualquier ronda
+- **THEN** se propone un cambio que lo arregla, sin aprobarlo ni aplicarlo
+
+#### Scenario: Una MEDIA etiquetada en la primera ronda
+
+- **WHEN** la auditoría de una ronda sin tope da una MEDIA reproducida con `[datos]`
+- **THEN** se propone un cambio que la arregla, como con cualquier MEDIA reproducida
+
+#### Scenario: Una MEDIA sin etiqueta en una ronda con tope
+
+- **WHEN** `ciclo.sh` da la ronda `con tope` y la auditoría da una MEDIA reproducida sin etiqueta
+- **THEN** `deuda.md` gana su línea
+- **AND** no se propone ningún cambio por ella
+
+#### Scenario: Una MEDIA de seguridad en una ronda con tope
+
+- **WHEN** `ciclo.sh` da la ronda `con tope` y la auditoría da una MEDIA reproducida con
+  `[seguridad]`
+- **THEN** se propone un cambio que la arregla
+
+#### Scenario: A mano
+
+- **WHEN** el owner lanza `/kit-audita` fuera del ciclo y da una MEDIA reproducida sin etiqueta
+- **THEN** se propone un cambio que la arregla, sin `- PRD:` ni `- Corrige:`
+
+### Requirement: La deuda de las auditorías es una lista
+
+`openspec/deuda.md` SHALL llevar una línea por hallazgo:
+`- [ ] AAAA-MM-DD · GRAVEDAD [etiqueta] · `fichero:línea` · <auditoría de la que sale> · <qué rompe> ·
+reproducido | hipótesis: <qué falta>`, con la etiqueta solo si el hallazgo la traía. La escribe
+`/kit-audita` al cerrar la auditoría, añadiendo al final.
+
+#### Scenario: Una línea por hallazgo
+
+- **WHEN** la auditoría da dos BAJA
+- **THEN** `deuda.md` gana dos líneas, cada una con su fecha, su gravedad, su `fichero:línea` y la
+  auditoría de la que sale
+
+### Requirement: Una línea de deuda se cierra, no se borra
+
+`/kit-audita` SHALL marcar `[x]`, con la fecha, la línea que el auditor diga que ya no está, y la de
+un hallazgo que vuelve por haber crecido y va otra vez a deuda. NO SHALL borrar ninguna. Cada
+hallazgo SHALL tener una sola línea abierta.
+
+#### Scenario: Lo que ya no está
+
+- **WHEN** el auditor dice que una línea abierta de `deuda.md` ya no está
+- **THEN** esa línea pasa a `[x]` con la fecha de esa auditoría, y no se borra
+
+#### Scenario: Un hallazgo que creció y vuelve a la deuda
+
+- **WHEN** una línea abierta anota una norma rota en un sitio, el auditor la numera de nuevo porque
+  ya son cuatro, y en una ronda `con tope` va otra vez a deuda
+- **THEN** `deuda.md` gana una línea con los cuatro sitios
+- **AND** la vieja pasa a `[x]` con `creció` y la fecha, y no se borra

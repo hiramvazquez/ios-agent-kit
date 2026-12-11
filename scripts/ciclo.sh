@@ -11,8 +11,11 @@
 # Primera línea, la acción:
 #   propone <prd>        un PRD sin ningún cambio que lo cite
 #   revisa-árbol         hay código sin commitear y ningún cambio en curso: no se empieza nada
-#   audita <prd>…        PRDs resueltos sin `- Auditado:`: una sola auditoría los cubre a todos
-#   espera-auditoría <prd>…  la auditoría de esos PRDs dio algún hallazgo alto y el owner no la ha visto
+#   cierra-auditoría <prd>…  una auditoría se cortó con algún arreglo ya propuesto y sin escribir su
+#                        ronda: no se repite, se cierra. Debajo, `ronda <n> de <prd>`
+#   audita <prd>…        PRDs que piden una ronda de auditoría (abajo): una sola los cubre a todos.
+#                        Debajo, una línea por PRD: `ronda <n> de <prd>`, y ` · con tope` desde TOPE
+#   espera-auditoría <prd>…  la última ronda de esos PRDs dio algún hallazgo alto y el owner no la ha visto
 #   espera-aprobación    hay cambios sin aprobar y ninguno aprobado que aplicar
 #   aplica <cambio>      el cambio en curso o, si no hay, el primer aprobado que se pueda aplicar
 #   terminado            no queda nada que hacer sin el owner
@@ -22,8 +25,10 @@
 # El orden, de una sola vez aquí (diseño §2 del cambio que lo introdujo, y spec `ciclo-de-prds`):
 #   1. un cambio en curso —aprobado, sin aparcar, con `- En curso:` o alguna tarea cerrada— sigue;
 #   1b. si no, con cambios sin commitear en lo que es código (fuera de NO_CODIGO), se revisa el árbol;
-#   1c. si no, se auditan los PRDs resueltos sin `- Auditado:`;
-#   1d. si no, con algún PRD auditado con altos y sin la línea del owner, se espera al owner;
+#   1c. si no, con algún arreglo de una ronda que su PRD no tiene escrita, se cierra esa auditoría;
+#   1d. si no, se auditan los PRDs que piden ronda;
+#   1e. si no, con algún PRD, resuelto o no, cuya última ronda trajo altos y no lleva debajo la línea
+#       del owner, se espera al owner;
 #   2. si no, se propone el primer PRD sin cambio, en orden natural de nombre;
 #   3. si no, se aplica el primer cambio aprobado, sin aparcar y con sus dependencias resueltas;
 #   4. si no, con cambios sin aprobar, se espera al owner;
@@ -35,9 +40,18 @@
 #   - En curso: AAAA-MM-DD                 donde van las rondas (`fichero_rondas`): empezado
 #   - Aparcado: <motivo>                   donde van las rondas (`fichero_rondas`): no se aplica
 #   Depende de: <ruta>[, <ruta>…]          en el PRD: no se aplica hasta que esos estén resueltos
-#   - Auditado: AAAA-MM-DD · N hallazgos, A altos   en el PRD: ya auditado, con A altos
-#   - Auditoría vista por el owner: AAAA-MM-DD      en el PRD: el owner ha visto esos altos
+#   - Corrige: ronda <n>                   en el `proposal.md` de un arreglo: la ronda de su PRD que corrige
+#   - Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas   en el PRD: una ronda
+#   - Auditoría vista por el owner: AAAA-MM-DD      en el PRD, debajo de la última ronda: vio sus altos
 # Un PRD está resuelto cuando tiene algún cambio y todos los suyos están archivados.
+#
+# Las rondas (spec `ciclo-de-prds`): cada `- Auditado:` de un PRD es una, en el orden del fichero.
+# Un PRD resuelto pide ronda si no tiene ninguna, o si tiene archivado un arreglo con
+# `- Corrige: ronda R` de su última ronda R y el área sigue abierta. Una ronda es limpia con 0 altos
+# y 0 medias, y dos limpias seguidas cierran el área. Desde la ronda TOPE (3), el arreglo de R solo
+# pide la siguiente si R trajo algún alto o alguna etiquetada. Qué abre cada hallazgo, en /kit-audita.
+# Un arreglo con `- Corrige: ronda N` y N por encima de las rondas escritas es una auditoría cortada
+# entre proponer sus arreglos y escribir su `- Auditado:`: se cierra antes que nada más.
 #
 # SOLO LEE, como `estado.sh`: no toca el árbol ni crea `.agent-kit/`; los comandos de
 # `--aparcar` los imprime, no los ejecuta. Sale con 0 siempre que haya podido mirar; fuera de un
@@ -53,6 +67,15 @@
 #     nombre no se distingue.
 #   - De un cambio se lee su primera línea `- PRD:`; un cambio que cite dos PRDs cuenta para el
 #     primero.
+#   - Un `- Corrige:` con otra ronda que la última, o en un cambio sin `- PRD:`, no pide ronda: el
+#     cambio cuenta como uno más de su PRD, o como «fuera del ciclo».
+#   - Una `- Auditado:` sin medias que se lean no es limpia; desde TOPE, una sin etiquetadas que se
+#     lean cuenta como con ellas. La línea del owner solo cuenta debajo de la última ronda.
+#   - La etiqueta de una MEDIA la pone el auditor; aquí solo se cuenta lo que dice la línea.
+#   - Una auditoría cortada solo se ve si llegó a proponer algún arreglo y al PRD de sus arreglos
+#     le falta la ronda, que /kit-ciclo escribe el último. Antes de eso, el PRD sigue resuelto y la
+#     auditoría se repite; con ella, `cierra-auditoría` se fía de la entrada `audita` de la
+#     bitácora, que se escribe la primera.
 set -uo pipefail
 export GIT_OPTIONAL_LOCKS=0
 
@@ -138,15 +161,55 @@ cambios_de() {
 resuelto() {
     [ -n "$(cambios_de "$1")" ] && [ -z "$(cambios_de "$1" activo)" ]
 }
-# Las marcas de la auditoría, en el propio PRD, como `Depende de:` (spec `ciclo-de-prds`).
-auditado() { grep -qE '^- Auditado:' "$1" 2>/dev/null; }
-# Los altos de su última `- Auditado:`, o nada si no se leen.
-altos_de() {
-    grep -E '^- Auditado:' "$1" 2>/dev/null | tail -1 \
-        | sed -nE 's/^.*[^0-9]([0-9]+) altos?([^[:alpha:]].*)?$/\1/p'
+# Las marcas de la auditoría, en el propio PRD, como `Depende de:` (spec `ciclo-de-prds`). Cada
+# `- Auditado:` es una ronda, en el orden del fichero: contar rondas es contar líneas.
+TOPE=3
+rondas() { local n; n="$(grep -cE '^- Auditado:' "$1" 2>/dev/null)"; printf '%s\n' "${n:-0}"; }
+# ronda_n <prd> <n> — la línea de la ronda n, o nada.
+ronda_n() { grep -E '^- Auditado:' "$1" 2>/dev/null | sed -n "${2}p"; }
+# cifra <línea> <palabra> — el número que va delante de esa palabra, o nada si no se lee.
+cifra() { printf '%s\n' "$1" | sed -nE "s/^.*[^0-9]([0-9]+) ${2}([^[:alpha:]].*)?\$/\1/p"; }
+# «Sí» si la cifra no se lee: lo que no se lee cuenta como que lo hay.
+con() { local n; n="$(cifra "$1" "$2")"; [ -z "$n" ] || [ "$n" -gt 0 ]; }
+# Limpia: sin altos ni medias, las dos leídas.
+limpia() { [ -n "$1" ] && ! con "$1" 'altos?' && ! con "$1" 'medias?'; }
+# Altos de la última ronda que el owner no ha visto: su línea tiene que ir DEBAJO de esa ronda.
+altos_sin_ver() {
+    local r v
+    r="$(grep -nE '^- Auditado:' "$1" 2>/dev/null | tail -1 | cut -d: -f1)"
+    [ -n "$r" ] || return 1
+    con "$(ronda_n "$1" "$(rondas "$1")")" 'altos?' || return 1
+    v="$(grep -nE '^- Auditoría vista por el owner: [0-9]{4}-[0-9]{2}-[0-9]{2}' "$1" 2>/dev/null | tail -1 | cut -d: -f1)"
+    [ -z "$v" ] || [ "$v" -lt "$r" ]
 }
-vista_por_el_owner() {
-    grep -qE '^- Auditoría vista por el owner: [0-9]{4}-[0-9]{2}-[0-9]{2}' "$1" 2>/dev/null
+# corregidas <prd> [estado] — la ronda que dice el `- Corrige:` de cada cambio del PRD, una por línea.
+corregidas() {
+    local c
+    while IFS= read -r c; do
+        [ -n "$c" ] || continue
+        sed -nE 's/^- Corrige:[[:space:]]*ronda[[:space:]]+([0-9]+)([^0-9].*)?$/\1/p' "$c/proposal.md" 2>/dev/null \
+            | head -1
+    done < <(cambios_de "$1" "${2:-}")
+}
+# corrige_ronda <prd> <r> — algún arreglo archivado del PRD lleva `- Corrige: ronda <r>`. Con `awk`,
+# que lee hasta el final: un `grep -q` que corta antes rompe la tubería, y con pipefail fallaría.
+corrige_ronda() { corregidas "$1" archivado | awk -v r="$2" '$1 == r { f = 1 } END { exit !f }'; }
+# sin_cerrar <prd> — la ronda más alta que corrige algún arreglo del PRD, activo o archivado, si no
+# está escrita; nada si todas lo están.
+sin_cerrar() { corregidas "$1" | awk -v n="$(rondas "$1")" '$1 > n + 0 && $1 > m + 0 { m = $1 } END { if (m) print m }'; }
+# pide_ronda <prd> — un PRD resuelto se audita sin ninguna ronda, o con un arreglo archivado de su
+# última ronda R, el área abierta —sus dos últimas rondas no son las dos limpias— y, desde TOPE, si
+# la ronda R trajo algún alto o alguna etiquetada.
+pide_ronda() {
+    local n ult
+    resuelto "$1" || return 1
+    n="$(rondas "$1")"
+    [ "$n" -gt 0 ] || return 0
+    corrige_ronda "$1" "$n" || return 1
+    ult="$(ronda_n "$1" "$n")"
+    [ "$n" -ge 2 ] && limpia "$ult" && limpia "$(ronda_n "$1" $((n - 1)))" && return 1
+    [ "$n" -lt "$TOPE" ] && return 0
+    con "$ult" 'altos?' || con "$ult" 'etiquetadas?'
 }
 # Las dependencias de un PRD que todavía no están resueltas, una por línea.
 deps_pendientes() {
@@ -183,21 +246,28 @@ SUCIO="$(git -c core.quotePath=false --no-literal-pathspecs status --porcelain -
 
 # Un recorrido por los PRDs en orden, que clasifica cada cambio activo suyo.
 PRIMER_SIN_CAMBIO=""; PRIMER_APLICABLE=""
-ESPERAN=""; APARCADOS=""; BLOQUEADOS=""; SIN_AUDITAR=""; SIN_VER=""
+ESPERAN=""; APARCADOS=""; BLOQUEADOS=""; SIN_AUDITAR=""; SIN_VER=""; RONDAS=""
+SIN_CERRAR=""; CIERRES=""
 while IFS= read -r prd; do
     [ -n "$prd" ] || continue
     if [ -z "$(cambios_de "$prd")" ]; then
         [ -z "$PRIMER_SIN_CAMBIO" ] && PRIMER_SIN_CAMBIO="$prd"
         continue
     fi
-    if resuelto "$prd"; then
-        if ! auditado "$prd"; then
-            SIN_AUDITAR="${SIN_AUDITAR} ${prd}"
-        else
-            a="$(altos_de "$prd")"
-            { [ -z "$a" ] || [ "$a" -gt 0 ]; } && ! vista_por_el_owner "$prd" && SIN_VER="${SIN_VER} ${prd}"
-        fi
+    r="$(sin_cerrar "$prd")"
+    if [ -n "$r" ]; then
+        SIN_CERRAR="${SIN_CERRAR} ${prd}"
+        CIERRES="${CIERRES}   ronda ${r} de ${prd}"$'\n'
     fi
+    if pide_ronda "$prd"; then
+        SIN_AUDITAR="${SIN_AUDITAR} ${prd}"
+        r=$(( $(rondas "$prd") + 1 ))
+        RONDAS="${RONDAS}   ronda ${r} de ${prd}"
+        [ "$r" -ge "$TOPE" ] && RONDAS="${RONDAS} · con tope"
+        RONDAS="${RONDAS}"$'\n'
+    fi
+    # Resuelto o no: con el arreglo de un alto ya propuesto, el PRD deja de estar resuelto.
+    altos_sin_ver "$prd" && SIN_VER="${SIN_VER} ${prd}"
     PEND="$(deps_pendientes "$prd")"
     while IFS= read -r c; do
         [ -n "$c" ] || continue
@@ -224,12 +294,17 @@ elif [ -n "$SUCIO" ]; then
     l="$(printf '%s/, ' "${NO_CODIGO[@]}")"
     echo "   hay cambios sin commitear fuera de ${l%, } y ningún cambio en curso; no se empieza nada encima:"
     printf '%s\n' "$SUCIO" | sed 's/^/   /'
+elif [ -n "$SIN_CERRAR" ]; then
+    echo "cierra-auditoría${SIN_CERRAR}"
+    printf '%s' "$CIERRES"
+    echo "   (la auditoría se cortó con algún arreglo ya propuesto y sin su «- Auditado:»: no se repite; cómo se cierra, en /kit-ciclo)"
 elif [ -n "$SIN_AUDITAR" ]; then
     echo "audita${SIN_AUDITAR}"
-    echo "   (resueltos sin «- Auditado:»; una auditoría del repositorio los cubre a todos)"
+    printf '%s' "$RONDAS"
+    echo "   (una auditoría del repositorio los cubre a todos; qué abre cada hallazgo lo dice /kit-audita)"
 elif [ -n "$SIN_VER" ]; then
     echo "espera-auditoría${SIN_VER}"
-    echo "   (su auditoría dio algún hallazgo alto; sigue cuando el owner escriba «- Auditoría vista por el owner: AAAA-MM-DD» en cada uno)"
+    echo "   (su última ronda dio algún hallazgo alto; sigue cuando el owner escriba «- Auditoría vista por el owner: AAAA-MM-DD» en cada uno, debajo de esa ronda)"
 elif [ -n "$PRIMER_SIN_CAMBIO" ]; then
     echo "propone $PRIMER_SIN_CAMBIO"
 elif [ -n "$PRIMER_APLICABLE" ]; then

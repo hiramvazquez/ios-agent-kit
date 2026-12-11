@@ -89,6 +89,28 @@ arreglo esté activo, su PRD no está resuelto.
   cambio de `PRD3` está aprobado
 - **THEN** `ciclo.sh` no da `aplica` sobre el de `PRD3`
 
+### Requirement: Una auditoría cortada con algún arreglo propuesto se cierra, no se repite
+
+Si un cambio de un PRD lleva `- Corrige: ronda <n>` con `n` mayor que el número de rondas que el
+PRD tiene escritas, `ciclo.sh` SHALL dar `cierra-auditoría <prd>…`, con `ronda <n> de <prd>` debajo,
+antes que `audita` y que `espera-auditoría`. `/kit-ciclo` NO SHALL repetir esa auditoría: SHALL
+proponer los arreglos que falten de la entrada `audita` de la bitácora y escribir `- Auditado:`,
+con sus cifras, en cada PRD que nombra esa entrada. Sin la entrada, o sin sus cuatro cifras, SHALL
+parar y decírselo al owner. Decisión del owner (2026-12-11): en el paso `audita`, el `- Auditado:`
+del PRD de los arreglos SHALL escribirse el último, y `cierra-auditoría` SHALL saltarse el PRD cuya
+última `- Auditado:` ya es la de esa auditoría, con su fecha y sus cifras.
+
+#### Scenario: Corte entre los arreglos y `- Auditado:`
+
+- **WHEN** `PRD1.md` está resuelto y sin rondas, tiene un arreglo activo sin aprobar con
+  `- Corrige: ronda 1`, y `PRD2.md` tiene un cambio aprobado sin empezar
+- **THEN** la primera línea de `ciclo.sh` es `cierra-auditoría docs/prd/PRD1.md`
+
+#### Scenario: Con la ronda escrita, el ALTA para la serie
+
+- **WHEN** en ese mismo repositorio `PRD1.md` gana `- Auditado:` con 1 alto
+- **THEN** la primera línea de `ciclo.sh` es `espera-auditoría docs/prd/PRD1.md`
+
 ### Requirement: Con varios PRDs, el arreglo es del de la ronda más baja
 
 Si una auditoría cubre varios PRDs, el tope SHALL valer solo si todos van `con tope`, y los

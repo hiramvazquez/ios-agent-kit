@@ -39,25 +39,57 @@ ficheros. Si son de un cambio que ya archivaste y no llegaste a commitear, termi
 owner y, si estás en `/loop`, deja de programar vueltas. Nunca los aparques ni los guardes en un
 stash: no son de ningún cambio del ciclo.
 
-**`audita <prd>…`.** Esos PRDs están resueltos y nadie ha mirado todavía el repositorio entero:
-lo que aparezca ahora se arregla antes de construir encima. Una sola auditoría los cubre a todos.
-1. `/kit-audita`.
-2. Si el informe no acaba en `AUDITORÍA: N hallazgos · A altos`, no escribas `- Auditado:` en
-   ningún PRD: deja la entrada de la bitácora con `resultado: sin auditar: <por qué>`, dilo al
-   owner y para; si estás en `/loop`, deja de programar vueltas. Sin marca, la vuelta siguiente
-   pediría otra vez la misma auditoría.
-3. Si acaba así, **primero la entrada de la bitácora**, con los hallazgos ALTA: es lo que verá el
-   owner si la vuelta siguiente da `espera-auditoría`, aunque sea en otra sesión. **Después**, al
-   final de cada PRD que nombra `ciclo.sh` y en una línea propia,
-   `- Auditado: AAAA-MM-DD · N hallazgos, A altos`, con los números de esa línea. En este orden:
-   un corte entre los dos repite la auditoría; al revés, perdería los ALTA.
-4. No arregles nada: qué se arregla lo decide el owner, y entra con su propio cambio.
+**`audita <prd>…`.** Esos PRDs piden una ronda de auditoría: están resueltos y nadie ha mirado
+el repositorio entero desde entonces, o se archivó el arreglo de su última ronda. Lo que aparezca
+ahora se arregla antes de construir encima, y una sola auditoría los cubre a todos. Debajo de
+`audita`, `ciclo.sh` da una línea por PRD: `ronda <n> de <prd>`, con ` · con tope` desde la tercera.
+1. `/kit-audita`, sin decirle al auditor la ronda.
+2. Si el informe no acaba en `AUDITORÍA: N hallazgos · A altos · M medias · E etiquetadas`, no
+   escribas ni deuda, ni arreglos, ni `- Auditado:`: deja la entrada de la bitácora con
+   `resultado: sin auditar: <por qué>`, dilo al owner y para; si estás en `/loop`, deja de
+   programar vueltas. Sin marca, la vuelta siguiente pediría otra vez la misma auditoría.
+3. Si acaba así, qué abre cambio y qué va a la deuda lo dice la tabla de `/kit-audita`, y se
+   escribe en este orden:
+   1. **La entrada de la bitácora**, con los hallazgos ALTA: es lo que verá el owner si la vuelta
+      siguiente da `espera-auditoría`, aunque sea en otra sesión.
+   2. **`openspec/deuda.md`**, como dice `/kit-audita`.
+   3. **Los arreglos**, propuestos sin aprobar ni aplicar. Cada uno lleva `- PRD: <prd>` y
+      `- Corrige: ronda <n>`, con la `n` que dio `ciclo.sh`; detrás del número cabe texto
+      (`- Corrige: ronda 2 · auditoría del AAAA-MM-DD`). Nunca un PRD de corrección.
+   4. **`- Auditado:`** al final de cada PRD que nombra `ciclo.sh`, en una línea propia:
+      `- Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas`, con las cifras de
+      la línea `AUDITORÍA:`. Si hay arreglos, el PRD de los arreglos va el último: un corte a mitad
+      de este paso lo deja sin su ronda, y `ciclo.sh` da `cierra-auditoría` en vez de repetirla.
 
-**`espera-auditoría <prd>…`.** La auditoría de esos PRDs dio algún hallazgo alto. Enséñale al
+   Un corte antes del 3 repite la auditoría, y no pierde nada: lo que ya entró en la deuda no se
+   duplica, porque el auditor la lee. Uno con algún arreglo ya propuesto no la repite: `ciclo.sh`
+   da `cierra-auditoría`. Al revés, un corte entre el 4 y el 3 perdería los arreglos.
+4. Con varios PRDs en la misma auditoría:
+   - la columna `con tope` de la tabla vale solo si todos van `con tope`: uno en su primera ronda
+     trae código que nadie ha auditado;
+   - los arreglos son del PRD con la ronda más baja y, si empatan, del primero que nombra `audita`;
+   - todos ganan su `- Auditado:`, con las mismas cifras.
+5. No apliques nada: un arreglo espera la aprobación del owner, como cualquier cambio. Mientras
+   está activo su PRD no está resuelto, y lo que depende de él espera. Una MEDIA no para la serie,
+   tampoco la etiquetada: solo un ALTA da `espera-auditoría`.
+
+**`cierra-auditoría <prd>…`.** Una auditoría de esos PRDs se cortó con algún arreglo ya propuesto
+y sin su `- Auditado:`; debajo, `ronda <n> de <prd>`. No la repitas, que duplicaría los arreglos:
+ciérrala con la última entrada `audita` de la bitácora, que se escribió la primera.
+1. Si no está, o no trae las cuatro cifras, no escribas nada: dilo al owner y para; si estás en
+   `/loop`, deja de programar vueltas.
+2. Propón los arreglos de su nota que todavía no estén, con `- PRD:` y `- Corrige: ronda <n>`.
+3. Escribe `- Auditado:` con sus cifras al final de cada PRD que nombra su cabecera, no solo de
+   los que da `ciclo.sh`, y el de los arreglos el último. Sáltate el que ya tenga como última la
+   línea de esta auditoría, con su fecha y sus cifras: la dejó escrita el corte.
+4. Deja una entrada `cierra-auditoría` en la bitácora, con las mismas cifras y lo que faltaba.
+
+**`espera-auditoría <prd>…`.** La última ronda de esos PRDs dio algún hallazgo alto. Enséñale al
 owner los ALTA de la entrada `audita` de la bitácora —si no la hay, o no los lleva, dile que el
 informe se perdió y que `/kit-audita` lo vuelve a sacar— y di cómo se sigue: la línea
-`- Auditoría vista por el owner: AAAA-MM-DD` en cada PRD que nombra `ciclo.sh`. Escribirla dice
-que los ha visto, no que estén arreglados. No hay nada más que hacer sin el owner; si estás en
+`- Auditoría vista por el owner: AAAA-MM-DD` en cada PRD que nombra `ciclo.sh`, debajo de su última
+`- Auditado:`: la de una ronda anterior no cubre esta. Escribirla dice que los ha visto, no que
+estén arreglados. No hay nada más que hacer sin el owner; si estás en
 `/loop`, deja de programar vueltas.
 
 **`espera-aprobación`.** Enseña la lista que da `ciclo.sh` y di cómo se aprueba: la línea
@@ -124,14 +156,16 @@ Nunca reescribas las anteriores.
 
 ```markdown
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
-- resultado: propuesto | esperando aprobación | auditado: N hallazgos, A altos | sin auditar: <por qué> | esperando al owner: auditoría con altos | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
+- resultado: propuesto | esperando aprobación | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```
 
-En `audita`, la cabecera lleva los PRDs y ningún cambio, y debajo de la nota va una línea por
-hallazgo ALTA: ``- ALTA: <qué rompe> — `fichero:línea` ``. La bitácora se commitea: en un
-repositorio público, esos ALTA se publican antes de estar arreglados.
+En `audita`, la cabecera lleva los PRDs y ningún cambio. La nota dice la ronda de cada PRD, con
+`con tope` si lo lleva, los arreglos que se proponen, cada uno con el `fichero:línea` de su
+hallazgo, y cuántas líneas gana `deuda.md`; y debajo va una línea por hallazgo ALTA:
+``- ALTA: <qué rompe> — `fichero:línea` ``. La bitácora se commitea, como `deuda.md`: en un
+repositorio público, esos hallazgos se publican antes de estar arreglados.
 
 Va en el commit del paso cuando lo hay, sin su sha: una entrada no puede citar el commit que la
 trae, y es ese. Está en `openspec/`, así que escribirla no invalida la

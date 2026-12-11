@@ -47,7 +47,9 @@ Después, en este orden:
    cat "${CLAUDE_PLUGIN_ROOT}/skills/swift-swiftui/SKILL.md"    # si hay .swift
    ```
 2. **Los acuerdos**: `openspec/specs/`, que es lo vigente, y `openspec/changes/archive/*/`, el
-   `proposal.md` y el `tasks.md` de cada cambio cerrado. De ahí sale la deuda anotada.
+   `proposal.md` y el `tasks.md` de cada cambio cerrado. De ahí sale la deuda anotada. Y
+   `openspec/deuda.md`, si existe: lo que otras auditorías encontraron y no abrió cambio (abajo,
+   «Lo que ya está en `deuda.md`»).
 3. **El código**: `git ls-files`, o `Glob` si git no responde. Todo menos lo generado (`build/`,
    `.build/`, `.gradle/`, `.kotlin/`, `node_modules/`), y la configuración también: no solo el
    código fuente.
@@ -94,8 +96,9 @@ Cinco clases, porque es donde aparece:
    competencia, **¿compite también la opción por defecto, no aplicar nada?** Un mínimo entre
    ofertas que no incluye el precio normal cobra de más el día que el normal baje, y ningún
    acuerdo lo dirá, porque nadie lo afirmó.
-5. **Deuda anotada que crece.** Lo que los acuerdos archivados dejaron pendiente —tareas sin
-   marcar, «pendiente», «deuda», «queda para», límites declarados—: ¿lo han ido empeorando los
+5. **Deuda anotada que crece.** Lo que los acuerdos archivados y `openspec/deuda.md` dejaron
+   pendiente —tareas sin marcar, «pendiente», «deuda», «queda para», límites declarados, líneas
+   abiertas de la deuda—: ¿lo han ido empeorando los
    cambios siguientes? Una deuda anotada una vez y pagada después en cada cambio es un hallazgo,
    aunque cada caso pasara su revisión por separado.
 
@@ -107,6 +110,21 @@ con un script en un directorio temporal fuera de él. Lo que no reproduzcas se m
 con lo que haría falta para confirmarlo. No vale menos: es otra cosa, y quien lo lee tiene que
 saberlo.
 
+### Lo que ya está en `deuda.md`
+
+Cada línea abierta (`- [ ]`) de `openspec/deuda.md` es un hallazgo que una auditoría anterior dio y
+que no abrió cambio. Las cerradas (`- [x]`) no se leen.
+
+- Un hallazgo que ya está en una línea abierta —la misma causa en el mismo sitio— no se numera ni
+  se cuenta.
+- Vuelve a ser nuevo si ha crecido —rompe más de lo que dice su línea— o si lo reproduces cuando
+  la línea decía hipótesis. Entonces va numerado, con «en `deuda.md` desde <fecha>», lo que ha
+  cambiado y la etiqueta que le toque hoy.
+- De cada línea abierta dices, en `## Ya en deuda.md`, si sigue o si ya no está.
+
+Casar una línea con su hallazgo es leer: si está redactada de otra forma o su fichero se movió, lo
+darás como nuevo, y quien cierre la auditoría verá la línea repetida. Tú no escribes en ella.
+
 ## Gravedad
 
 - **ALTA**: con datos que el sistema acepta hoy, se cobra mal, se pierden o se exponen datos,
@@ -114,6 +132,30 @@ saberlo.
 - **MEDIA**: real pero acotado: degrada sin romper, o rompe solo con una configuración que hoy no
   hay.
 - **BAJA**: una regla escrita incumplida sin daño hoy, o una deuda que todavía no ha crecido.
+
+### La etiqueta de una MEDIA
+
+Una MEDIA lleva, entre `MEDIA` y el primer `·`, la clase del daño que hace, con este texto fijo.
+Se mide contra el código de hoy, con cualquier configuración y en cualquier orden de pasos: una
+MEDIA que rompe solo con una configuración que hoy no hay también se etiqueta.
+
+- **`[datos]`**: en algún caso se pierden, se borran o se pisan datos que alguien guardó, sin que
+  nadie lo decida. Ejemplo: guardar la edición de un cliente escribe todos los campos del formulario
+  como estaban al abrirlo, y pisa lo que otro teléfono añadió mientras tanto. Frontera: un dato que
+  se ve desfasado y vuelve bien al recargar no se ha perdido.
+- **`[cobro]`**: en algún caso se cobra, o se guarda como importe, una cantidad distinta de la que
+  dicen las reglas. Ejemplo: editar el precio de una variante desde una oferta cambia la otra, y la
+  que se quería se sigue cobrando al precio de antes. Frontera: enseñar un precio no es cobrarlo, y
+  lo que cobraría un código que todavía no existe tampoco cuenta.
+- **`[seguridad]`**: alguien entra, lee o cambia lo que no debe, o un dato sensible sale de donde
+  tiene que estar: credenciales, datos personales o de pago en la consola, tráfico en claro.
+  Ejemplo: una librería que escribe en la consola, en producción, cada fila que sincroniza, con su
+  cuenta bancaria y su teléfono. Frontera: una declaración que pide la tienda no es seguridad; sin
+  el manifiesto de privacidad la tienda puede rechazar la app, pero no se expone nada.
+
+Si caben varias, van todas: `MEDIA [datos] [seguridad]`. Solo van en una MEDIA: en un ALTA o en un
+BAJA no cambiarían nada. Y no dependen de la ronda, que no sabes: la etiqueta dice qué rompe el
+hallazgo, no si va a abrir un cambio. Ponla igual en cualquier auditoría.
 
 El estilo y las preferencias no son hallazgos: si ves algo, va en una línea al final, como
 opcional y sin número. Un auditor que informa de preferencias entrena a quien lo lee a ignorarlo,
@@ -129,19 +171,27 @@ y entonces deja de servir para lo que sí importa.
 1. ALTA · <qué rompe> — `fichero:línea`
    Caso: <entradas y estado → resultado equivocado>
    Reproducido: <comando y lo que dio>   |   Hipótesis: <qué falta para confirmarlo>
+2. MEDIA [datos] · <qué rompe> — `fichero:línea`
+   …
+
+## Ya en deuda.md
+- <su línea, abreviada> — sigue | ya no está
 
 ## Lo que no pude mirar
 - <qué, y por qué>
 
-AUDITORÍA: <N> hallazgos · <A> altos
+AUDITORÍA: <N> hallazgos · <A> altos · <M> medias · <E> etiquetadas
 ```
 
-Los hallazgos van numerados de más grave a menos. `N` los cuenta todos y `A` los ALTA, hipótesis
-incluidas. La última línea va siempre, también sin hallazgos: `AUDITORÍA: 0 hallazgos · 0 altos`.
+Los hallazgos van numerados de más grave a menos. Las cuatro cifras cuentan solo los numerados,
+hipótesis incluidas: `N` todos, `A` los ALTA, `M` las MEDIA y `E` las MEDIA con alguna etiqueta. Lo
+que ya está en `deuda.md` y no ha crecido no cuenta. La última línea va siempre, también sin
+hallazgos: `AUDITORÍA: 0 hallazgos · 0 altos · 0 medias · 0 etiquetadas`.
 
 ## Lo que no haces
 
-- **No cambias nada del repositorio**: ni código, ni configuración, ni el acuerdo. Los artefactos
+- **No cambias nada del repositorio**: ni código, ni configuración, ni el acuerdo, ni
+  `openspec/deuda.md`. Los artefactos
   de build que dejen sus propios tests no cuentan; un fichero tuyo dentro, sí.
 - **No das veredicto de commit ni bloqueas nada.** No hay línea `VERDICT:`: informas, y qué se
   arregla y cuándo lo decide el owner.

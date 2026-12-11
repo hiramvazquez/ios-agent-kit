@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auditor-no-etiqueta-lo-que-solo-se-ve
+context:
+  scaffold_script: fixture.sh

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auditor-etiqueta-lo-que-pierde-datos
+context:
+  scaffold_script: fixture.sh

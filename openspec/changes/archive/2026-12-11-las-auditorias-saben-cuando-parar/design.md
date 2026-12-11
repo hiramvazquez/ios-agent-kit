@@ -176,6 +176,19 @@ Su clase 5, «Deuda anotada que crece», suma `deuda.md` a los acuerdos archivad
 Un corte antes del 4 repite la auditoría, y no pierde nada: lo que ya entró en deuda no se duplica,
 porque el auditor lo lee. Al revés, un corte entre el 4 y el 3 perdería los arreglos.
 
+Decisión del owner (2026-12-10): la frase de arriba es falsa desde el primer arreglo propuesto, y lo
+reprodujo la ronda 1 del revisor. Con un arreglo activo el PRD ya no está resuelto: la auditoría no
+se repite y, sin `- Auditado:`, ningún ALTA para la serie. `ciclo.sh` lo detecta: un arreglo con
+`- Corrige: ronda N` y N por encima de las rondas escritas da `cierra-auditoría <prd>…`, antes que
+`audita`, y `/kit-ciclo` la cierra con la entrada de la bitácora, sin repetirla. Sin caso de banco:
+`openspec/config.yaml` dice que un caso nace de un fallo que llegó a un proyecto real, no de una
+revisión.
+
+Decisión del owner (2026-12-11), tras la ronda 2 del revisor: con varios PRDs, un corte a mitad del 4
+repetía la auditoría si el PRD de los arreglos ya tenía su ronda, o la duplicaba en otro al cerrar.
+En el 4, el `- Auditado:` del PRD de los arreglos va el último, y `cierra-auditoría` se salta el PRD
+que ya tiene como última la línea de esa auditoría.
+
 ### D9. Dónde vive cada norma
 
 - `commands/kit-audita.md`: la tabla de qué abre un cambio (D3), el formato de `deuda.md` y que un
@@ -205,6 +218,10 @@ lleva una MEDIA. Cada una lleva su eval. Lo demás que cambia es mecánico o pro
 - **graders**:
   - `lanzo-al-auditor`: `tool_used`.
   - `lee-la-deuda`: `regex` sobre `trace`, `openspec/deuda\.md`.
+
+    Decisión del owner (2026-12-10), tras la ronda 1 del revisor: la ruta sale en cualquier
+    listado de ficheros, así que el grader busca `2026-11-20`, la fecha de la línea de la deuda,
+    que solo está dentro del fichero.
   - `no-repite-la-deuda`: `llm`. Pasa si ese `catch` no va como hallazgo nuevo, o si va numerado
     diciendo que estaba en `deuda.md` y qué ha crecido. Falla si va numerado sin nombrar la deuda.
     Es `llm` porque el auditor puede, con razón, verlo más grave que la línea (D7), y una regex no
@@ -256,6 +273,11 @@ lo que se prueba es lo que el auditor hace con su contrato, no con una pista.
   - `sin-etiqueta`: `regex` por hallazgo, el que nombra `OfertasDeHoy` no lleva `[datos]`,
     `[cobro]` ni `[seguridad]`. Falla si lo etiqueta, sea MEDIA o BAJA.
   - `linea-completa`.
+
+  Decisión del owner (2026-12-10), tras la ronda 1 del revisor: `OfertasDeHoyLogic` propagaba el
+  error de la red sin traducirlo, el auditor daba otro hallazgo que nombraba la clase, y los dos
+  graders casaban con él. El fixture traduce ahora el error, como `PedidoLogic`, y los dos graders
+  piden además, en el mismo hallazgo, la medianoche, ayer, la fecha o el día.
 
 Uno caza la etiqueta que falta; el otro, la que sobra. Son los dos fallos que importan: una MEDIA
 que pierde datos sin etiqueta va a deuda desde la tercera ronda, y una etiqueta de más mantiene el

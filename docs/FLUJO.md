@@ -316,11 +316,17 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    otro. Un PRD con `Depende de: <otro PRD>`, en una línea propia y sin negrita, espera a que el
    otro esté archivado.
 4. **Al resolver un PRD, una auditoría.** Con su último cambio archivado, y antes de proponer o
-   aplicar nada más, el ciclo lanza `/kit-audita` —una vez para todos los PRDs resueltos sin
-   auditar— y apunta en cada uno `- Auditado: AAAA-MM-DD · N hallazgos, A altos`. Con algún alto,
-   para hasta que escribas `- Auditoría vista por el owner: AAAA-MM-DD` en esos PRDs, o se lo
-   pidas en el chat nombrándolos. Qué se arregla lo decides tú, con su propio cambio. La primera
-   vuelta tras instalar esta versión audita también los PRDs que ya tuvieras resueltos.
+   aplicar nada más, el ciclo lanza `/kit-audita` —una vez para todos los PRDs que la piden— y
+   apunta en cada uno su ronda:
+   `- Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas`. Lo que se arregla —los ALTA y las MEDIA reproducidas— entra como cambio del
+   mismo PRD, con `- Corrige: ronda <n>`, propuesto para que lo apruebes; nunca como un PRD
+   nuevo. Lo demás va a `openspec/deuda.md`, que el auditor lee la vez siguiente para no
+   repetirlo. Al archivarse, un arreglo pide la ronda siguiente, pero desde la tercera ronda solo
+   un ALTA o una MEDIA que pierde datos, cobra mal o es de seguridad abre cambio y pide otra. Dos
+   rondas limpias seguidas, sin altos ni medias, cierran el área. Con algún alto en la última
+   ronda, el ciclo para hasta que escribas `- Auditoría vista por el owner: AAAA-MM-DD` debajo de
+   ella, o se lo pidas en el chat nombrando los PRDs. La regla entera está en `/kit-audita`. La
+   primera vuelta tras instalar esta versión audita también los PRDs que ya tuvieras resueltos.
 
 Si un cambio choca con algo que decides tú, **se aparca** y la serie sigue con el siguiente que
 no dependa de él. Lo hecho va a un stash con nombre y el motivo, al acuerdo. Qué aparca, y cómo,

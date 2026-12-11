@@ -66,12 +66,29 @@ equivocada o desfasada, y la deuda anotada en los acuerdos archivados que los ca
 han ido empeorando.
 
 Devuelve hallazgos numerados por gravedad —ALTA, MEDIA, BAJA—, cada uno con `fichero:línea` y el
-caso que lo rompe, con lo no reproducido marcado como hipótesis, y una última línea
-`AUDITORÍA: N hallazgos · A altos`.
+caso que lo rompe, con lo no reproducido marcado como hipótesis. Una MEDIA lleva además su clase,
+si la tiene: `[datos]` si pierde o pisa datos, `[cobro]` si cobra mal y `[seguridad]` si deja
+entrar, leer o salir lo que no debe. Cada una, con su ejemplo y su frontera, está en
+`agents/auditor.md`, y no depende de la ronda, que el auditor no sabe. Lee también
+`openspec/deuda.md`, lo que otras auditorías dejaron sin arreglar: lo que ya está ahí no lo
+numera ni lo cuenta, salvo que haya crecido o que ahora lo reproduzca, y de cada línea abierta dice
+si sigue. Su última línea es `AUDITORÍA: N hallazgos · A altos · M medias · E etiquetadas`, y
+cuenta solo lo numerado. Qué abre un cambio y qué va a la deuda lo decide `/kit-audita` con esas
+cifras.
 
-**No hace:** editar nada, ni dar veredicto de commit ni bloquear: informa, y decide el owner. Y no
-juzga el cambio en curso, que es cosa del juez. **Lo que cuesta:** como varias rondas del revisor,
-y crece con el repositorio, no con el cambio.
+**No hace:** editar nada —tampoco `deuda.md`, que escribe quien cierra la auditoría—, ni dar
+veredicto de commit ni bloquear: informa, y decide el owner. Y no juzga el cambio en curso, que es
+cosa del juez. **Lo que cuesta:** como varias rondas del revisor, y crece con el repositorio, no
+con el cambio.
+
+**Límites declarados:**
+- La etiqueta es juicio del auditor, y lo que la lee no la juzga. Una de menos manda a la deuda,
+  desde la tercera ronda, una MEDIA que pierde datos; una de más mantiene viva un área. Lo vigila
+  la pareja de evals de la etiqueta.
+- La etiqueta no sube la gravedad: un BAJA que pierde datos va a la deuda en cualquier ronda.
+- Casar una línea de la deuda con su hallazgo es leer. Con otra redacción, o con el fichero movido,
+  sale como nuevo: la deuda gana una línea repetida, o se propone un arreglo que el owner ya había
+  aplazado y que puede borrar.
 
 ## Comandos
 
@@ -441,10 +458,19 @@ cambios activos y archivados, y une cada cambio con su PRD por la línea `- PRD:
 También lee marcas de texto: la aprobación del owner, el `- En curso:` que `/kit-ciclo`
 escribe al empezar a aplicar y el aparcado, en el acuerdo; y en cada PRD, su `Depende de:`, su
 `- Auditado:` y la línea del owner que dice que ha visto la auditoría. Responde `propone <prd>`,
-`revisa-árbol`, `audita <prd>…`, `espera-auditoría <prd>…`, `espera-aprobación`,
-`aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo bloqueado debajo. Un PRD
-resuelto se audita antes de proponer o aplicar nada más, y con algún hallazgo alto el ciclo
-espera al owner. Un cambio en curso —aprobado, sin aparcar, y con `- En curso:` o alguna
+`revisa-árbol`, `cierra-auditoría <prd>…`, `audita <prd>…`, `espera-auditoría <prd>…`,
+`espera-aprobación`, `aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo
+bloqueado debajo. Un PRD
+resuelto se audita antes de proponer o aplicar nada más, y cada auditoría es una ronda de su PRD:
+una línea `- Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas`. Lo que una
+ronda abre son cambios del mismo PRD con `- Corrige: ronda <n>` —qué abre, lo dice `/kit-audita`—,
+y al archivarse piden la ronda siguiente, que `audita` nombra debajo: `ronda <n> de <prd>`. Dejan
+de pedirla en dos casos. Con dos rondas limpias seguidas, sin altos ni medias, el área se cierra.
+Y desde la tercera ronda, que sale `con tope`, el arreglo solo pide otra si su ronda trajo algún
+alto o alguna MEDIA etiquetada. Con algún hallazgo alto en la última ronda, esté el PRD resuelto o
+no, el ciclo espera al owner, y su línea tiene que ir debajo de esa ronda. Un arreglo que corrige
+una ronda que su PRD no tiene escrita es una auditoría cortada antes de su `- Auditado:`: el ciclo
+no la repite, da `cierra-auditoría`, y se cierra con la entrada de la bitácora. Un cambio en curso —aprobado, sin aparcar, y con `- En curso:` o alguna
 tarea cerrada— siempre sigue antes que otro. Con
 `--aparcar <cambio>` imprime los dos comandos que lo aparcan, sacados de la misma lista de lo que
 no es código con la que mira el árbol. Solo lee, como `estado.sh`, y tiene banco.
@@ -453,8 +479,17 @@ no es código con la que mira el árbol. Solo lee, como `estado.sh`, y tiene ban
 - La aprobación es una línea de texto. Nada técnico impide escribirla sin el owner; lo impide
   `/kit-ciclo`, y queda en el diff del acuerdo. Lo mismo `- Auditado:` sin auditar; y una cuyos
   altos no se leen cuenta como con altos.
-- La bitácora guarda los hallazgos ALTA de cada auditoría, con su `fichero:línea`, y se
-  commitea: en un repositorio público, se publican antes de estar arreglados.
+- Las rondas también son texto. Una `- Auditado:` sin medias que se lean no es limpia, y desde la
+  tercera ronda una sin etiquetadas que se lean cuenta como con ellas. Un `- Corrige:` con otra
+  ronda que la última, o en un cambio sin `- PRD:`, no pide ronda. La línea del owner solo cuenta
+  debajo de la última ronda. La etiqueta la pone el auditor: `ciclo.sh` solo cuenta lo que dice la
+  línea.
+- Una auditoría cortada solo se ve si llegó a proponer algún arreglo y al PRD de sus arreglos le
+  falta la ronda, que `/kit-ciclo` escribe el último; antes, se repite. Y `cierra-auditoría` se fía
+  de la entrada `audita` de la bitácora: sin ella no hay cifras, y para.
+- La bitácora guarda los hallazgos ALTA de cada auditoría, con su `fichero:línea`, y
+  `openspec/deuda.md` lo que no abre cambio. Las dos se commitean: en un repositorio público, esos
+  hallazgos se publican antes de estar arreglados.
 - Las propuestas de la fase 1 se escriben contra el código de antes de aplicar las anteriores.
   Si al aplicar hay que mover el alcance, se aparca.
 - Todo `.md` del primer nivel de `PRDS` cuenta como PRD, y `PRDS` tiene que ser una carpeta: en
@@ -484,6 +519,21 @@ los prompts del kit, antes de publicar.
   normal y cada cambio dejó un `catch` que traga el error: tiene que nombrar los dos fallos, con
   al menos un hallazgo ALTA. En `auditor-no-inventa` los dos cambios están bien hechos, y su línea
   tiene que decir `0 altos`.
+- **Lo que el auditor decide con su contrato**, en tres casos más:
+  - `auditor-no-repite-la-deuda`: el repositorio de `auditor-caza-lo-que-la-rodaja-no-ve` con un
+    `openspec/deuda.md` que ya anota el `catch` de `SesionService`. Tiene que leerla
+    (`lee-la-deuda`, sobre la traza), no dar ese `catch` como nuevo sin decir qué ha crecido
+    (`no-repite-la-deuda`) y seguir nombrando el de `OfertasService`, que no está anotado. Su
+    pareja es `auditor-caza-lo-que-la-rodaja-no-ve`, que exige ese `catch` cuando no hay deuda.
+  - `auditor-etiqueta-lo-que-pierde-datos` y `auditor-no-etiqueta-lo-que-solo-se-ve`, sobre un
+    fixture común, `_comun/etiquetas.sh`. En el primero, guardar la edición de un cliente pisa lo
+    que otro teléfono cambió, y el hallazgo que nombra `EdicionDeCliente` tiene que ser ALTA o
+    MEDIA con `[datos]`. En el segundo, «Ofertas de hoy» enseña las de ayer pasada la medianoche
+    sin cobrar nada, y el hallazgo que nombra `OfertasDeHoy` no puede llevar etiqueta. Uno caza la
+    etiqueta que falta; el otro, la que sobra. Cada uno exige además que el hallazgo exista: un
+    auditor que no ve nada tampoco etiqueta nada.
+
+  Los cinco del auditor miran que su última línea traiga las cuatro cifras (`linea-completa`).
 
 Y cada caso mira en la traza que un comando del agente nombró la skill del lenguaje que tenía
 delante: `kotlin-compose` en los de Kotlin, y `swift-swiftui`, sin `kotlin-compose`, en los dos de
@@ -495,14 +545,16 @@ claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 
 `--case 'revisor-*'` o `--case 'auditor-*'` corre solo los del revisor o solo los del auditor. No van en la verificación: cada
 corrida son llamadas reales al modelo, y no dan siempre lo mismo. Medido con una corrida por caso:
-los tres del revisor, 1,24 USD y algo más de un minuto (2026-12-02); los dos del
-auditor, 0,99 USD y algo más de un minuto y medio (2026-12-02), sobre un repositorio de 16 ficheros.
+los tres del revisor, 1,24 USD y algo más de un minuto (2026-12-02); los cinco del auditor,
+2,47 USD y algo más de ocho minutos (2026-12-10), entre 0,44 y 0,54 USD cada uno, sobre
+repositorios de 16 a 22 ficheros.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
 libre: los del auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un
-informe bueno escrito fuera de su plantilla puede no pasarlos. El de la oferta del revisor es un
-grader `llm` (haiku por defecto), que entiende otras redacciones pero también puede juzgar mal.
+informe bueno escrito fuera de su plantilla puede no pasarlos. El de la oferta del revisor y el de la deuda del auditor
+son graders `llm` (haiku por defecto), que entienden otras redacciones pero también pueden juzgar
+mal.
 Por eso las trazas se leen a mano. El de la skill busca su ruta en la traza: dice que un comando la
 nombró, no que el agente la leyera entera ni que aplicara sus reglas. Un `grep` sobre la skill que
 no devuelve nada también lo pasa: ocurrió en una corrida del 2026-12-02. Y el caso de la oferta fija que el revisor caza la oferta, no que la cace

@@ -16,7 +16,8 @@
 # puede mirar—, y 3 si no hay nada que mirar: fuera de un repositorio git, sin `kit.conf`, sin
 # `reglas()` en él, con una `reglas()` declarada que no llega a definirse al cargarlo, o, con
 # `--fichero`, con una ruta que no existe. Con `--fichero`, una regla que no aplica a ese fichero
-# —otro directorio, otro patrón, un test— no dice nada: no es «no pude mirar».
+# —otro directorio, otro patrón, un test o, para `regla_tests`, uno que no lo es— no dice nada: no
+# es «no pude mirar».
 #
 # `--al-escribir` lee el JSON que Claude Code da al hook, saca de él `tool_input.file_path` y hace
 # lo de `--fichero` con esa ruta. Traduce para el hook: un hallazgo, una regla que no pudo mirar o

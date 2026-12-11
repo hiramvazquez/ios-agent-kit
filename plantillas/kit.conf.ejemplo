@@ -80,8 +80,9 @@ verificaciones() {
 ##
 ## JAVA_HOME, fijado aquí y no heredado del shell: una sesión de Claude Code no carga tu
 ## .zshrc, y gradlew usaría entonces el java del PATH. Es también el JDK que nombra la firma.
+## En el CI (CI=true) se queda el que deja actions/setup-java: java_home solo existe en macOS.
 ## ANDROID_HOME no hace falta si tu local.properties dice dónde está el SDK.
-# export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+# [ "${CI:-}" = true ] || export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 #
 # FUENTES="shared androidApp iosApp"
 #
@@ -106,15 +107,43 @@ verificaciones() {
 ## Una regla es: nombre, ficheros, expresión prohibida y, si hace falta, excepto y sus rutas.
 ## Miran el código de producción, sin los tests. La cáscara (shared, androidApp, iosApp) compone
 ## y resuelve, así que queda fuera de las de capa. regla_catch_mudo lleva el nombre de la función
-## de tu registro de errores; un catch que no la llama ni relanza es mudo.
+## de tu registro de errores; un catch que no la llama ni relanza es mudo. regla_tests es una regla
+## que mira solo los tests: aquí, un ViewModel probado con su Logic real en vez de con un doble.
 # reglas() {
 #     regla "View sin Logic ni datos" '*View.kt' '\b\w*(Logic|Store|Storing|Service|Servicing)\b' excepto 'shared/*'
 #     regla "ViewModel sin datos" '*ViewModel.kt' '\b(\w*Store|\w*Service|Supabase\w*|PowerSync\w*|Container)\b'
 #     regla "Logic sin Compose ni navegación" '*Logic.kt' '^import (androidx\.compose|org\.jetbrains\.compose)|\b(Router|Coordinator)\b'
 #     regla "resolve solo en los módulos" '*.kt' '\.resolve<' excepto '*Module.kt' 'shared/*' 'androidApp/*' 'iosApp/*'
+#     regla_tests "ViewModel probado con un doble" '*ViewModelTest.kt' '\b[A-Z]\w*ViewModel\(\s*[A-Z]\w*Logic\('
 #     regla_secretos
 #     regla_consola
 #     regla_http
 #     regla_catch_mudo registraError
+# }
+#
+## Que cada ViewModel tenga en sus tests un doble de su Logic no es una línea prohibida: es una
+## correspondencia entre dos ficheros, y una regla mira líneas. Por eso es un paso, que se pone
+## dentro de verificaciones(); esta función, que lo hace, se descomenta con el bloque:
+##     paso "tests · cada ViewModel con un doble de su Logic" viewmodels_sin_doble
+## Nombra cada *ViewModel.kt de producción cuyo *LogicProtocol declara su módulo y cuyos tests
+## (src/*Test*, src/test) no tienen una clase que lo implemente; sin protocolo, como una base
+## abstracta, no tiene Logic. Sin ninguno que mirar, o con un FUENTES que no existe, sale en rojo: no
+## haber mirado no es verde. Es texto, línea a línea: da por bueno un doble que herede los cuerpos
+## del protocolo, y una clase que lo recibe; y nombra un doble con la cabecera en varias líneas, que
+## Konsist sí lee. Medido el 2026-12-10 en ValetLavanderia, un proyecto KMP: de 23 ViewModels con
+## Logic, nombra 18, en menos de medio segundo.
+# viewmodels_sin_doble() {
+#     local d vm base mod vistos=0 n=0
+#     for d in ${FUENTES:-.}; do [ -d "$d" ] || { echo "no existe $d: quítalo de FUENTES"; return 1; }; done
+#     while IFS= read -r vm; do
+#         case "$vm" in */test/*|*/tests/*|*/test[A-Z]*/*|*Test/*|*Tests/*) continue ;; esac
+#         base="${vm##*/}"; base="${base%ViewModel.kt}"; mod="${vm%%/src/*}"
+#         grep -rqE "interface[[:space:]]+${base}LogicProtocol([^A-Za-z0-9_]|\$)" "$mod/src" || continue
+#         vistos=$((vistos + 1))
+#         grep -rqE "(class|object)[[:space:]][^{]*[:,][[:space:]]*${base}LogicProtocol([^A-Za-z0-9_]|\$)" \
+#             "$mod"/src/*[Tt]est* 2>/dev/null || { echo "  $vm"; n=$((n + 1)); }
+#     done < <(find ${FUENTES:-.} -name build -prune -o -name '*ViewModel.kt' -path '*/src/*' -print | sort)
+#     [ "$vistos" -gt 0 ] || { echo "no ha mirado ningún ViewModel con su *LogicProtocol: revisa los nombres"; return 1; }
+#     [ "$n" -eq 0 ] || { echo "$n ViewModel(s) sin un doble de su Logic en sus tests"; return 1; }
 # }
 #<<< REGLAS

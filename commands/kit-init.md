@@ -3,7 +3,7 @@ description: Prepara este proyecto para el kit — kit.conf, OpenSpec y las regl
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
-Prepara ESTE proyecto. Son cuatro pasos y ninguno se hace a ciegas: mira el repo antes de
+Prepara ESTE proyecto. Son cinco pasos y ninguno se hace a ciegas: mira el repo antes de
 escribir nada.
 
 ## 1. OpenSpec
@@ -50,7 +50,32 @@ base, con **los comandos reales de este proyecto**. Se verifica al final, con to
   pruébalas antes de dejarlas: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/reglas.sh"`. Una regla de capa
   que da hallazgos sobre código que hoy está bien está mal escrita para este proyecto: ajústala. Una
   de seguridad o la del `catch` mudo que encuentra algo real no se tapa con una excepción: se queda
-  comentada, y se le dice al owner qué encontró. Solo se activan las que salen en verde.
+  comentada, y se le dice al owner qué encontró. Solo se activan las que salen en verde. Una norma
+  de los tests que se lee en una línea —un ViewModel probado con su Logic real— es una `regla_tests`,
+  que mira solo los tests.
+
+**Y Konsist**, para lo que una regla de texto no ve: una correspondencia entre ficheros, o una firma
+partida en varias líneas. Explícaselo al owner en cuatro líneas. Son tests de JUnit que leen el
+código de todo el proyecto desde un módulo JVM aparte. Montarlo añadiría ese módulo, `konsist/`, y
+Konsist y JUnit al catálogo, como dependencias de test. La primera ejecución baja Konsist y su compilador de Kotlin,
+unos 60 MB. Y los ejemplos traen tres normas: cada ViewModel con Logic tiene en los tests un doble
+de su `*LogicProtocol`, solo el composable que da nombre a un `*View.kt` recibe el ViewModel, y un
+`*LogicProtocol` no tiene cuerpos. **Solo con su sí**:
+1. añade al catálogo (`gradle/libs.versions.toml`) las líneas de la cabecera de
+   `${CLAUDE_PLUGIN_ROOT}/plantillas/konsist/build.gradle.kts`, e `include(":konsist")` a
+   `settings.gradle.kts`;
+2. copia `${CLAUDE_PLUGIN_ROOT}/plantillas/konsist/` a `konsist/`, con los nombres de capa de este
+   proyecto;
+3. corre `./gradlew :konsist:test`;
+4. añade `paso "arquitectura · konsist" ./gradlew :konsist:test` a `verificaciones()`, y a `LIMITES`
+   que Konsist necesita red la primera vez: sin ella, solo corre si ya está en la caché de Gradle.
+   Si algún test falla sobre el código de hoy, no se tapa: el test se queda como está, se le dice
+   al owner qué encontró, como con las reglas de seguridad, y se quedan comentados el `paso` y el
+   `include(":konsist")`. Incluido, el módulo corre en cualquier `./gradlew test`, `check` o `build`,
+   y la firma saldría en rojo igual.
+
+Sin su sí no cambian ni el catálogo, ni `settings.gradle.kts`, ni `kit.conf`. En un proyecto sin
+Gradle, Konsist no se propone.
 
 ## 3. Estado local fuera de git
 
@@ -90,6 +115,56 @@ con lo de este proyecto**: módulos, capas, dónde vive la lógica, qué linter 
 Si el repo ya tiene `AGENTS.md` o `CLAUDE.md`, **no los dupliques**: cítalos desde el
 `context` y deja que sigan mandando ellos.
 
+## 5. El CI que corre la misma verificación
+
+La puerta de commit es local: se la salta `--no-verify`, y no existe en una máquina donde no se ha
+corrido `/kit-verifica`. **Propón** el CI de `${CLAUDE_PLUGIN_ROOT}/plantillas/ci-kit-verifica.yml.ejemplo`,
+rellenando lo que marca con «/kit-init»:
+- `KIT_VERSION`, la de `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`: el CI clona el kit en su
+  tag, `ios-agent-kit--v<versión>`;
+- la rama principal;
+- `runs-on`: `macos-15` si `kit.conf` tiene pasos de iOS o de Xcode, y `ubuntu-latest` si no;
+- con Gradle, `setup-java` con el JDK del `JAVA_HOME` de `kit.conf`. Con pasos de iOS o de Xcode,
+  `setup-xcode` con la versión que fije el proyecto: un proyecto KMP con iOS lleva los dos, y uno
+  sin Gradle, solo `setup-xcode`.
+
+Si `kit.conf` fija `JAVA_HOME` sin mirar `CI`, propón también la línea del bloque KMP de la
+plantilla, que en el CI deja la de `setup-java`. **Solo con el sí del owner** se escribe en
+`.github/workflows/kit-verifica.yml`.
+
+Que el CI **bloquee** no depende del fichero: depende de que la rama esté protegida y exija el check
+`kit-verifica`. Averígualo solo leyendo. Nada de esto escribe en GitHub, y el endpoint
+`…/branches/<rama>/protection` no se usa: sin ser administrador da 404, y su error no fija el texto.
+
+```bash
+command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || echo "sin gh o sin sesión"
+gh repo view --json nameWithOwner,visibility,defaultBranchRef
+gh api "repos/<dueño>/<repo>/branches/<rama>" \
+    --jq '{protected, exige: .protection.required_status_checks.contexts}'
+```
+
+- Rama protegida y `kit-verifica` entre lo que exige: el CI ya bloquea. Dilo, y no preguntes el plan.
+- Repositorio público, o rama ya protegida: la protección está disponible. Camino A.
+- Privado y sin proteger: **pregunta al owner** si su plan permite proteger ramas en privados. Según
+  la referencia de la API de GitHub, está en los públicos con cualquier plan, y en los privados con
+  Pro, Team o Enterprise: https://docs.github.com/en/rest/branches/branch-protection. No deduzcas el
+  plan de un error.
+- Sin `gh`, o sin sesión: pregunta.
+
+**Camino A, con protección de rama.** Recomienda proteger `main`, exigir el check `kit-verifica` y
+activar «Do not allow bypassing the above settings», para que tampoco se lo salten los
+administradores. Lo hace el owner en GitHub, no el kit.
+
+**Camino B, sin protección.** Dilo así: el CI marca en rojo cada push y cada pull request con algo
+roto, pero no impide el merge ni el push. Lo que bloquea es la puerta `pre-commit` local, que se
+salta con `git commit --no-verify` y no existe en una máquina donde no se ha corrido
+`/kit-verifica`. Qué activar si el plan cambia está en `${CLAUDE_PLUGIN_ROOT}/docs/PIEZAS.md`, en
+«La puerta de commit».
+
+Si no sabes cuál toca, describe los dos y no des ninguno por hecho. **Nunca** protejas la rama ni
+escribas nada en GitHub: es configuración del repositorio, pide ser administrador y la decide el
+owner.
+
 ## Al terminar
 
 Con todo escrito, **corre `/kit-verifica`**. Va al final porque se firma el árbol: verificar
@@ -100,5 +175,5 @@ verificado no invalida la firma—, pero stagea **solo eso**: lo que ya hubiera 
 ahora, no la primera vez que alguien intente commitear. Además deja instalada la puerta de
 commit.
 
-Di en tres líneas qué ha quedado montado, qué comando verifica el proyecto, y cuál es el
-siguiente paso real: `/openspec-propose "<lo que quieras construir>"`.
+Di en tres líneas qué ha quedado montado —con el CI, qué camino toca—, qué comando verifica el
+proyecto, y cuál es el siguiente paso real: `/openspec-propose "<lo que quieras construir>"`.

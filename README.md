@@ -22,6 +22,7 @@ hace falta.
 | «Verificado» leído como «esto pasa», cuando solo pasó aquí | la firma **declara su alcance**: con qué toolchain corrió y qué no cubre |
 | Se olvida de las reglas a mitad de sesión, o tras compactar | **inyección del acuerdo** en cada turno y tras cada compactación |
 | Escribe código que rompe una regla del proyecto y sigue escribiendo encima | **las reglas al escribir** — cada fichero que escribe pasa por las reglas de `kit.conf`, y el aviso le llega en ese turno |
+| La puerta de commit es local: se la salta `--no-verify`, y no existe donde nadie ha verificado | **el CI** que corre la misma verificación (`plantillas/ci-kit-verifica.yml.ejemplo`). Bloquea solo con la rama protegida y exigiendo su check; sin eso, avisa |
 
 Lo que **no** hace: no impide que un modelo alucine, no obliga a nadie a leer una skill, y no
 defiende contra alguien decidido a saltárselo; qué deja abierto la puerta de commit está en

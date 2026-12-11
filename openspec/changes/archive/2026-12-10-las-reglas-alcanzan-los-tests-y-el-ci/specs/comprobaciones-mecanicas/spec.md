@@ -3,7 +3,8 @@
 ### Requirement: Una regla puede mirar solo los tests
 
 `kit.conf` SHALL poder declarar `regla_tests`, con la forma de `regla`, que mire solo los tests:
-lo que está bajo una carpeta `test`, `tests`, `*Test` o `*Tests`, o se llama `*Test` o `*Tests`.
+lo que está bajo una carpeta `test`, `tests`, `test<Algo>` (como `testFixtures`), `*Test` o
+`*Tests`, o se llama `*Test` o `*Tests`.
 Cada hallazgo SHALL salir con su `fichero:línea`, y sin ningún test que mirar SHALL salir rota.
 `regla` NO SHALL mirar los tests, como hoy.
 

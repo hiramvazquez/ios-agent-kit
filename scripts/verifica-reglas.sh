@@ -221,6 +221,49 @@ mkdir -p "$TMP/binpath"; printf '#!/bin/sh\nexit 0\n' > "$TMP/binpath/reglas"; c
 igual "$( cd "$TMP/reglas_en_path" && PATH="$TMP/binpath:$PATH" bash "$REG" >/dev/null 2>&1; echo $? )" 3; caso $? \
     "un ejecutable reglas en el PATH no es la función de kit.conf: sale con 3"
 
+echo "▶ las reglas que miran los tests"
+
+# Por qué existe: H2 de la auditoría de arquitectura de ValetLavanderia (2026-12-09). Su AGENTS.md pide
+# probar cada ViewModel con un doble de su Logic, y 18 de 23 no lo tenían: `OfertasViewModelTest.kt:40-41`
+# construía el ViewModel con la Logic real. Ninguna regla lo veía, porque ninguna miraba los tests.
+H2='\b[A-Z]\w*ViewModel\(\s*[A-Z]\w*Logic\('
+repo_base tests_h2 no
+fichero tests_h2 features/ofertas/src/commonTest/kotlin/OfertasViewModelTest.kt 'class OfertasViewModelTest {
+    private val vm = OfertasViewModel(OfertasLogic(servicio))
+}'
+conf tests_h2 "    regla_tests \"ViewModel con su Logic real\" '*ViewModelTest.kt' '$H2' features"
+S="$(reglas tests_h2)"
+contiene "$S" "features/ofertas/src/commonTest/kotlin/OfertasViewModelTest.kt:2 · ViewModel con su Logic real" \
+    && contiene "$S" "reglas del proyecto" && igual "$(codigo tests_h2)" 1; caso $? \
+    "regla_tests caza un ViewModel construido con su Logic real en un commonTest"
+
+# La pareja: la misma expresión, en producción y en un test.
+repo_base tests_par no
+fichero tests_par features/ofertas/src/commonTest/kotlin/OfertasViewModelTest.kt 'class OfertasViewModelTest {
+    private val vm = OfertasViewModel(OfertasLogic(servicio))
+}'
+fichero tests_par features/ofertas/src/commonMain/kotlin/OfertasModule.kt 'val vm = OfertasViewModel(OfertasLogic(servicio))'
+conf tests_par "    regla_tests \"en los tests\" '*.kt' '$H2' features
+    regla \"en producción\" '*.kt' '$H2' features"
+S="$(reglas tests_par)"
+contiene "$S" "OfertasViewModelTest.kt:2 · en los tests" && ! contiene "$S" "OfertasModule.kt:1 · en los tests" \
+    && contiene "$S" "OfertasModule.kt:1 · en producción" && ! contiene "$S" "OfertasViewModelTest.kt:2 · en producción"; caso $? \
+    "regla_tests no mira el código de producción, y regla sigue sin mirar los tests"
+
+# El kit.conf de ValetLavanderia lleva el paso «supabase · ningún PIN escrito», escrito a mano con
+# un grep, porque «las reglas del kit no miran las carpetas de tests».
+repo_base tests_pin no
+fichero tests_pin supabase/tests/probar.sh 'curl -d "pin=123456" "$URL"'
+conf tests_pin "    regla_tests \"ningún PIN escrito\" '*.sh' '(pin=|PIN_[A-Z0-9]*=)[0-9]{6}([^0-9]|\$)' supabase/tests"
+contiene "$(reglas tests_pin)" "supabase/tests/probar.sh:1 · ningún PIN escrito"; caso $? \
+    "regla_tests caza un PIN escrito en supabase/tests/"
+
+repo_base tests_vacio no
+fichero tests_vacio features/a/src/commonMain/kotlin/A.kt 'fun a() = 1'
+conf tests_vacio "    regla_tests \"sin tests\" '*.kt' 'Logic' features"
+contiene "$(reglas tests_vacio)" "«sin tests» no puede mirar" && igual "$(codigo tests_vacio)" 1; caso $? \
+    "una regla_tests sin ningún test que mirar sale rota"
+
 echo "▶ la plantilla"
 
 PL="$(dirname "$REG")/../plantillas/kit.conf.ejemplo"
@@ -230,6 +273,32 @@ bash -n "$TMP/kmp.conf" && ! bash -c "paso() { :; }; . '$TMP/kmp.conf'; declare 
     && bash -n "$TMP/reglas.conf" && bash -c "paso() { :; }; . '$TMP/reglas.conf'; declare -F reglas >/dev/null" 2>/dev/null; caso $? \
     "el bloque KMP, descomentado, pasa bash -n y no activa las reglas; su bloque, aparte, también pasa y las define" \
     "el sed del bloque KMP dejaba reglas() activa en cualquier repositorio Gradle"
+
+# El paso de la correspondencia de H2: su función va en el bloque de reglas, y su línea, tal cual, se
+# pone en verificaciones(). El bloque KMP no lo activa. Sobre un repositorio con un ViewModel con
+# doble y otro sin él, nombra solo el segundo. Y no nombra uno sin Logic: medido sobre una copia de
+# ValetLavanderia, mirando todo FUENTES salían también su `BaseViewModel` y la cáscara `InicioViewModel`.
+repo_base dobles no
+fichero dobles features/a/src/commonMain/kotlin/AViewModel.kt 'class AViewModel'
+fichero dobles features/a/src/commonMain/kotlin/ALogic.kt 'interface ALogicProtocol : Logic'
+fichero dobles features/a/src/commonTest/kotlin/ALogicMock.kt 'class ALogicMock : ALogicProtocol { }'
+fichero dobles features/b/src/commonMain/kotlin/BViewModel.kt 'class BViewModel'
+fichero dobles features/b/src/commonMain/kotlin/BLogic.kt 'public interface BLogicProtocol : Logic {'
+fichero dobles features/b/src/commonTest/kotlin/BViewModelTest.kt 'val vm = BViewModel(BLogic())'
+fichero dobles features/c/src/commonMain/kotlin/BaseViewModel.kt 'abstract class BaseViewModel'
+LINEA="$(sed -n 's/^##[[:space:]]*\(paso "tests · cada ViewModel con un doble de su Logic" .*\)$/\1/p' "$PL")"
+printf '%s\nFUENTES=features\nverificaciones() {\n    %s\n}\n' "$(cat "$TMP/reglas.conf")" "$LINEA" > "$TMP/dobles.conf"
+S="$( cd "$TMP/dobles" && bash -c "paso() { shift; \"\$@\"; }; . '$TMP/dobles.conf'; verificaciones" 2>&1 )"; C=$?
+[ -n "$LINEA" ] && bash -n "$TMP/dobles.conf" \
+    && ! bash -c "paso() { :; }; . '$TMP/kmp.conf'; declare -F viewmodels_sin_doble >/dev/null" 2>/dev/null \
+    && ! grep -q '^[^#]*viewmodels_sin_doble' "$TMP/kmp.conf" \
+    && igual "$C" 1 && contiene "$S" "features/b/src/commonMain/kotlin/BViewModel.kt" && ! contiene "$S" "AViewModel" \
+    && ! contiene "$S" "BaseViewModel"; caso $? \
+    "el paso de la correspondencia, descomentado, pasa bash -n y nombra el ViewModel sin doble, no uno sin Logic; el bloque KMP no lo activa"
+
+# En el CI, setup-java deja puesto JAVA_HOME y /usr/libexec/java_home no existe en Linux.
+igual "$( CI=true JAVA_HOME=/opt/jdk-ci bash -c "paso() { :; }; . '$TMP/kmp.conf'; printf '%s' \"\$JAVA_HOME\"" 2>/dev/null )" /opt/jdk-ci; caso $? \
+    "con CI=true, el bloque KMP deja el JAVA_HOME que ya había"
 
 echo "▶ lo que cazó la ronda 2"
 

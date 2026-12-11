@@ -554,6 +554,7 @@ derivados_propios() {
 # argumentos. Cada regla rota suma uno a REGLAS_ROTAS. Los DIR por defecto son `FUENTES`.
 #
 #   regla "<nombre>" '<ficheros>' '<expresión>' [DIR…] [excepto '<ruta>'…]
+#   regla_tests "<nombre>" '<ficheros>' '<expresión>' [DIR…] [excepto '<ruta>'…]   ← solo los tests
 #   regla_secretos
 #   regla_consola [DIR…]
 #   regla_http [DIR…]
@@ -615,6 +616,14 @@ regla() {
     _no_aplica "$ficheros" && return 0
     # Con `=`: una expresión que empieza por `-` no se toma por una opción.
     _reglas_py expresion --nombre="$nombre" --ficheros="$ficheros" --expr="$expr" \
+        ${_EXCEPTO[@]+"${_EXCEPTO[@]}"} -- "${_DIRS[@]}"
+}
+# Como `regla`, pero mira solo los tests: los que `reglas.py` reconoce por su carpeta o su nombre.
+regla_tests() {
+    local nombre="$1" ficheros="$2" expr="$3"; shift 3
+    _parte_excepto "$@"
+    _no_aplica "$ficheros" && return 0
+    _reglas_py expresion --tests --nombre="$nombre" --ficheros="$ficheros" --expr="$expr" \
         ${_EXCEPTO[@]+"${_EXCEPTO[@]}"} -- "${_DIRS[@]}"
 }
 regla_secretos() { _reglas_py secretos --nombre "secretos"; }

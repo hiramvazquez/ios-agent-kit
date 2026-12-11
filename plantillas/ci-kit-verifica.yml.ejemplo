@@ -1,0 +1,65 @@
+# Plantilla de ios-agent-kit: el CI que corre la misma verificación que firma en local, el
+# `verifica.sh` del kit, en cada push y en cada pull request a la rama principal. /kit-init la
+# propone, rellena lo marcado con «/kit-init», y solo la escribe en
+# .github/workflows/kit-verifica.yml con el sí del owner.
+#
+# Qué corre: los `paso` de verificaciones() y las reglas de kit.conf, como /kit-verifica. El job
+# falla si sale con 1 (algo en rojo) o con 3 (no pudo mirar): «no pude mirar» no es verde.
+# Qué no corre: los `paso_externo`, que piden red, credenciales o un dispositivo. El aviso de lógica
+# repetida no da ningún grupo: lo tocado sale del árbol de trabajo, y un checkout limpio no tiene
+# nada tocado. La firma se queda en el runner; la que mira la puerta de commit es la local.
+#
+# Que BLOQUEE no depende de este fichero: depende de que la rama esté protegida y exija el check
+# `kit-verifica`. Sin eso, el CI marca el commit en rojo y no impide el merge ni el push. Qué activar
+# en GitHub está en docs/PIEZAS.md del kit, en «La puerta de commit».
+#
+# El kit se clona de su repositorio, que hoy es público, en el tag de la versión instalada, y fuera
+# del árbol del proyecto: dentro entraría en la huella de la firma y en regla_secretos. Si deja de
+# ser público, el clon necesitará un token.
+#
+# Comprobada el 2026-12-10 con el kit 2.8.2 en un repositorio de prueba, rellenada para un proyecto
+# sin Gradle ni Xcode (ubuntu-latest, sin setup-java): verde con el árbol limpio y rojo con una regla
+# rota. macos-15, setup-java y setup-xcode no han corrido todavía en GitHub.
+name: kit-verifica
+
+# Sin filtro de rutas, a propósito: GitHub da por bueno un check exigido que sale «skipped», y
+# filtrar dejaría pasar justo lo que no se miró.
+on:
+  push:
+    branches: [main]            # /kit-init: la rama principal
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  KIT_VERSION: "2.8.2"          # /kit-init: la versión del plugin.json instalado
+
+jobs:
+  kit-verifica:
+    # macos-15 si kit.conf tiene pasos de iOS o de Xcode; si no, ubuntu-latest, que cuesta menos.
+    runs-on: macos-15           # /kit-init
+    steps:
+      - uses: actions/checkout@v4
+
+      # Con Gradle: el JDK del proyecto. Con CI=true, kit.conf deja el JAVA_HOME que pone esta action.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"    # /kit-init: el del proyecto
+
+      # Con pasos de iOS o de Xcode: la versión fijada, no la que traiga la imagen ese día. Junto a
+      # setup-java si hay Gradle, como en un proyecto KMP con iOS; sin Gradle, en su lugar.
+      # - uses: maxim-lobanov/setup-xcode@v1
+      #   with:
+      #     xcode-version: "26.3.0"   # /kit-init: la del proyecto
+
+      # Las herramientas que llamen tus pasos (gitleaks, swiftlint…) se instalan aquí: el kit no
+      # las conoce.
+
+      - name: El kit, en su versión
+        run: git clone --depth 1 --branch "ios-agent-kit--v$KIT_VERSION" https://github.com/hiramvazquez/ios-agent-kit.git "$RUNNER_TEMP/kit"
+
+      - name: verifica.sh
+        run: bash "$RUNNER_TEMP/kit/scripts/verifica.sh"

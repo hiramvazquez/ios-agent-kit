@@ -77,7 +77,7 @@ y crece con el repositorio, no con el cambio.
 
 | comando | qué hace |
 |---|---|
-| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto |
+| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Escribe cada una de esas dos cosas solo con tu sí |
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
 | `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
@@ -198,6 +198,38 @@ git que no lea los hooks del repositorio, y los commits que git crea sin pasar p
 `pre-commit` —merge, revert, cherry-pick, rebase— se la saltan, y eso no se puede cerrar desde
 dentro de la misma máquina.
 
+**Fuera de la máquina: el CI.** `/kit-init` propone `plantillas/ci-kit-verifica.yml.ejemplo`, un
+workflow con un job `kit-verifica` que corre el `verifica.sh` del kit, en su versión, en cada push y
+cada pull request a la rama principal. No corre los `paso_externo`, y su firma se queda en el
+runner: no sustituye a la local, que es la que mira esta puerta. Que el CI **bloquee** no depende
+del kit, sino de GitHub:
+
+- **Camino A, con protección de rama.** La rama principal exige el check `kit-verifica`, sin
+  excepción para los administradores, y los cambios llegan por pull request. El CI es entonces el
+  sitio que nadie se salta. Con un límite: lo que exige lo dicen el `kit.conf` y el workflow del
+  propio pull request, así que uno que los cambie cambia lo que se mira. Se ve en su diff, y que
+  alguien lo revise antes de fusionar es cosa de las reglas de GitHub, no del kit.
+- **Camino B, sin ella.** El CI marca en rojo, a la vista de todos, el commit con algo roto, pero no
+  impide el merge ni el push. Lo que bloquea sigue siendo esta puerta, con sus límites de arriba y
+  uno más: no existe en una máquina donde no se ha corrido `/kit-verifica`, porque la instala la
+  verificación.
+
+La protección de rama está en los repositorios públicos con cualquier plan, y en los privados con
+Pro, Team o Enterprise: https://docs.github.com/en/rest/branches/branch-protection. El kit no protege
+la rama ni escribe nada en GitHub: es configuración del repositorio y la decide el owner.
+
+**Qué activar al pasar a un plan con protección**, en GitHub, en la configuración del repositorio,
+para la rama `main`:
+
+1. proteger `main` con una regla de protección de rama;
+2. exigir que pasen los checks de estado, y elegir `kit-verifica`;
+3. exigir pull request antes de fusionar, para que el check corra antes de que el cambio entre;
+4. activar «Do not allow bypassing the above settings», para que tampoco se lo salten los
+   administradores;
+5. comprobarlo sin escribir nada: `gh api repos/<dueño>/<repo>/branches/main` da `protected: true`
+   y `kit-verifica` en `protection.required_status_checks.contexts`. Es la misma lectura que hace
+   `/kit-init`.
+
 ### `inyecta-contexto.sh` — contra la deriva
 
 **Cuándo:** en cada turno (`UserPromptSubmit`) y tras cada compactación.
@@ -280,7 +312,9 @@ buscando texto: `regla "<nombre>" '<ficheros>' '<expresión prohibida>' [DIR…]
 '<ruta>'…]`, y cuatro que el kit trae hechas porque una expresión no basta —`regla_secretos`
 (`sb_secret_…` y JWT con `role` `service_role`), `regla_consola`, `regla_http` (fuera de un
 `xmlns` o un `DOCTYPE`) y `regla_catch_mudo '<función del registro>'`—. Miran el código de
-producción, sin los tests ni lo generado, salvo `regla_secretos`, que mira todo lo que git ve. Una
+producción, sin los tests ni lo generado, salvo `regla_secretos`, que mira todo lo que git ve, y
+`regla_tests`, con la forma de `regla`, que mira solo los tests: lo que está bajo una carpeta `test`,
+`tests`, `test<Algo>`, `*Test` o `*Tests`, o se llama `*Test` o `*Tests`. Una
 regla que no puede mirar, o un comando de `reglas()` que falla, cuenta como rota. `verifica.sh`
 las corre como el paso «reglas del proyecto», y `reglas.sh` sin compilar, enseñándolas todas: el
 informe de un paso en rojo solo guarda sus últimas líneas. Sale con 0, con 1 si alguna se rompe, y
@@ -291,11 +325,14 @@ verificación sale con 3 sin firmar.
 **Límites declarados:** son texto. Un `catch` que registra el error en otra función a la que llama
 sale como mudo, y un secreto partido o en otra codificación no se ve. Por eso son opcionales y cada
 proyecto las ajusta. Y la declaración de `reglas()` se reconoce al principio de una línea, no
-detrás de otra orden en la misma (`X=1; reglas() {`).
+detrás de otra orden en la misma (`X=1; reglas() {`). `regla_tests` reconoce los tests por el
+nombre, no por lo que hacen: los flujos de `maestro/` no son tests para el kit. Y, como todas, mira
+líneas: ni una llamada partida en dos ni una correspondencia entre ficheros. Para eso, un `paso`
+—la plantilla trae el de un doble de su Logic por cada ViewModel— o Konsist, que propone `/kit-init`.
 
 `reglas.sh --fichero <ruta>` corre las mismas reglas sobre un fichero solo, con el `kit.conf` del
 repositorio que lo contiene. Una regla que no aplica a ese fichero —otro directorio, otro patrón,
-un test— no dice nada. Sale con 0, 1 o 3, como sin la opción.
+un test o, para `regla_tests`, uno que no lo es— no dice nada. Sale con 0, 1 o 3, como sin la opción.
 
 ### Las reglas al escribir — el hook `PostToolUse`
 

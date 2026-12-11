@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """El motor de las reglas de `kit.conf`: búsquedas de texto, no análisis.
 
-Lo llaman `regla`, `regla_secretos`, `regla_consola`, `regla_http` y `regla_catch_mudo`
-(`lib-kit.sh`), dentro de la función `reglas()` de cada proyecto. Cada hallazgo sale en una línea,
+Lo llaman `regla`, `regla_tests`, `regla_secretos`, `regla_consola`, `regla_http` y
+`regla_catch_mudo` (`lib-kit.sh`), dentro de la función `reglas()` de cada proyecto. Cada hallazgo sale en una línea,
 `ruta:línea · nombre — extracto`, con un tope de 20 por regla y la cuenta del resto.
 
-Uso:  reglas.py expresion  --nombre N --ficheros GLOB --expr RE [--excepto GLOB…] -- DIR…
+Uso:  reglas.py expresion  --nombre N --ficheros GLOB --expr RE [--excepto GLOB…] [--tests] -- DIR…
       reglas.py secretos   --nombre N
       reglas.py consola    --nombre N -- DIR…
       reglas.py http       --nombre N -- DIR…
@@ -31,7 +31,8 @@ Qué es cada cosa:
     empieza por `test` seguido de mayúscula (`testFixtures`) o acaba en `Test`/`Tests`
     (`commonTest`, `AppTests`), o un fichero que acaba en `Test`/`Tests`.
   - `expresion`: una expresión regular de Python en cada línea de los ficheros de producción cuyo
-    nombre casa con GLOB. `--excepto` toma patrones de ruta (`'shared/*'`).
+    nombre casa con GLOB. `--excepto` toma patrones de ruta (`'shared/*'`). Con `--tests`, al revés:
+    solo en los tests, reconocidos igual que arriba (`regla_tests`).
   - `secretos`: en todo lo que git ve —trackeado o sin ignorar, tests y binarios incluidos, sin
     tope de tamaño—, un `sb_secret_…` o un JWT cuya carga diga `"role": "service_role"`. Un JWT es
     `eyJ….eyJ….…`, y se decodifica su segunda parte.
@@ -52,6 +53,9 @@ LÍMITES DECLARADOS:
     llaves dentro (`"${ mapOf("a" to "}") }"`).
   - Un directorio con el nombre de algo generado (`build`, `checkouts`) no se mira aunque sea
     código: es el mismo recorrido que el detector.
+  - Los tests se reconocen por el nombre de su carpeta o de su fichero, no por lo que hacen: los
+    flujos de `maestro/` no son tests para el kit, así que `--tests` no los mira y `expresion` sin
+    él sí.
 """
 import argparse
 import base64
@@ -203,13 +207,15 @@ def expresion(a):
         raise SinMirar(f"la expresión no es válida: {e}")
     inf = Informe(a.nombre)
     for ruta in recorre(a.dirs, patron=a.ficheros):
-        if es_test(ruta) or exceptuado(ruta, a.excepto):
+        # Sin `--tests`, solo producción; con él, solo los tests.
+        if es_test(ruta) != a.tests or exceptuado(ruta, a.excepto):
             continue
         inf.vistos += 1
         for i, l in enumerate(texto_de(ruta).split("\n"), 1):
             if rx.search(l):
                 inf.hallazgo(ruta, i, l)
-    return inf.cierra(f"{a.ficheros} en {' '.join(a.dirs)}")
+    que = "tests " if a.tests else ""
+    return inf.cierra(f"{que}{a.ficheros} en {' '.join(a.dirs)}")
 
 
 RX_SB_SECRET = re.compile(rb"sb_secret_[A-Za-z0-9]")
@@ -341,6 +347,7 @@ def main():
     e.add_argument("--ficheros", required=True)
     e.add_argument("--expr", required=True)
     e.add_argument("--excepto", action="append", default=[])
+    e.add_argument("--tests", action="store_true")
     e.add_argument("dirs", nargs="*")
     s = sub.add_parser("secretos")
     s.add_argument("--nombre", default="secretos")

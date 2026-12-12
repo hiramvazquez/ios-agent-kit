@@ -3,13 +3,15 @@
 
 Lo llaman `regla`, `regla_tests`, `regla_secretos`, `regla_consola`, `regla_http` y
 `regla_catch_mudo` (`lib-kit.sh`), dentro de la función `reglas()` de cada proyecto. Cada hallazgo sale en una línea,
-`ruta:línea · nombre — extracto`, con un tope de 20 por regla y la cuenta del resto.
+`ruta:línea · nombre — extracto`, con un tope de 20 por regla y la cuenta del resto. Y `normas_del_proyecto`
+(`lib-kit.sh`), que lista las normas escritas del proyecto.
 
 Uso:  reglas.py expresion  --nombre N --ficheros GLOB --expr RE [--excepto GLOB…] [--tests] -- DIR…
       reglas.py secretos   --nombre N
       reglas.py consola    --nombre N -- DIR…
       reglas.py http       --nombre N -- DIR…
       reglas.py catch-mudo --nombre N --registro FUNCION [--excepto PATRON…] -- DIR…
+      reglas.py normas     < las secciones de `NORMAS`, una por línea
 
       Cualquiera de ellos con `--solo RUTA` delante de sus opciones: solo ese fichero.
 
@@ -44,6 +46,13 @@ Qué es cada cosa:
     no tiene un `throw` ni la FUNCION del registro de errores. El código se lee sin comentarios ni
     cadenas, así que un `throw` escrito en un comentario no cuenta. `--excepto` toma patrones que
     casan con la ruta, con `ruta:Tipo` o con el tipo capturado.
+  - `normas`: cada sección, `fichero#Título`, va desde el título de ese texto exacto, de cualquier
+    nivel, hasta el siguiente del mismo nivel o de uno mayor. Es norma cada viñeta sin sangría y
+    cada fila de tabla que no sea la cabecera ni la separación; lo que va entre vallas de código no
+    cuenta. Su número, `[A-Z]{1,3}[0-9]+`, abre la viñeta con su separador (`R1.`, `**R1.**`,
+    `` `R1` · ``) o llena la primera celda. Imprime `número · texto · fichero:línea`, con el texto
+    cortado a 100 caracteres. Sale 3, sin lista y nombrando cada fallo, con una sección que no existe,
+    una norma sin número o un número repetido; 0 si lista.
 
 LÍMITES DECLARADOS:
   - Es texto: un `catch` que registra el error en otra función a la que llama sale como mudo, un
@@ -56,6 +65,11 @@ LÍMITES DECLARADOS:
   - Los tests se reconocen por el nombre de su carpeta o de su fichero, no por lo que hacen: los
     flujos de `maestro/` no son tests para el kit, así que `--tests` no los mira y `expresion` sin
     él sí.
+  - `normas` lee Markdown por líneas: una norma escrita como párrafo, una tabla con sangría o sin `|`
+    al principio de la línea, o una viñeta con sangría no se listan. Una sección sin viñetas ni filas
+    no da ninguna norma, y no es un fallo. Si el título se repite en el fichero, cuenta el primero.
+    Una sección incluye sus subsecciones: declarar las dos da sus normas por «repetido», con la misma
+    línea dos veces.
 """
 import argparse
 import base64
@@ -339,6 +353,114 @@ def catch_mudo(a):
     return inf.cierra(f"Kotlin ni Swift de producción en {' '.join(a.dirs)}")
 
 
+NUM = r"[A-Z]{1,3}[0-9]+"
+# `R1.`, `**R1.**`, `**R1**:`, `` `R1` · ``, `R1 —`: el número, con o sin `**` o comillas invertidas,
+# y su separador detrás.
+RX_NUM_VINETA = re.compile(rf"^(?:\*\*|`)?({NUM})(?:\*\*|`)?[ \t]*[.:·—](?:\*\*)?(?=\s|$)")
+RX_NUM_CELDA = re.compile(rf"^(?:\*\*|`)?({NUM})(?:\*\*|`)?[ \t]*[.:·—]?$")
+RX_TITULO = re.compile(r"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
+RX_VALLA = re.compile(r"^[ \t]{0,3}(```|~~~)")
+RX_VINETA = re.compile(r"^(?:[-*+]|[0-9]+\.)[ \t]+(.*)$")
+RX_SEPARACION = re.compile(r"^\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$")
+
+
+def corta(texto, n=100):
+    texto = " ".join(texto.split())
+    return texto if len(texto) <= n else texto[: n - 1] + "…"
+
+
+def normas_de(fichero, titulo, errores):
+    """Las normas de la sección `titulo` de `fichero`: (número o None, texto, línea)."""
+    lineas = texto_de(fichero).split("\n")
+    valla, inicio, nivel = None, None, 0
+    for i, l in enumerate(lineas):
+        v = RX_VALLA.match(l)
+        if v:
+            valla = None if valla == v.group(1) else (valla or v.group(1))
+            continue
+        t = None if valla else RX_TITULO.match(l)
+        if not t:
+            continue
+        if inicio is None and t.group(2) == titulo:
+            inicio, nivel = i, len(t.group(1))
+        elif inicio is not None and len(t.group(1)) <= nivel:
+            lineas = lineas[:i]
+            break
+    if inicio is None:
+        errores.append(f"{fichero}: no tiene ninguna sección «{titulo}»")
+        return []
+    halladas, valla, i = [], None, inicio + 1
+    while i < len(lineas):
+        l = lineas[i]
+        v = RX_VALLA.match(l)
+        if v or valla:
+            if v:
+                valla = None if valla == v.group(1) else (valla or v.group(1))
+            i += 1
+            continue
+        if l.startswith("|"):
+            # Una tabla: su cabecera es la fila que tiene debajo la de separación.
+            bloque = []
+            while i < len(lineas) and lineas[i].startswith("|"):
+                bloque.append((i, lineas[i]))
+                i += 1
+            filas = bloque[2:] if len(bloque) > 1 and RX_SEPARACION.match(bloque[1][1]) else bloque
+            for n, fila in filas:
+                if RX_SEPARACION.match(fila):
+                    continue
+                celdas = [c.strip() for c in fila.strip().strip("|").split("|")]
+                m = RX_NUM_CELDA.match(celdas[0])
+                halladas.append((m.group(1) if m else None, " | ".join(celdas[1:]) if m else fila, n + 1))
+            continue
+        m = RX_VINETA.match(l)
+        if m:
+            # El texto de la viñeta sigue en las líneas con sangría de debajo, hasta otra viñeta.
+            texto, n = m.group(1), i
+            i += 1
+            while i < len(lineas) and lineas[i][:1] in (" ", "\t") and lineas[i].strip() \
+                    and not RX_VINETA.match(lineas[i].strip()):
+                texto += " " + lineas[i].strip()
+                i += 1
+            num = RX_NUM_VINETA.match(texto)
+            halladas.append((num.group(1) if num else None, texto[num.end():] if num else texto, n + 1))
+            continue
+        i += 1
+    return halladas
+
+
+def normas(a):
+    """Las normas de las secciones de `NORMAS`, que llegan por la entrada, una por línea."""
+    errores, vistas, lista = [], {}, []
+    for seccion in (s.strip() for s in sys.stdin.read().split("\n")):
+        if not seccion:
+            continue
+        fichero, _, titulo = (x.strip() for x in seccion.partition("#"))
+        if not fichero or not titulo:
+            errores.append(f"«{seccion}» no es una sección: se escribe fichero#Título")
+            continue
+        if not os.path.isfile(fichero):
+            errores.append(f"{fichero}: no existe (lo declara «{seccion}»)")
+            continue
+        for num, texto, n in normas_de(fichero, titulo, errores):
+            sitio = f"{fichero}:{n}"
+            if num is None:
+                errores.append(f"{sitio} · una norma sin número: «{corta(texto, 60)}»")
+            elif num in vistas:
+                errores.append(f"{num} repetido: {vistas[num]} y {sitio}")
+            else:
+                vistas[num] = sitio
+                lista.append(f"{num} · {corta(texto)} · {sitio}")
+    if errores:
+        for e in errores:
+            print(f"  ❌ {e}")
+        if any("sin número" in e for e in errores):
+            print("  Una norma empieza por su número —«R1.», «**R1.**», «`R1` ·»— o lo lleva en la"
+                  " primera celda de su fila.")
+        return 3
+    print("\n".join(lista))
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(prog="reglas.py")
     sub = p.add_subparsers(dest="tipo", required=True)
@@ -362,11 +484,12 @@ def main():
     c.add_argument("dirs", nargs="*")
     for x in (e, s, c) + tuple(sub.choices[t] for t in ("consola", "http")):
         x.add_argument("--solo")
+    sub.add_parser("normas")
     a = p.parse_args()
     global SOLO
-    SOLO = a.solo
+    SOLO = getattr(a, "solo", None)
     funcion = {"expresion": expresion, "secretos": secretos, "consola": consola,
-               "http": http, "catch-mudo": catch_mudo}[a.tipo]
+               "http": http, "catch-mudo": catch_mudo, "normas": normas}[a.tipo]
     try:
         sys.exit(funcion(a))
     except SinMirar as e:

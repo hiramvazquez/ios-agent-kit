@@ -6,7 +6,7 @@
 # trabajo; esto solo hace visible dónde acaba la rodaja anterior.
 #
 # Uso:  rodaja.sh [<ruta-del-cambio>]              qué hay sin revisar de ese cambio
-#       rodaja.sh --revisada [<ruta-del-cambio>] GREEN|AMBER|RED
+#       rodaja.sh --revisada [<ruta-del-cambio>] GREEN|AMBER|RED [--informe <fichero|->]
 #                              anota la ronda del revisor en el acuerdo y, salvo con RED,
 #                              marca este punto como revisado
 #       rodaja.sh --cierra [<ruta-del-cambio>]
@@ -30,6 +30,17 @@
 # cambio. Entonces empieza en el último, y de lo que hay antes solo dice cuánto quedó sin revisar:
 # no es de este cambio. Un commit del propio cambio anterior a ese archivado cuenta como de él.
 #
+# Con `NORMAS` en `kit.conf`, `--revisada` pide `--informe` con el mensaje del revisor tal cual, y no
+# anota la ronda ni mueve la marca si el informe no responde de cada norma, con un `VERDICT:` que no
+# es el del argumento, un `incumple` sin `fichero:línea` o un `incumple` con GREEN. La ronda anotada
+# acaba en `· normas: N, M incumple`. Sin `NORMAS`, `--informe` no se mira.
+#
+# LÍMITES DECLARADOS de `--informe`: comprueba la forma, no que un `cumple` sea verdad ni que el
+# informe se copiara tal cual; un `no aplica` puede tapar una norma que no se miró; si el proyecto
+# renumera sus normas, las rondas viejas citan números viejos. Un `fichero:línea` con espacios en la
+# ruta no se reconoce, y la ronda no se anota. Y para leer `NORMAS` carga `kit.conf`, que ejecuta
+# código del repositorio.
+#
 # `--cierra` cuenta lo mismo que esa rodaja y lo deja escrito en el acuerdo. No decide si hacía
 # falta otra pasada: eso lo sabe quien arregló, según si su arreglo cambió lo que hace el código.
 # Con un fichero nuevo sin stagear se niega: la marca no lo guardaría.
@@ -45,6 +56,8 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$DIR/lib-kit.sh"
 
+# Donde se invocó: una ruta relativa de `--informe` se lee desde aquí, no desde la raíz.
+INVOCADO_EN="$PWD"
 # Se comprueba la RESOLUCIÓN, no el `cd`: `cd ""` devuelve 0 en bash, y este script seguiría
 # hasta `mkdir -p .agent-kit` en el directorio donde estuvieras.
 RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "❌ no es un repo git"; exit 1; }
@@ -74,23 +87,93 @@ anota() {
     printf '%s\n' "$2" >> "$1"
 }
 
+# comprueba_informe <normas> — el informe del revisor de `INFORME` responde de cada norma de la
+# lista que da `normas_del_proyecto`: una línea `<número> · cumple|incumple|no aplica`, con
+# `fichero:línea` en cada `incumple`, ningún `incumple` con GREEN, y un `VERDICT:` que es el del
+# argumento. Si no, dice qué falta y sale con 1. Si sí, deja `NORMAS_N` y `NORMAS_INCUMPLE`. Mira la
+# forma, no la verdad: un `cumple` no se comprueba.
+comprueba_informe() {
+    local txt v nums res faltan sinsitio
+    if [ -z "$INFORME" ]; then
+        echo "❌ este proyecto declara NORMAS: la ronda se marca con el informe del revisor, que responde"
+        echo "   de cada una. Guarda su mensaje tal cual y marca así:"
+        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} $VEREDICTO --informe .agent-kit/revisor.txt"
+        echo "   No se ha anotado la ronda ni se ha movido la marca."
+        return 1
+    fi
+    if [ "$INFORME" = - ]; then txt="$(cat)"
+    elif [ -f "$INFORME" ]; then txt="$(cat "$INFORME")"
+    else echo "❌ no existe el informe $INFORME: la ronda no se anota ni se marca."; return 1
+    fi
+    v="$(printf '%s\n' "$txt" | sed -nE 's/^[[:space:]*`]*VERDICT:[[:space:]*`]*(GREEN|AMBER|RED).*/\1/p' | tail -1)"
+    if [ "$v" != "$VEREDICTO" ]; then
+        echo "❌ el informe dice «VERDICT: ${v:-ninguno}» y la ronda se marca $VEREDICTO: la ronda no se anota ni se marca."
+        return 1
+    fi
+    nums="$(printf '%s\n' "$1" | sed -nE 's/^([A-Z]{1,3}[0-9]+) · .*/\1/p' | tr '\n' ' ')"
+    # Por cada número, la primera línea del informe que lo empieza: `R1 · …`, con o sin `- `, `**` o
+    # comillas invertidas.
+    res="$(printf '%s\n' "$txt" | awk -v nums="$nums" '
+        BEGIN { n = split(nums, L, " ") }
+        {
+            l = $0; gsub(/`|\*\*/, "", l); sub(/^[ \t]*([-*][ \t]+)?/, "", l)
+            for (i = 1; i <= n; i++) {
+                if (L[i] == "" || (L[i] in visto) || !match(l, "^" L[i] "[ \t]*·[ \t]*")) continue
+                r = substr(l, RLENGTH + 1)
+                if (r ~ /^incumple/) {
+                    visto[L[i]] = "incumple"
+                    if (r !~ /^incumple[ \t]*·[ \t]*[^ \t]+:[0-9]+/) print "sinsitio " L[i]
+                } else if (r ~ /^(cumple|no aplica)/) visto[L[i]] = "ok"
+            }
+        }
+        END {
+            for (i = 1; i <= n; i++) if (L[i] != "") { t++; if (!(L[i] in visto)) print "falta " L[i]; else if (visto[L[i]] == "incumple") m++ }
+            print "cuenta " t + 0 " " m + 0
+        }')"
+    faltan="$(printf '%s\n' "$res" | sed -n 's/^falta //p' | paste -sd, - | sed 's/,/, /g')"
+    sinsitio="$(printf '%s\n' "$res" | sed -n 's/^sinsitio //p' | paste -sd, - | sed 's/,/, /g')"
+    NORMAS_N="$(printf '%s\n' "$res" | sed -n 's/^cuenta \([0-9]*\) .*/\1/p')"
+    NORMAS_INCUMPLE="$(printf '%s\n' "$res" | sed -n 's/^cuenta [0-9]* \([0-9]*\)$/\1/p')"
+    if [ -z "$NORMAS_N" ] || [ -z "$NORMAS_INCUMPLE" ]; then
+        echo "❌ no se pudo leer el informe $INFORME: la ronda no se anota ni se marca."
+        return 1
+    fi
+    if [ -n "$faltan" ] || [ -n "$sinsitio" ] || { [ "$VEREDICTO" = GREEN ] && [ "$NORMAS_INCUMPLE" -gt 0 ]; }; then
+        echo "❌ el informe del revisor no responde de cada norma como se pide: la ronda no se anota ni se marca."
+        [ -n "$faltan" ] && echo "   Sin línea «<número> · cumple|incumple|no aplica»: $faltan."
+        [ -n "$sinsitio" ] && echo "   Un «incumple» sin su fichero:línea: $sinsitio."
+        [ "$VEREDICTO" = GREEN ] && [ "$NORMAS_INCUMPLE" -gt 0 ] \
+            && echo "   GREEN con $NORMAS_INCUMPLE norma(s) incumplida(s): lo que mete la rodaja y la incumple es AMBER como mínimo."
+        return 1
+    fi
+    return 0
+}
+
 MODO="rodaja"
 
 CAMBIO_PEDIDO=""
 VEREDICTO=""
+INFORME=""
 
 case "${1:-}" in
 --entregado) MODO="entregado"; CAMBIO_PEDIDO="${2:-}" ;;
 --cierra) MODO="cierra"; CAMBIO_PEDIDO="${2:-}" ;;
 --revisada)
-    # El veredicto y la ruta, en cualquier orden: lo que sea GREEN, AMBER o RED es el veredicto.
-    MODO="revisada"
-    for a in "${2:-}" "${3:-}"; do
-        case "$a" in
-            GREEN|AMBER|RED) VEREDICTO="$a" ;;
+    # El veredicto, la ruta y `--informe <fichero|->`, en cualquier orden: lo que sea GREEN, AMBER o
+    # RED es el veredicto.
+    MODO="revisada"; shift
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            GREEN|AMBER|RED) VEREDICTO="$1" ;;
+            --informe)
+                INFORME="${2:-}"
+                [ -n "$INFORME" ] || { echo "❌ --informe necesita el fichero del informe, o - para leerlo de la entrada."; exit 1; }
+                case "$INFORME" in -|/*) ;; *) INFORME="$INVOCADO_EN/$INFORME" ;; esac
+                shift ;;
             "") ;;
-            *) CAMBIO_PEDIDO="$a" ;;
+            *) CAMBIO_PEDIDO="$1" ;;
         esac
+        shift
     done ;;
 --reinicia)
     rm -f "$MARCA" "$TAREAS"; echo "✅ marca olvidada: todo vuelve a contar como sin revisar."
@@ -125,8 +208,21 @@ fi
 if [ "$MODO" = revisada ]; then
     if [ -z "$VEREDICTO" ]; then
         echo "❌ falta el veredicto del revisor: la ronda no se puede contar sin él. Marca así:"
-        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} GREEN|AMBER|RED"
+        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} GREEN|AMBER|RED [--informe <fichero>]"
         exit 1
+    fi
+    # Con `NORMAS` en `kit.conf`, la ronda va con el informe del revisor, que responde de cada norma.
+    # Se mira antes de anotar y de marcar: si algo falla, no se hace ninguna de las dos.
+    SUFIJO=""
+    LISTA="$(normas_del_proyecto 2>&1)"; NCOD=$?
+    if [ "$NCOD" -ne 4 ]; then
+        if [ "$NCOD" -ne 0 ]; then
+            echo "❌ kit.conf declara NORMAS y no se pueden listar: la ronda no se anota ni se marca."
+            printf '%s\n' "$LISTA"
+            exit 1
+        fi
+        comprueba_informe "$LISTA" || exit 1
+        SUFIJO=" · normas: $NORMAS_N, $NORMAS_INCUMPLE incumple"
     fi
     # La ronda se anota en el acuerdo, donde la lee cualquiera y viaja al archivo con el cambio.
     # La escribe este script, que invoca quien orquesta: nunca el sub-agente revisor.
@@ -134,7 +230,7 @@ if [ "$MODO" = revisada ]; then
         F="$(fichero_rondas "$ACT")"
         rondas_cambio "$ACT"
         N=$((REV_N + 1))
-        anota "$F" "- Ronda $N del revisor: $VEREDICTO · acuerdo $(huella_acuerdo "$ACT")"
+        anota "$F" "- Ronda $N del revisor: $VEREDICTO · acuerdo $(huella_acuerdo "$ACT")$SUFIJO"
         echo "📝 ronda $N del revisor anotada en $F: $VEREDICTO"
         if [ -z "$PRESUPUESTO" ]; then
             echo "   sin presupuesto declarado: escríbelo en el acuerdo como «- Presupuesto del revisor: N rondas»."
@@ -384,8 +480,8 @@ if [ "$MODO" = rodaja ] && [ "$N" -gt 400 ]; then
 
 ⚠️  Esta rodaja ya es un cambio entero, no una tarea. Se puede revisar igual, pero el
    hallazgo llegará tarde y caro. Si quedan tareas por cerrar, revisa ahora lo que hay y
-   marca (`rodaja.sh --revisada <ruta> <VEREDICTO>`) al recibir el veredicto: la siguiente
-   será pequeña.
+   marca (`rodaja.sh --revisada <ruta> <VEREDICTO> [--informe <fichero>]`) al recibir el
+   veredicto: la siguiente será pequeña.
 GORDA
 fi
 echo

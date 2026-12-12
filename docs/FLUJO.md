@@ -129,8 +129,15 @@ Sub-agente con contexto fresco y solo el diff delante. Corrección, seguridad, o
 explícito del encargo. Estilo y refactors oportunistas se mencionan en una línea y no
 bloquean: un revisor que reporta preferencias enseña a quien lo lee a ignorarlo.
 
+Y una segunda pregunta, acotada a la rodaja: si saca una regla de negocio de su capa o incumple
+una norma escrita. Si el proyecto declara `NORMAS` en `kit.conf`, el revisor responde de cada una
+en un bloque `NORMAS:` de su informe.
+
 Veredicto `GREEN` / `AMBER` / `RED`. Un RED sin reproducción no es un RED. **Se marca en cuanto
-llega el veredicto, antes de arreglar nada** (`rodaja.sh --revisada <ruta> <VEREDICTO>`): el kit
+llega el veredicto, antes de arreglar nada**: el informe del revisor, tal cual, se guarda en
+`.agent-kit/revisor.txt`, y se marca con él (`rodaja.sh --revisada <ruta> <VEREDICTO> --informe
+.agent-kit/revisor.txt`). Con `NORMAS`, si al informe le falta una norma, la ronda no se anota: se le
+pide al mismo revisor lo que falta, no se completa a mano. El kit
 anota la ronda en el acuerdo y, salvo con RED, pone la marca sobre lo que vio el revisor. Con
 RED la marca no se mueve, para que lo rechazado entre entero en la revisión siguiente. Lo
 arreglado después entra en la rodaja siguiente, y **si cambió lo que hace el código que se

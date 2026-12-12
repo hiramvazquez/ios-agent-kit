@@ -32,6 +32,11 @@ rules:
        escenario con la configuración equivocada o desfasada: un precio normal que baja por
        debajo de una oferta, un rol mal dado, una fecha que ya pasó. Es el caso que nadie
        afirma, y el juez solo puede echar de menos lo que está escrito.'
+    - 'Cada regla de negocio nueva lleva un criterio que dice en qué método de qué Logic vive
+       y qué test de esa Logic la fija: «el origen por defecto lo decide
+       `NuevoPedidoLogic.origenPara(cliente)` y lo fija
+       `NuevoPedidoLogicTest.conPuntoEsADomicilio`». Describirla como pantalla («marcada si el
+       cliente tiene punto») deja que acabe donde está la pantalla.'
   tasks:
     - 'La última tarea de todo cambio es `/kit-verifica` en verde.'
   design:

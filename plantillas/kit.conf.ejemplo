@@ -11,6 +11,26 @@ FUENTES="App Packages"
 # `docs/prd`. Cada `.md` de su primer nivel es un PRD.
 PRDS="docs/prd"
 
+# Las normas numeradas del proyecto, de las que el revisor responde una por una. OPCIONAL. Una
+# sección por línea, `fichero#Título`, con el título exacto de su encabezado; la sección acaba en el
+# siguiente encabezado de su nivel o de uno mayor. Cada viñeta de primer nivel y cada fila de una
+# tabla es una norma, y empieza por su número; sin él, `reglas.sh --normas` sale con 3 y nombra la
+# línea. Qué hacen con ellas el revisor y `rodaja.sh --revisada`: docs/PIEZAS.md, en `reglas.sh`.
+#
+# read -r -d '' NORMAS <<'FIN' || true
+# docs/ARQUITECTURA.md#Las reglas y quién las hace cumplir
+# AGENTS.md#Capas
+# FIN
+#
+# Una sección con tabla, en docs/ARQUITECTURA.md:
+#     | Regla | Qué dice | Quién la hace cumplir |
+#     |---|---|---|
+#     | R1 | La View no referencia ningún Logic ni Service. | reglas.sh |
+#     | R5 | Toda la lógica de negocio está en la Logic. | el revisor |
+# Y una con viñetas, en AGENTS.md:
+#     - **C1.** La View no pasa el ViewModel a sus composables hijos.
+#     - **C2.** El ViewModel se prueba con un doble de su Logic.
+
 # Qué NO cubre tu firma. OPCIONAL, en prosa, dos o tres líneas — no un ensayo. Lo que escribas
 # aquí viaja EN la firma: el informe lo imprime y `/kit-estado` dice que está declarado. Si no
 # lo declaras, el informe lo dice, que es mejor que dejar creer que no hay límites.

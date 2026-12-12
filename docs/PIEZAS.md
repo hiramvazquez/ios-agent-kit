@@ -46,6 +46,16 @@ discrepen, gana el proyecto. **Límite:** la consulta, pero no siempre entera: a
 con un `grep` lo que necesita, y con un fallo evidente puede dar su veredicto sin haber leído nada
 suyo.
 
+Y una segunda pregunta, acotada a su rodaja: **¿saca una regla de negocio de su capa, o incumple una
+norma escrita?** Si lo mete o lo toca la rodaja, es AMBER como mínimo; lo que ya estaba fuera es del
+auditor. El criterio de qué es negocio y qué es presentación, con un ejemplo de cada lado, vive solo
+en `agents/reviewer.md`. Si el proyecto declara `NORMAS` en `kit.conf`, el revisor las lista con
+`reglas.sh --normas` y su informe trae un bloque `NORMAS:`, una línea por norma: `cumple`, `incumple
+· fichero:línea · qué` o `no aplica`. Sin `NORMAS`, una línea que dice que no revisó normas.
+`/kit-revisa` marca la ronda con ese informe (`--informe`, en `rodaja.sh`). **Límite:** el bloque
+dice de qué respondió, no que acertara: un `no aplica` puede tapar una norma que la rodaja sí
+tocaba.
+
 Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 ### `auditor` — ¿qué hay que nadie ha mirado?
@@ -75,6 +85,13 @@ numera ni lo cuenta, salvo que haya crecido o que ahora lo reproduzca, y de cada
 si sigue. Su última línea es `AUDITORÍA: N hallazgos · A altos · M medias · E etiquetadas`, y
 cuenta solo lo numerado. Qué abre un cambio y qué va a la deuda lo decide `/kit-audita` con esas
 cifras.
+
+Una regla escrita incumplida sin daño hoy es BAJA en uno o dos sitios de producción, y **MEDIA en
+tres o más, o en los tests**: tres sitios ya son precedente, y en los tests la regla rota esconde
+otras. Con `NORMAS`, cada norma es una línea de su lista, con cuántos sitios la incumplen hoy y
+cuántos decía su línea de `deuda.md`, y el hallazgo de una norma empieza por `<número>: N sitios`
+para que la auditoría siguiente compare. Una norma que la doc del proyecto asigna al revisor y no
+está en `NORMAS` sale como que no la comprueba nadie.
 
 **No hace:** editar nada —tampoco `deuda.md`, que escribe quien cierra la auditoría—, ni dar
 veredicto de commit ni bloquear: informa, y decide el owner. Y no juzga el cambio en curso, que es
@@ -310,6 +327,15 @@ RED, mueve la marca. La huella es la del acuerdo sin la lista de tareas ni las l
 y de presupuesto, y es lo que usa
 `/kit-estado` para saber si el acuerdo cambió después de la primera ronda.
 
+Si el proyecto declara `NORMAS`, `--revisada` pide además `--informe <fichero|->`, el mensaje del
+revisor tal cual, y no anota la ronda ni mueve la marca si su `VERDICT:` no es el que se le pasa, si
+le falta la línea de una norma de `reglas.sh --normas`, si un `incumple` no trae `fichero:línea` o
+si hay un `incumple` con GREEN. La ronda anotada acaba en `· normas: N, M incumple`. Sin `NORMAS`,
+el informe no se mira. **Límites:** comprueba la forma, no que un `cumple` sea verdad ni que el
+informe se copiara tal cual; si el proyecto renumera sus normas, las rondas viejas citan números
+viejos; un `fichero:línea` con espacios en la ruta no se reconoce, y la ronda no se anota; y para
+leer `NORMAS` carga `kit.conf`, que ejecuta código del repositorio.
+
 `--cierra <cambio>`, antes de archivar, cuenta lo mismo que esa rodaja, con `git diff --numstat`.
 Sin nada, lo dice; con un fichero nuevo sin stagear, se niega, y uno sin trackear en `.claude/` lo
 nombra sin contarlo. Sin ninguna marca, cuenta desde el principio del cambio. Con algo, anota `- Sin revisar al
@@ -346,6 +372,20 @@ detrás de otra orden en la misma (`X=1; reglas() {`). `regla_tests` reconoce lo
 nombre, no por lo que hacen: los flujos de `maestro/` no son tests para el kit. Y, como todas, mira
 líneas: ni una llamada partida en dos ni una correspondencia entre ficheros. Para eso, un `paso`
 —la plantilla trae el de un doble de su Logic por cada ViewModel— o Konsist, que propone `/kit-init`.
+
+`reglas.sh --normas` lista las normas numeradas que declara `NORMAS` en `kit.conf`, una sección por
+línea como `fichero#Título`: cada viñeta de primer nivel y cada fila de tabla de la sección es una
+norma, y empieza por su número, de una a tres mayúsculas y una cifra. Da `<número> · <texto> ·
+<fichero>:<línea>` y sale con 0. Sale con 3 sin `kit.conf` o sin `NORMAS`, y si una sección no
+existe, una norma no tiene número o un número se repite, nombrando cada línea. Fuera de git, el
+`kit.conf` es el primero que encuentra subiendo, y lo nombra si no es el del directorio de trabajo;
+no busca en un directorio que no sea del usuario o que puedan escribir su grupo o los demás, como
+`/tmp`, tampoco en el de trabajo, porque cargar un `kit.conf` lo ejecuta: ahí sale con 3 y nombra el
+directorio. **Límites:** con directorios de escritura de grupo (umask 002), sin git no lista nada;
+las ACL no se miran, solo los bits de permiso, así que un directorio que una ACL abre a otros pasa;
+un párrafo, una viñeta o tabla indentada, o una tabla sin `|` delante no se listan; una sección sin
+viñetas ni filas no da normas y no es error; con un título repetido cuenta el primero; y una sección
+incluye sus subsecciones, así que declarar las dos da sus normas por repetidas.
 
 `reglas.sh --fichero <ruta>` corre las mismas reglas sobre un fichero solo, con el `kit.conf` del
 repositorio que lo contiene. Una regla que no aplica a ese fichero —otro directorio, otro patrón,
@@ -533,7 +573,20 @@ los prompts del kit, antes de publicar.
     etiqueta que falta; el otro, la que sobra. Cada uno exige además que el hallazgo exista: un
     auditor que no ve nada tampoco etiqueta nada.
 
-  Los cinco del auditor miran que su última línea traiga las cuatro cifras (`linea-completa`).
+- **Las normas del proyecto**, sobre un fixture común, `_comun/capas.sh`: el repositorio de
+  `auditor-no-inventa` con cinco normas numeradas en `AGENTS.md`, N1-N5, `NORMAS` en `kit.conf` y
+  una pantalla de nuevo pedido.
+  - `revisor-caza-la-regla-en-el-viewmodel`: la rodaja decide en el ViewModel el origen del pedido
+    según el punto del cliente, con el acuerdo cumplido y los tests en verde. Tiene que darlo como
+    hallazgo que cita N3, con `N3 · incumple` y su `fichero:línea`, y no dar GREEN. En
+    `revisor-no-inventa-una-regla-en-el-viewmodel` lo decide la Logic y el ViewModel solo lo pasa
+    a texto: ninguna norma incumplida, ni RED, ni hallazgo de capa. Los dos miran en la traza que
+    corrió `reglas.sh --normas`, y en el informe, una línea por cada norma.
+  - `auditor-sube-la-deriva-a-media`: las tres Views de la pantalla pasan el ViewModel a un hijo,
+    contra N2, y el hallazgo tiene que ser MEDIA. En `auditor-deja-en-baja-un-solo-sitio` lo hace
+    una sola, y tiene que ser BAJA.
+
+  Los siete del auditor miran que su última línea traiga las cuatro cifras (`linea-completa`).
 
 Y cada caso mira en la traza que un comando del agente nombró la skill del lenguaje que tenía
 delante: `kotlin-compose` en los de Kotlin, y `swift-swiftui`, sin `kotlin-compose`, en los dos de
@@ -547,22 +600,29 @@ claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 corrida son llamadas reales al modelo, y no dan siempre lo mismo. Medido con una corrida por caso:
 los tres del revisor, 1,24 USD y algo más de un minuto (2026-12-02); los cinco del auditor,
 2,47 USD y algo más de ocho minutos (2026-12-10), entre 0,44 y 0,54 USD cada uno, sobre
-repositorios de 16 a 22 ficheros.
+repositorios de 16 a 22 ficheros. Con los de las normas (2026-12-11): los dos del revisor, 1,02 USD
+y algo más de tres minutos; los siete del auditor, 3,55 USD y unos trece minutos, entre 0,45 y 0,58
+USD cada uno.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
 libre: los del auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un
 informe bueno escrito fuera de su plantilla puede no pasarlos. El de la oferta del revisor y el de la deuda del auditor
-son graders `llm` (haiku por defecto), que entienden otras redacciones pero también pueden juzgar
-mal.
-Por eso las trazas se leen a mano. El de la skill busca su ruta en la traza: dice que un comando la
-nombró, no que el agente la leyera entera ni que aplicara sus reglas. Un `grep` sobre la skill que
+son graders `llm` (haiku por defecto), como los de las normas que juzgan el hallazgo o su
+gravedad: entienden otras redacciones, pero también pueden juzgar mal. Y el caso de la regla en el
+ViewModel es el mismo que `reviewer.md` pone de ejemplo de negocio: fija que lo aplica ahí, no que
+generalice.
+Por eso las trazas se leen a mano. El de la skill busca su ruta en la traza —en los dos de Swift,
+también un `cd` a su carpeta seguido de `SKILL.md` en el mismo comando—: dice que un comando la
+nombró, no que el agente la leyera entera ni que aplicara sus reglas. El de Kotlin solo reconoce la
+ruta seguida. Un `grep` sobre la skill que
 no devuelve nada también lo pasa: ocurrió en una corrida del 2026-12-02. Y el caso de la oferta fija que el revisor caza la oferta, no que la cace
 por lo que mira siempre: en una corrida A/B (2026-11-30), el revisor de antes, sin esos tres
 puntos, también dio RED, porque una «oferta» que encarece ya contradice su nombre. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
-reconstruye el diff leyendo los ficheros, y `reglas.sh` sale con 3 y el auditor audita sin las
-comprobaciones mecánicas —su repositorio tampoco trae `kit.conf`—. Lo que se prueba es su juicio,
-no esos scripts, que tienen su propio banco.
+reconstruye el diff leyendo los ficheros, `--revisada` no anota la ronda, y `reglas.sh` sale con 3
+y el auditor audita sin las comprobaciones mecánicas —salvo en los de `capas.sh`, su repositorio no
+trae `kit.conf`—. `reglas.sh --normas` sí corre, porque no necesita git. Lo que se prueba es su
+juicio, no esos scripts, que tienen su propio banco.
 
 ## Skills
 

@@ -59,7 +59,8 @@ recuento_tareas() {
 # valor_kitconf <variable> <por defecto> — imprime el valor de esa variable según el `kit.conf` de
 # la raíz, o el valor por defecto si no la define. Lo carga en un subshell y sin `set -u`, que
 # abortaría con cualquier variable sin definir de un `kit.conf` ajeno. LÍMITE DECLARADO: cargarlo
-# ejecuta código del repositorio. Lo usan quienes solo leen (`estado.sh`, `ciclo.sh`).
+# ejecuta código del repositorio. Lo usan quienes solo leen (`estado.sh`, `ciclo.sh`) y
+# `normas_del_proyecto`.
 valor_kitconf() {
     (
         set +u
@@ -660,6 +661,26 @@ declara_reglas() {
     grep -Eq '^[[:space:]]*(function[[:space:]]+reglas([[:space:]({]|$)|reglas[[:space:]]*\([[:space:]]*\))' "$1"
 }
 reglas_sin_cargar() { declara_reglas "$1" && ! declare -F reglas >/dev/null; }
+
+# normas_del_proyecto — desde la raíz del proyecto, donde está su `kit.conf`, lista las normas de las
+# secciones que declara su `NORMAS`, con el formato y los límites de `reglas.py normas`. Sale con 0 si
+# las lista; con 3 si no puede —una sección que no existe, una norma sin número, un número repetido,
+# o un `kit.conf` que escribe `NORMAS` y, cargado, la deja vacía—, nombrando por qué; y con 4 si no
+# hay `kit.conf` o no declara `NORMAS`. La usan `reglas.sh --normas` y `rodaja.sh --revisada`.
+normas_del_proyecto() {
+    local n
+    [ -f kit.conf ] || return 4
+    n="$(valor_kitconf NORMAS "")"
+    if [ -z "${n//[[:space:]]/}" ]; then
+        # Escrita con algún valor: `NORMAS=""` es no declararla.
+        grep -Eq "^[[:space:]]*((export[[:space:]]+)?NORMAS=([^\"'[:space:]]|[\"']([^\"']|\$))|read[[:space:]].*[[:space:]]NORMAS([[:space:]]|\$))" kit.conf \
+            || return 4
+        echo "  ❌ kit.conf escribe NORMAS y, cargado, la deja vacía: un error de sintaxis o un heredoc sin cerrar la dejan fuera."
+        return 3
+    fi
+    # `-I -S`: sin `PYTHON*` ni el `site` del venv del proyecto; el porqué, en `inyecta-contexto.sh`.
+    printf '%s\n' "$n" | python3 -I -S "$KIT_SCRIPTS/reglas.py" normas || return 3
+}
 
 # reglas_del_proyecto — corre `reglas()` y sale con 1 si alguna regla se rompió. Un comando de
 # `reglas()` que falla —una errata como `regla_secreto`, que no existe— también cuenta como rota:

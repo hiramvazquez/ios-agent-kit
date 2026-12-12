@@ -9,6 +9,9 @@
 #       REGLAS_BAJO_PRUEBA=<ruta de reglas.sh> bash scripts/verifica-reglas.sh   ← contra otra
 #       versión; la copia va con todos los `scripts/*.sh` y `*.py` a su lado.
 set -uo pipefail
+# Los casos de `--normas` sin git dan permisos a sus directorios: con `umask 002` nacerían de escritura
+# de grupo, y reglas.sh los rechazaría con razón.
+umask 022
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
@@ -481,5 +484,117 @@ fi
 igual "$COD" 2 && contiene "$ERR" "src/AView.kt:1 · la regla del ruido" \
     && ! contiene "$SAL$ERR" "ruido del sitecustomize"; caso $? \
     "un sitecustomize.py del proyecto que escribe en la salida, con su venv en el PATH, no calla el hook$NO_DISTINGUE"
+
+echo "▶ las normas del proyecto"
+
+# Nacen de H3 (auditoría de arquitectura de ValetLavanderia, 2026-12-09): su ARQUITECTURA da R5, R6,
+# R7 y R14 a «el revisor», y el revisor de `pedidos-2` no respondió de ninguna. Para que responda de
+# cada una, primero hay que poder listarlas, con su número.
+
+# normas_conf <dir> <sección>… — un kit.conf que solo declara NORMAS, con un heredoc como LIMITES.
+normas_conf() {
+    local d="$1"; shift
+    mkdir -p "$TMP/$d"
+    { echo 'verificaciones() { :; }'
+      echo "read -r -d '' NORMAS <<'FIN' || true"
+      printf '%s\n' "$@"
+      echo 'FIN'
+    } > "$TMP/$d/kit.conf"
+}
+normas() { local d="$1"; shift; ( cd "$TMP/$d" && HOME="$TMP/home" bash "$REG" --normas "$@" 2>&1 ); }
+
+# La tabla R1-R14 de su ARQUITECTURA, reducida a la cabecera y tres filas. La sección de detrás
+# trae una viñeta numerada que no es de la sección declarada.
+repo_base normas_tabla no
+mkdir -p "$TMP/normas_tabla/docs"
+cat > "$TMP/normas_tabla/docs/ARQUITECTURA.md" <<'FIN'
+# Arquitectura
+
+## Las reglas y quién las hace cumplir
+
+Se conservan los números de `ArchitectureLint` para poder cruzarlas.
+
+| Regla | En Kotlin | Quién la hace cumplir |
+|---|---|---|
+| R1 | El ViewModel no toca el cliente remoto, la base local ni un `*Service`/`*Store`; solo su `*LogicProtocol`. | La regla «ViewModel sin datos» de `kit.conf` |
+| R5 | Cada `XxxViewModel.kt` tiene su `XxxLogic.kt`. | El revisor |
+| R14 | Versiones solo en el catálogo, y nunca dinámicas. | El revisor |
+
+## Las piezas de `foundation`
+
+- **F1.** No es de la sección declarada.
+FIN
+normas_conf normas_tabla 'docs/ARQUITECTURA.md#Las reglas y quién las hace cumplir'
+S="$(normas normas_tabla)"; C=$?
+igual "$C" 0 && contiene "$S" "R1 · El ViewModel no toca" && contiene "$S" "docs/ARQUITECTURA.md:9" \
+    && contiene "$S" "R5 · Cada" && contiene "$S" "docs/ARQUITECTURA.md:10" \
+    && contiene "$S" "R14 · Versiones solo en el catálogo" && contiene "$S" "docs/ARQUITECTURA.md:11" \
+    && ! contiene "$S" "Regla ·" && ! contiene "$S" "F1"; caso $? \
+    "--normas lista la tabla con su número y su fichero:línea, sin la cabecera ni otra sección" \
+    "no había forma de listar las normas: el revisor no sabía de cuáles responder"
+
+# Las viñetas de «Capas» de su AGENTS.md no llevan número: no se puede contar una norma sin él.
+repo_base normas_vinetas no
+cat > "$TMP/normas_vinetas/AGENTS.md" <<'FIN'
+## Capas
+
+- **View** (Compose): `@Composable fun XxxView(viewModel: XxxViewModel)`, en `XxxView.kt`.
+  A sus composables hijos les pasa estado y lambdas, nunca el ViewModel.
+- **ViewModel**: orquesta, y nunca conoce un `*Service` ni un `*Store`.
+
+## Cómo testear cada capa
+FIN
+normas_conf normas_vinetas 'AGENTS.md#Capas'
+S="$(normas normas_vinetas)"; C=$?
+igual "$C" 3 && contiene "$S" "AGENTS.md:3" && contiene "$S" "AGENTS.md:5"; caso $? \
+    "una viñeta sin número en una sección declarada sale con 3, y la nombra" \
+    "las normas sin número no se podían contar de una auditoría a la siguiente"
+
+normas_conf normas_vinetas 'AGENTS.md#Qué NO hacer'
+S="$(normas normas_vinetas)"; C=$?
+igual "$C" 3 && contiene "$S" "Qué NO hacer"; caso $? \
+    "una sección que no existe sale con 3, y la nombra" \
+    "una sección mal escrita en NORMAS dejaba al revisor sin esas normas, sin decirlo"
+
+# En el sandbox de las evals git no arranca, y el revisor tiene que poder listar sus normas igual.
+mkdir -p "$TMP/normas_sin_git/features/pedido" "$TMP/normas_sin_git/docs"
+cp "$TMP/normas_tabla/docs/ARQUITECTURA.md" "$TMP/normas_sin_git/docs/"
+normas_conf normas_sin_git 'docs/ARQUITECTURA.md#Las reglas y quién las hace cumplir'
+S="$( cd "$TMP/normas_sin_git/features/pedido" && HOME="$TMP/home" bash "$REG" --normas 2>&1 )"; C=$?
+igual "$C" 0 && contiene "$S" "R14 · Versiones" && contiene "$S" "docs/ARQUITECTURA.md:11" \
+    && contiene "$S" "$TMP/normas_sin_git/kit.conf"; caso $? \
+    "sin git, encuentra kit.conf subiendo de directorio, lo nombra y lista las normas" \
+    "fuera de git no había reglas que mirar, ni normas"
+
+# Subiendo se llegaba a /tmp, donde escribe cualquier usuario local, y su kit.conf se ejecutaba.
+mkdir -p "$TMP/compartido/proyecto/sub"
+printf 'touch "%s/EJECUTADO"\n' "$TMP" > "$TMP/compartido/kit.conf"
+chmod 777 "$TMP/compartido"
+S="$( cd "$TMP/compartido/proyecto/sub" && HOME="$TMP/home" bash "$REG" --normas 2>&1 )"; C=$?
+chmod 755 "$TMP/compartido"
+igual "$C" 3 && contiene "$S" "en $TMP/compartido," && [ ! -e "$TMP/EJECUTADO" ]; caso $? \
+    "sin git, no busca kit.conf en un directorio que otros pueden escribir: sale con 3 y lo nombra" \
+    "un kit.conf en un padre como /tmp se ejecutaba sin decir cuál era"
+
+# Con escritura de grupo: en macOS, los directorios del usuario son del grupo que comparten todos.
+mkdir -p "$TMP/grupo/proyecto/sub"
+printf 'touch "%s/EJECUTADO_GRUPO"\n' "$TMP" > "$TMP/grupo/kit.conf"
+chmod 775 "$TMP/grupo"
+S="$( cd "$TMP/grupo/proyecto/sub" && HOME="$TMP/home" bash "$REG" --normas 2>&1 )"; C=$?
+chmod 755 "$TMP/grupo"
+igual "$C" 3 && contiene "$S" "en $TMP/grupo," && [ ! -e "$TMP/EJECUTADO_GRUPO" ]; caso $? \
+    "sin git, tampoco busca en un directorio con escritura de grupo" \
+    "solo se miraba el permiso de otros, y un kit.conf en un padre 775 se ejecutaba"
+
+# Detrás de un enlace del usuario a un directorio que escribe cualquiera.
+mkdir -p "$TMP/real777/sub"
+printf 'touch "%s/EJECUTADO_ENLACE"\n' "$TMP" > "$TMP/real777/kit.conf"
+chmod 777 "$TMP/real777"
+ln -s "$TMP/real777" "$TMP/enlace"
+S="$( cd "$TMP/enlace/sub" && HOME="$TMP/home" bash "$REG" --normas 2>&1 )"; C=$?
+chmod 755 "$TMP/real777"
+igual "$C" 3 && contiene "$S" "en $TMP/enlace," && [ ! -e "$TMP/EJECUTADO_ENLACE" ]; caso $? \
+    "sin git, sigue el enlace simbólico y mira los permisos del directorio al que apunta" \
+    "se miraban los permisos del enlace, y un kit.conf tras un enlace a un directorio 777 se ejecutaba"
 
 resumen "reglas.sh"

@@ -67,6 +67,24 @@ es una búsqueda, leyendo lo que no. La regla que no se puede comprobar leyendo 
 se vea bien— va a la lista como «no comprobable leyendo». Si la regla ya la mira `reglas.sh`, empieza
 por lo que dio.
 
+Las normas numeradas que declare el `kit.conf` del proyecto, en su `NORMAS`, las da:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/reglas.sh" --normas
+```
+
+Cada norma es una línea de tu lista, con cuántos sitios la incumplen hoy y, si `openspec/deuda.md`
+tiene una línea abierta suya, cuántos decía: `- R5 (docs/ARQUITECTURA.md:118) · 3 sitios (la
+anterior: 1) — hallazgo 4`. Para que la auditoría siguiente pueda comparar, el hallazgo de una norma
+empieza su «qué rompe» por `<número>: N sitios`: es lo que pasa a `deuda.md` si no abre cambio. Una
+norma que la doc del proyecto asigna al revisor y no sale en `--normas` va a la lista como que no la
+comprueba nadie, también si el proyecto no declara `NORMAS`. Si las declara y no se pueden listar
+—una sección que no existe, una norma sin número—, lo que dijo va a «Lo que no pude mirar».
+
+Si una regla está en una capa que no es la suya —negocio en el ViewModel, en la View—, el criterio
+para decidir qué es negocio y qué presentación es el de `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`,
+en «La segunda pregunta».
+
 Las reglas de la skill del lenguaje van debajo de las del proyecto, con la skill como el sitio
 donde están escritas. Las de colocación y comportamiento —en qué source set va cada cosa, qué se
 hace con una cancelación— se comprueban como las demás; las de nombres y forma no entran, porque el
@@ -130,8 +148,13 @@ darás como nuevo, y quien cierre la auditoría verá la línea repetida. Tú no
 - **ALTA**: con datos que el sistema acepta hoy, se cobra mal, se pierden o se exponen datos,
   alguien entra donde no debe, o la app deja de funcionar sin decirlo.
 - **MEDIA**: real pero acotado: degrada sin romper, o rompe solo con una configuración que hoy no
-  hay.
-- **BAJA**: una regla escrita incumplida sin daño hoy, o una deuda que todavía no ha crecido.
+  hay. Y una regla escrita incumplida en **tres sitios o más**, o **en el código de los tests**,
+  aunque no haga daño hoy.
+- **BAJA**: una regla escrita incumplida en uno o dos sitios de producción, sin daño hoy, o una
+  deuda que todavía no ha crecido.
+
+Tres sitios ya son precedente: cada feature copia la anterior. Y en los tests, la regla rota esconde
+otras: con la Logic real dentro del test del ViewModel, ningún test ve dónde vive la regla.
 
 ### La etiqueta de una MEDIA
 
@@ -165,6 +188,7 @@ y entonces deja de servir para lo que sí importa.
 
 ```
 ## Reglas del proyecto
+- <número> (<fichero:línea>) · <N> sitios (la anterior: <M>) — se cumple | hallazgo <n> | no la comprueba nadie
 - <regla> (<dónde está escrita>) — se cumple | hallazgo <n> | no comprobable leyendo
 
 ## Hallazgos

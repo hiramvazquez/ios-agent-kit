@@ -115,6 +115,25 @@ con lo de este proyecto**: módulos, capas, dónde vive la lógica, qué linter 
 Si el repo ya tiene `AGENTS.md` o `CLAUDE.md`, **no los dupliques**: cítalos desde el
 `context` y deja que sigan mandando ellos.
 
+Si `openspec/config.yaml` ya existe, no lo sustituyas por la plantilla. Si su regla `proposal` no
+pide que cada regla de negocio nueva diga en qué método de qué Logic vive y qué test la fija,
+**propón** añadir esa línea de la plantilla, la que cita `NuevoPedidoLogicTest`, y no toques nada
+más.
+
+### Las normas numeradas, en `NORMAS` de `kit.conf`
+
+Busca en `AGENTS.md` y en la doc de arquitectura las secciones con normas de capa, de tests o de
+seguridad, y **propón** al owner:
+- `NORMAS` con esas secciones, una por línea, como en la plantilla de `kit.conf`;
+- un número para cada viñeta de primer nivel o fila de tabla que no lo tenga, enseñado como diff
+  de su fichero: de una a tres mayúsculas y una cifra —`R5`, `C2`—, sin repetir entre secciones.
+
+No edites esos ficheros: la numeración la aplica el owner, o la cambia. Hasta entonces `NORMAS` se
+queda comentado en `kit.conf`, porque sin números `reglas.sh --normas` sale con 3. Con los números
+puestos, descoméntalo y comprueba que `bash "${CLAUDE_PLUGIN_ROOT}/scripts/reglas.sh" --normas`
+lista cada norma con su `fichero:línea`. Desde entonces el revisor responde de cada una, y
+`rodaja.sh --revisada` no anota una ronda cuyo informe se deje alguna.
+
 ## 5. El CI que corre la misma verificación
 
 La puerta de commit es local: se la salta `--no-verify`, y no existe en una máquina donde no se ha

@@ -26,6 +26,15 @@ no existe, una norma sin número o un número repetido SHALL hacerlo salir con 3
   git
 - **THEN** lista las normas igual
 
+#### Scenario: Sin git, no busca en un directorio ajeno
+
+- **WHEN** se corre `reglas.sh --normas` fuera de git, y el directorio de trabajo o uno de encima, con
+  un `kit.conf`, es de otro usuario o lo pueden escribir su grupo o los demás —como `/tmp`, o a través
+  de un enlace simbólico—
+- **THEN** sale con 3 nombrando el directorio donde para, sin cargar su `kit.conf`
+- **AND** los permisos se leen en sus bits y no en sus ACL: un directorio que una ACL abre a otros
+  pasa como propio, y es un límite declarado
+
 ### Requirement: El revisor responde de cada norma
 
 Con `NORMAS` declaradas, el revisor SHALL listarlas con `reglas.sh --normas` y SHALL dar en su

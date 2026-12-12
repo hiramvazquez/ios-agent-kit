@@ -11,6 +11,8 @@
 #       reglas.sh --fichero <ruta>   ese fichero y ningún otro, con el kit.conf de SU repositorio
 #       reglas.sh --al-escribir      lo mismo, para el hook PostToolUse de `hooks/hooks.json`, y
 #                                    solo con un fichero del proyecto de la sesión
+#       reglas.sh --normas           las normas escritas del proyecto, las de las secciones que
+#                                    declara `NORMAS` en `kit.conf`, con su número
 #
 # Sin opción y con `--fichero`, sale con 0 sin hallazgos, 1 con alguno —o con una regla que no
 # puede mirar—, y 3 si no hay nada que mirar: fuera de un repositorio git, sin `kit.conf`, sin
@@ -18,6 +20,13 @@
 # `--fichero`, con una ruta que no existe. Con `--fichero`, una regla que no aplica a ese fichero
 # —otro directorio, otro patrón, un test o, para `regla_tests`, uno que no lo es— no dice nada: no
 # es «no pude mirar».
+#
+# `--normas` imprime una línea por norma, `<número> · <texto> · <fichero>:<línea>`, y sale con 0. Sale
+# con 3 sin `kit.conf`, si no declara `NORMAS` o si no se pueden listar: una sección que no existe,
+# una norma sin número o un número repetido, cada uno con su `fichero:línea`. Fuera de git busca
+# `kit.conf` subiendo desde el directorio actual, solo en directorios del usuario que no pueden
+# escribir ni su grupo ni los demás: en el sandbox de las evals git no arranca, y el revisor tiene que
+# poder listar sus normas igual.
 #
 # `--al-escribir` lee el JSON que Claude Code da al hook, saca de él `tool_input.file_path` y hace
 # lo de `--fichero` con esa ruta. Traduce para el hook: un hallazgo, una regla que no pudo mirar o
@@ -43,6 +52,12 @@
 #   - Lo escrito por `Bash`, por un generador o por un editor no pasa por el hook.
 #   - No recuerda lo ya avisado ni sabe qué es nuevo: un hallazgo de antes se repite en cada
 #     escritura de ese fichero.
+#   - `--normas` también carga `kit.conf`. Fuera de git, el `kit.conf` es el primero que encuentra
+#     subiendo, y lo nombra si no es el del directorio de trabajo: si el proyecto no tiene, puede ser el
+#     de un directorio de encima. No busca en un directorio que no sea del usuario o que puedan
+#     escribir su grupo o los demás, como `/tmp`, tampoco en el de trabajo: sale con 3. En un sistema
+#     donde los directorios del usuario son de escritura de grupo (umask 002), sin git no lista nada.
+#     Las ACL no se miran, solo los bits de permiso: un directorio que una ACL abre a otros pasa.
 set -uo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,8 +73,34 @@ case "${1:-}" in
         MODO=fichero; RUTA="${2:-}"
         [ -n "$RUTA" ] || { echo "❌ --fichero necesita una ruta."; exit 3; } ;;
     --al-escribir) MODO=hook ;;
-    *) echo "❌ uso: reglas.sh [--fichero <ruta> | --al-escribir]"; exit 3 ;;
+    --normas) MODO=normas ;;
+    *) echo "❌ uso: reglas.sh [--fichero <ruta> | --al-escribir | --normas]"; exit 3 ;;
 esac
+
+# propio — el directorio es del usuario y nadie más puede escribir en él: ni su grupo ni los demás,
+# mirado a través de un enlace. Sin git, solo en uno así se busca `kit.conf`: subiendo sin frontera
+# se llega a `/tmp`, y cargar su `kit.conf` lo ejecuta.
+propio() { [ -O "$1" ] && [ -z "$(find -H "$1" -maxdepth 0 \( -perm -020 -o -perm -002 \) 2>/dev/null)" ]; }
+
+if [ "$MODO" = normas ]; then
+    RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" || {
+        RAIZ="$PWD"
+        while propio "$RAIZ" && [ ! -f "$RAIZ/kit.conf" ] && [ "$RAIZ" != / ]; do RAIZ="$(dirname "$RAIZ")"; done
+        propio "$RAIZ" || {
+            echo "❌ sin git, no se busca kit.conf en $RAIZ, que no es tuyo o lo pueden escribir otros (subiendo desde $PWD): no hay normas que listar."
+            exit 3
+        }
+        [ "$RAIZ" = "$PWD" ] || echo "(sin git: el kit.conf de $RAIZ/kit.conf)"
+    }
+    cd "$RAIZ" || exit 3
+    [ -f kit.conf ] || { echo "❌ no hay kit.conf en $RAIZ: no hay normas que listar."; exit 3; }
+    normas_del_proyecto
+    case $? in
+        0) exit 0 ;;
+        4) echo "kit.conf no declara NORMAS: el proyecto no declara normas."; exit 3 ;;
+        *) echo "❌ las normas que declara NORMAS en kit.conf no se pueden listar."; exit 3 ;;
+    esac
+fi
 
 # mira — carga `kit.conf` y corre sus reglas: las de todo el repositorio o, con RUTA, las de ese
 # fichero. Sale con 0, 1 o 3, como dice la cabecera, y con 4 cuando `kit.conf` declara `reglas()`

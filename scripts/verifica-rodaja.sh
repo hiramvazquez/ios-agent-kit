@@ -320,6 +320,88 @@ contiene "$S" "sin presupuesto declarado"; caso $? \
     "un acuerdo sin presupuesto lo dice, en vez de suponer uno" \
     "sin línea de presupuesto se callaba"
 
+echo "▶ la ronda trae su informe"
+
+# Nacen de `pedidos-2`, en ValetLavanderia: tres rondas del revisor (AMBER, AMBER, GREEN) y ninguna
+# dijo nada de capas, con seis normas suyas en la doc. Con `NORMAS` declaradas, la ronda solo se
+# anota si el informe responde de cada una.
+normas_repo() {
+    ronda_repo "$1"
+    printf '## Normas\n\n- **N1.** La View no referencia Logic ni Service.\n- **N2.** Toda la lógica de negocio está en la Logic.\n- **N3.** La Logic no importa Compose.\n' \
+        > "$TMP/$1/AGENTS.md"
+    printf 'verificaciones() { :; }\nNORMAS="AGENTS.md#Normas"\n' > "$TMP/$1/kit.conf"
+    commitea "$TMP/$1" normas
+}
+# informe <fichero> <veredicto> <línea de norma>… — un informe del revisor, con su bloque NORMAS.
+informe() {
+    local f="$1" v="$2"; shift 2
+    { echo "Lo que rompe: nada que bloquee."; echo; echo "NORMAS:"; printf '%s\n' "$@"; echo
+      echo "VERDICT: $v"; } > "$f"
+}
+# sin_anotar <repo> <huella de tasks.md antes> — ni ronda anotada ni marca puesta.
+sin_anotar() {
+    [ ! -f "$TMP/$1/.agent-kit/.ultima-revision" ] && [ "$2" = "$(shasum "$TMP/$1/$CR/tasks.md")" ]
+}
+
+normas_repo sin_informe
+ANTES="$(shasum "$TMP/sin_informe/$CR/tasks.md")"
+S="$(rodaja "$TMP/sin_informe" --revisada "$CR" AMBER)"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "--informe" && sin_anotar sin_informe "$ANTES"; caso $? \
+    "con NORMAS y sin --informe, no se anota la ronda ni se marca, y dice cómo marcar" \
+    "la ronda se anotaba sin que nadie hubiera respondido de ninguna norma"
+
+normas_repo falta_norma
+ANTES="$(shasum "$TMP/falta_norma/$CR/tasks.md")"
+informe "$TMP/inf_falta.txt" AMBER "N1 · cumple" "N2 · no aplica"
+S="$(rodaja "$TMP/falta_norma" --revisada "$CR" AMBER --informe "$TMP/inf_falta.txt")"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "N3" && sin_anotar falta_norma "$ANTES"; caso $? \
+    "un informe al que le falta una norma no se anota, y la nombra" \
+    "una norma sin responder pasaba igual"
+
+normas_repo sin_sitio
+ANTES="$(shasum "$TMP/sin_sitio/$CR/tasks.md")"
+informe "$TMP/inf_sin_sitio.txt" AMBER "N1 · cumple" "N2 · incumple · decide el origen" "N3 · no aplica"
+S1="$(rodaja "$TMP/sin_sitio" --revisada "$CR" AMBER --informe "$TMP/inf_sin_sitio.txt")"; C1=$?
+informe "$TMP/inf_green.txt" GREEN "N1 · cumple" "N2 · incumple · src/AViewModel.kt:3 · decide el origen" "N3 · no aplica"
+S2="$(rodaja "$TMP/sin_sitio" --revisada "$CR" GREEN --informe "$TMP/inf_green.txt")"; C2=$?
+[ "$C1" -ne 0 ] && contiene "$S1" "N2" && [ "$C2" -ne 0 ] && contiene "$S2" "GREEN" \
+    && sin_anotar sin_sitio "$ANTES"; caso $? \
+    "un incumple sin fichero:línea, o un incumple con GREEN, no se anota" \
+    "un incumple sin sitio, o dado por bueno, se anotaba"
+
+normas_repo otro_veredicto
+ANTES="$(shasum "$TMP/otro_veredicto/$CR/tasks.md")"
+informe "$TMP/inf_otro.txt" AMBER "N1 · cumple" "N2 · cumple" "N3 · no aplica"
+S="$(rodaja "$TMP/otro_veredicto" --revisada "$CR" GREEN --informe "$TMP/inf_otro.txt")"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "AMBER" && sin_anotar otro_veredicto "$ANTES"; caso $? \
+    "un veredicto en el informe distinto del argumento no se anota" \
+    "se anotaba el veredicto del argumento aunque el informe dijera otro"
+
+# La ronda con su sufijo, y la siguiente: cuenta 2, y la huella de la ronda 1 se lee igual.
+normas_repo completo
+informe "$TMP/inf_completo.txt" AMBER "N1 · cumple" \
+    "N2 · incumple · src/NuevoPedidoViewModel.kt:261 · decide el origen del pedido" "N3 · no aplica"
+rodaja "$TMP/completo" --revisada "$CR" AMBER --informe "$TMP/inf_completo.txt" >/dev/null
+echo "arreglo" >> "$TMP/completo/base.txt"
+informe "$TMP/inf_completo2.txt" GREEN "N1 · cumple" "N2 · cumple" "N3 · no aplica"
+rodaja "$TMP/completo" --revisada GREEN "$CR" --informe "$TMP/inf_completo2.txt" >/dev/null
+L="$(grep -E '^- Ronda [0-9]+ del revisor: ' "$TMP/completo/$CR/tasks.md")"
+LEIDO="$( cd "$TMP/completo" && . "$(dirname "$ROD")/lib-kit.sh" && { rondas_cambio "$CR"; true; } \
+          && printf '%s %s %s' "$REV_N" "$REV_ULTIMO" "$([ "$REV_HUELLA1" = "$(huella_acuerdo "$CR")" ] && echo igual)" )"
+contiene "$L" "- Ronda 1 del revisor: AMBER · acuerdo " && contiene "$L" " · normas: 3, 1 incumple" \
+    && contiene "$L" "- Ronda 2 del revisor: GREEN · acuerdo " && contiene "$L" " · normas: 3, 0 incumple" \
+    && [ -f "$TMP/completo/.agent-kit/.ultima-revision" ] && [ "$LEIDO" = "2 GREEN igual" ]; caso $? \
+    "un informe completo se anota con «· normas: N, M incumple», y la ronda siguiente cuenta 2 con la huella de la 1" \
+    "la ronda no decía de cuántas normas había respondido el revisor"
+
+# Sin NORMAS, lo de siempre: ni se pide el informe ni se mira.
+ronda_repo sin_normas
+S="$(rodaja "$TMP/sin_normas" --revisada "$CR" AMBER)"; COD=$?
+L="$(grep -E '^- Ronda 1 del revisor: ' "$TMP/sin_normas/$CR/tasks.md")"
+[ "$COD" -eq 0 ] && contiene "$L" "- Ronda 1 del revisor: AMBER · acuerdo " && ! contiene "$L" "normas" \
+    && [ -f "$TMP/sin_normas/.agent-kit/.ultima-revision" ]; caso $? \
+    "sin NORMAS, --revisada anota y marca como siempre, sin pedir el informe"
+
 echo "▶ al cerrar, lo que queda sin revisar se escribe en el acuerdo"
 
 # rondas_y_huella <repo> <cambio> → «REV_N huella», con la lib de la versión bajo prueba. Sin

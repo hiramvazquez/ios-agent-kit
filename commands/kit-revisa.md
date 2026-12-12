@@ -21,9 +21,11 @@ hace falta el diff. Ejecutarlo antes lo vuelca también en esta conversación, d
 siempre, y el diff se acaba pagando dos veces.
 
 Dile qué cambio se está implementando —por su ruta— y que corra él la rodaja **de ese cambio**,
-el informe de `/kit-verifica`, su `proposal.md` y la skill del kit de cada lenguaje que traiga la
-rodaja. Su única pregunta es **¿esto rompe algo?** — corrección, seguridad o un requisito
-explícito del encargo.
+el informe de `/kit-verifica`, su `proposal.md`, la skill del kit de cada lenguaje que traiga la
+rodaja y las normas del proyecto con `reglas.sh --normas`. Su pregunta es **¿esto rompe algo?** —
+corrección, seguridad o un requisito explícito del encargo—, y la segunda, acotada a su rodaja, si
+saca una regla de negocio de su capa o incumple una norma escrita. El criterio y el bloque `NORMAS:`
+de su informe están en `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.
 
 ## Qué hacer con lo que devuelva, antes de tocar nada
 
@@ -38,15 +40,19 @@ El modo de fallo caro no es el hallazgo: es que **tu arreglo fabrique el siguien
 segunda ronda solo devuelve redacción, para y que decida el owner; el kit te avisa cuando una
 ronda agota el presupuesto.
 
-**Marca en cuanto llegue el veredicto, antes de arreglar nada**, con su veredicto y la misma
-ruta:
+**Marca en cuanto llegue el veredicto, antes de arreglar nada.** Guarda su mensaje tal cual en
+`.agent-kit/revisor.txt`, que se sobrescribe en cada ronda, y marca con su veredicto, la misma ruta
+y ese informe:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --revisada openspec/changes/<nombre> GREEN|AMBER|RED
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --revisada openspec/changes/<nombre> GREEN|AMBER|RED --informe .agent-kit/revisor.txt
 ```
 
 Eso anota la ronda en el acuerdo y, salvo con RED, pone la marca sobre lo que vio el revisor.
-Lo que arregles después entra en la rodaja siguiente.
+Lo que arregles después entra en la rodaja siguiente. Si el proyecto declara `NORMAS` en
+`kit.conf` y el informe no responde de cada norma, no anota ni marca, y dice qué falta. No lo
+completes tú: pide al mismo revisor lo que falta, y marca con su informe entero. Sin `NORMAS`, el
+informe no se mira.
 
 - **Con RED** la ronda se anota y la marca no se mueve: se arregla y se vuelve a pasar, y lo
   rechazado entra otra vez entero.

@@ -22,7 +22,8 @@ siempre, y el diff se acaba pagando dos veces.
 
 Dile qué cambio se está implementando —por su ruta— y que corra él la rodaja **de ese cambio**,
 el informe de `/kit-verifica`, su `proposal.md`, la skill del kit de cada lenguaje que traiga la
-rodaja y las normas del proyecto con `reglas.sh --normas`. Su pregunta es **¿esto rompe algo?** —
+rodaja, las normas del proyecto con `reglas.sh --normas` y las líneas `Contraste:` de su `design.md`,
+cada una contra el fichero de la referencia que cita, que está donde dice `doc-paquetes.sh`. Su pregunta es **¿esto rompe algo?** —
 corrección, seguridad o un requisito explícito del encargo—, y la segunda, acotada a su rodaja, si
 saca una regla de negocio de su capa o incumple una norma escrita. El criterio y el bloque `NORMAS:`
 de su informe están en `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`.

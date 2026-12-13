@@ -91,6 +91,7 @@ sentido sin él. `kit.conf` es esto:
 ```bash
 FUENTES="App Packages"
 LIMITES="- El CI compila con otro Xcode: lo que solo falla ahí no lo ve esta firma."   # opcional
+REFERENCIAS="AppFoundation paquete:AppFoundation"   # opcional: la arquitectura que sigues
 verificaciones() {
     paso "Platform · build"  bash -c 'cd Packages/Platform && swift build'
     paso "Platform · tests"  bash -c 'cd Packages/Platform && swift test'
@@ -99,7 +100,10 @@ verificaciones() {
 
 Cada `paso` lleva un nombre legible y un comando; si alguno sale distinto de 0, no hay firma
 y la puerta de commit —un hook `pre-commit` de git que la propia verificación instala— no deja
-pasar. `LIMITES` viaja en la firma: lo lee quien mira el verde.
+pasar. `LIMITES` viaja en la firma: lo lee quien mira el verde. `REFERENCIAS` son los proyectos cuya
+arquitectura sigue el tuyo, sean o no dependencias: los pregunta `/kit-init`, los localiza `/kit-doc`,
+y una decisión que toca una pieza suya dice con qué se contrastó, en una línea `Contraste:` que
+comprueban el revisor y el auditor.
 
 ## Qué trae el plugin
 

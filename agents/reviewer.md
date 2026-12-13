@@ -49,6 +49,8 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" openspec/changes/<nombre>   # qu�
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/verifica.sh" --informe   # build, tests y duplicados
 cat openspec/changes/<nombre>/proposal.md        # el acuerdo, para saber qué es "fuera de scope"
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/reglas.sh" --normas      # las normas escritas, con su número
+grep -n '^Contraste:' openspec/changes/<nombre>/design.md     # lo que el diseño afirma de una referencia
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/doc-paquetes.sh"          # si hay alguna: dónde está cada referencia
 cat "${CLAUDE_PLUGIN_ROOT}/skills/kotlin-compose/SKILL.md"   # si la rodaja trae .kt
 cat "${CLAUDE_PLUGIN_ROOT}/skills/swift-swiftui/SKILL.md"    # si la rodaja trae .swift
 ```
@@ -59,6 +61,10 @@ cambio activo; con varios, los nombra y para: pregunta a quien te invocó, no el
 Las dos últimas son la skill del kit de cada lenguaje que trae la rodaja, y solo de esos: las
 reglas con las que se escribió el código. También si la rodaja la reconstruyes tú porque
 `rodaja.sh` no pudo darla.
+
+Una línea `Contraste:` dice con qué referencia se contrastó una decisión, y puede seguir en las
+líneas de debajo. Qué haces con ella está abajo, en el punto 9. Si `doc-paquetes.sh` no corre, la ruta
+de cada referencia está en `REFERENCIAS`, en `kit.conf`.
 
 `reglas.sh --normas` da una línea por norma, `<número> · <texto> · <fichero>:<línea>`: son las
 normas de las que respondes en tu salida. Sale con 3 si el proyecto no declara `NORMAS` en su
@@ -118,6 +124,14 @@ no distingue el código bueno del malo es cobertura decorativa.
    `CancellationException` y deja seguir a una corrutina que ya se canceló. Si solo es de nombres o
    de forma, va como opcional, en una línea. Donde la skill y las reglas del proyecto discrepen,
    ganan las del proyecto.
+9. **Una línea `Contraste:` se comprueba abriendo el fichero que cita.** Las del `design.md` del
+   cambio, y las de la doc de arquitectura si la rodaja la toca. `igual` afirma que la pieza hace lo
+   mismo en los dos sitios; `se aparta`, que la referencia hace lo que la línea dice que aquí se
+   deja; `ninguna referencia lo cubre`, que lo que dice haber buscado no lo trae. Una que la
+   referencia contradice es hallazgo, **AMBER como mínimo**: es contra lo que se medirá todo lo que
+   venga después. Una que dice en qué se aparta, qué se pierde y por qué, y es verdad, no lo es:
+   apartarse se puede. Abre solo los ficheros citados. Que falte la línea no es tuyo, es del auditor.
+   Si la referencia no está en esta máquina, di en tu salida que no pudiste comprobarla.
 
 ## La segunda pregunta, acotada a tu rodaja
 

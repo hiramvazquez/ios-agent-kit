@@ -1,5 +1,5 @@
 ---
-description: Dónde está la documentación de los paquetes de los que depende este proyecto.
+description: Dónde está la documentación de los paquetes de los que depende este proyecto, y la de los proyectos cuya arquitectura sigue.
 allowed-tools: Bash
 ---
 
@@ -24,8 +24,16 @@ proyecto.
 No las copies a ningún fichero del repo: cambian al subir la versión del paquete. Vuelve a
 preguntar.
 
-**En un proyecto Gradle sin paquetes Swift no hay direcciones que dar.** Sus dependencias son
+**Las referencias salen primero.** Son los proyectos cuya arquitectura sigue este, sean o no
+dependencias suyas, y los declara `REFERENCIAS` en `kit.conf`. De cada una da su ruta y lo que trae:
+`AGENTS.md`, artículos de DocC, ejemplos y `docs/`. Ábrelas antes de decidir sobre una pieza que ellas
+también tienen: la decisión lleva su línea `Contraste:`, con las formas que da la regla `design` de
+`openspec/config.yaml`. La que no está en esta máquina lo dice, con su URL si la declara: clonarla es
+cosa tuya.
+
+**En un proyecto Gradle sin paquetes Swift, de las dependencias no hay direcciones que dar.** Son
 binarios en la caché de Gradle (`~/.gradle`), no fuentes, y no traen `AGENTS.md`. El comando lo
-dice y no sugiere nada de SwiftPM. Si una dependencia propia tiene reglas para agentes, cítalas desde
-el `context` de `openspec/config.yaml`. Si además tiene paquetes Swift —un `iosApp/` con
-SwiftPM—, recibe lo mismo que un proyecto Swift.
+dice y no sugiere nada de SwiftPM. Si una dependencia propia tiene reglas para agentes, cítalas en
+el `context` de `openspec/config.yaml`; a `REFERENCIAS` va solo si este proyecto sigue su
+arquitectura. Si además tiene paquetes Swift —un `iosApp/` con SwiftPM—, recibe lo mismo que un
+proyecto Swift.

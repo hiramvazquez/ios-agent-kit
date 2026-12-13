@@ -77,6 +77,23 @@ de su `*LogicProtocol`, solo el composable que da nombre a un `*View.kt` recibe 
 Sin su sí no cambian ni el catálogo, ni `settings.gradle.kts`, ni `kit.conf`. En un proyecto sin
 Gradle, Konsist no se propone.
 
+### Las referencias
+
+Un proyecto suele seguir la arquitectura de otro, y entonces sus decisiones se contrastan con él.
+Busca candidatas en dos sitios:
+- las dependencias que traen `AGENTS.md`: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/doc-paquetes.sh"`;
+- lo que `AGENTS.md` y `CLAUDE.md` citan como su origen, como «Sale de `AGENTS.md` de AppStarter y de
+  la documentación de AppFoundation».
+
+**Pregunta al owner** si el proyecto sigue la arquitectura de otro, con las candidatas delante, y
+dónde está cada una: `paquete:<Nombre>` si es una dependencia, y si no, su ruta; propón
+`../<Nombre>` si existe. Que una dependencia traiga `AGENTS.md` no la hace referencia: lo es si este
+proyecto copia su forma.
+
+Con lo que confirme, y solo con eso, escribe `REFERENCIAS` en `kit.conf`, con el formato de la
+plantilla, y corre otra vez `doc-paquetes.sh` para ver que cada una sale con su ruta. Sin su respuesta
+no escribas `REFERENCIAS`, y si no sigue a ninguno, `kit.conf` no la lleva.
+
 ## 3. Estado local fuera de git
 
 ```bash
@@ -117,8 +134,9 @@ Si el repo ya tiene `AGENTS.md` o `CLAUDE.md`, **no los dupliques**: cítalos de
 
 Si `openspec/config.yaml` ya existe, no lo sustituyas por la plantilla. Si su regla `proposal` no
 pide que cada regla de negocio nueva diga en qué método de qué Logic vive y qué test la fija,
-**propón** añadir esa línea de la plantilla, la que cita `NuevoPedidoLogicTest`, y no toques nada
-más.
+**propón** añadir esa línea de la plantilla, la que cita `NuevoPedidoLogicTest`. Y si el owner ha
+confirmado referencias y su regla `design` no pide la línea `Contraste:`, propón también la de la
+plantilla que la pide. No toques nada más.
 
 ### Las normas numeradas, en `NORMAS` de `kit.conf`
 

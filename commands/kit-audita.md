@@ -7,6 +7,7 @@ Lanza el sub-agente `auditor` sobre el repositorio entero, no sobre un diff.
 Dale lo que ya se sabe, para que no lo tenga que buscar:
 - la raíz del repositorio, que es la de `git rev-parse --show-toplevel`;
 - dónde están sus reglas: `AGENTS.md`, `CLAUDE.md` y la doc de arquitectura que nombren;
+- dónde están sus referencias, si `kit.conf` declara `REFERENCIAS`: las da `doc-paquetes.sh`;
 - dónde están los acuerdos: `openspec/specs/` y los cambios archivados en
   `openspec/changes/archive/`;
 - `openspec/deuda.md`, si existe: lo que otras auditorías encontraron y no abrió cambio.

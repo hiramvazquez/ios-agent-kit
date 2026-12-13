@@ -109,6 +109,24 @@ xcodegen() { mkdir -p "$TMP/$1/iosApp"
 repo_base gradle_xcodegen no; gradle gradle_xcodegen; xcodegen gradle_xcodegen si
 repo_base gradle_xcodegen_sin no; gradle gradle_xcodegen_sin; xcodegen gradle_xcodegen_sin
 
+# Referencias de `kit.conf`. `clon/Base` y `~/Plantilla` están fuera del repositorio que las cita,
+# como el AppFoundation de ValetLavanderia, en otro clon de la máquina.
+referencia() {   # referencia <dir>   → AGENTS.md, un artículo de DocC, un ejemplo y un docs/
+    mkdir -p "$1/Sources/Base/Documentation.docc" "$1/Examples/Demo" "$1/docs"
+    echo "# reglas" > "$1/AGENTS.md"
+    echo "# Navegación" > "$1/Sources/Base/Documentation.docc/Navigation.md"
+    echo "# Módulos" > "$1/docs/MODULOS.md"
+}
+referencia "$TMP/clon/Base"; referencia "$TMP/home-vacio/Plantilla"
+repo_base ref_ruta no
+printf 'REFERENCIAS="Base ../clon/Base https://example.com/Base\nPlantilla ~/Plantilla"\n' > "$TMP/ref_ruta/kit.conf"
+repo_base ref_gradle no; gradle ref_gradle
+echo 'REFERENCIAS="Base ../clon/Base"' > "$TMP/ref_gradle/kit.conf"
+repo_base ref_paquete no; paquete_resuelto "$TMP/ref_paquete" AppFoundation; paquete_resuelto "$TMP/ref_paquete" CoreNetworking
+echo 'REFERENCIAS="AppFoundation paquete:AppFoundation"' > "$TMP/ref_paquete/kit.conf"
+repo_base ref_ausente no
+printf 'REFERENCIAS="Ausente ../no-esta https://example.com/Ausente\nSinResolver paquete:SinResolver https://example.com/SinResolver\nBase ../clon/Base"\n' > "$TMP/ref_ausente/kit.conf"
+
 # --- los casos ------------------------------------------------------------------------------
 
 echo "▶ el sitio que la cabecera promete y la rama muerta nunca miraba"
@@ -195,6 +213,33 @@ contiene "$S" "Sin paquetes resueltos todavía" && ! contiene "$S" "Repositorio 
 S="$(doc "$TMP/gradle_xcodegen_sin")"
 contiene "$S" "Repositorio Gradle sin paquetes Swift" && ! contiene "$S" "swift package resolve"; caso $? \
     "Gradle con un project.yml de XcodeGen que no declara paquetes: el límite de Gradle"
+
+echo "▶ las referencias que declara kit.conf"
+
+# ValetLavanderia sigue la arquitectura de AppFoundation, que está en otro clon y no es dependencia
+# suya: `/kit-doc` no la nombraba, y nadie la abrió en diez días.
+S="$(doc "$TMP/ref_ruta")"
+contiene "$S" "/clon/Base)" && ! contiene "$S" "/../" && contiene "$S" "/home-vacio/Plantilla)" \
+    && contiene "$S" "AGENTS.md" && contiene "$S" "Navigation" && contiene "$S" "MODULOS" \
+    && contiene "$S" "Demo"; caso $? \
+    "una referencia por ruta se resuelve, con su AGENTS.md y sus artículos de DocC"
+
+# ValetLavanderia es KMP: `/kit-doc` salía diciendo que no había direcciones que dar.
+S="$(doc "$TMP/ref_gradle")"; RC="$( (cd "$TMP/ref_gradle" && HOME="$TMP/home-vacio" bash "$DOC" >/dev/null 2>&1); echo $?)"
+case "$S" in *"/clon/Base)"*"Repositorio Gradle sin paquetes Swift"*) [ "$RC" = 0 ] ;; *) false ;; esac; caso $? \
+    "en un repositorio Gradle sin paquetes Swift, las referencias salen antes del aviso de Gradle"
+
+# AppStarter sigue a AppFoundation y además la resuelve como dependencia.
+S="$(doc "$TMP/ref_paquete")"
+case "$S" in *"REFERENCIAS"*"── AppFoundation"*"PAQUETES CON INSTRUCCIONES"*"── CoreNetworking"*)
+    [ "$(printf '%s\n' "$S" | grep -c '^── AppFoundation$')" = 1 ] ;; *) false ;; esac; caso $? \
+    "una referencia \`paquete:\` sale como referencia y no se repite entre las dependencias"
+
+# La ruta del clon de AppFoundation es de la máquina del owner de ValetLavanderia: en otra no existe.
+S="$(doc "$TMP/ref_ausente")"; RC="$( (cd "$TMP/ref_ausente" && HOME="$TMP/home-vacio" bash "$DOC" >/dev/null 2>&1); echo $?)"
+contiene "$S" "no está en esta máquina" && contiene "$S" "https://example.com/Ausente" \
+    && contiene "$S" "https://example.com/SinResolver" && contiene "$S" "/clon/Base)" && [ "$RC" = 0 ]; caso $? \
+    "una referencia que no está en esta máquina da su URL y sale con 0"
 
 echo "▶ fuera de un repositorio git"
 

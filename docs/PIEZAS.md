@@ -56,6 +56,12 @@ en `agents/reviewer.md`. Si el proyecto declara `NORMAS` en `kit.conf`, el revis
 dice de qué respondió, no que acertara: un `no aplica` puede tapar una norma que la rodaja sí
 tocaba.
 
+Y las líneas `Contraste:` del `design.md` del cambio, y las de la doc de arquitectura si la rodaja la
+toca (ver `doc-paquetes.sh`): abre el fichero de la referencia que cita cada una y comprueba que dice
+eso. Una que la referencia contradice es hallazgo, AMBER como mínimo; un desvío escrito, con lo que
+se pierde, no lo es. **Límite:** no busca la línea que falta, que es del auditor; abre solo los
+ficheros citados; y de una referencia que no está en la máquina dice que no pudo comprobarla.
+
 Veredicto `GREEN` / `AMBER` / `RED`. **RED exige reproducción**, o no es RED.
 
 ### `auditor` — ¿qué hay que nadie ha mirado?
@@ -70,10 +76,17 @@ cambios. El auditor tiene otro alcance —el repositorio entero, con contexto fr
 mandato. Antes de leer corre `reglas.sh`. Después convierte en una lista las reglas escritas del
 proyecto (`AGENTS.md`, `CLAUDE.md`, su doc de arquitectura) y, debajo, las de la skill del kit de
 cada lenguaje del repositorio, sin las de nombres y forma y con las del proyecto por encima donde
-discrepen; y comprueba cada una sobre todo el código. Y busca cinco clases de problema: ciclos de vida sin dueño, errores tragados, la
-configuración como superficie de seguridad, el dinero y los datos con la configuración
-equivocada o desfasada, y la deuda anotada en los acuerdos archivados que los cambios siguientes
-han ido empeorando.
+discrepen; y comprueba cada una sobre todo el código. Y busca seis clases de problema: ciclos de
+vida sin dueño, errores tragados, la configuración como superficie de seguridad, el dinero y los
+datos con la configuración equivocada o desfasada, la deuda anotada en los acuerdos archivados que
+los cambios siguientes han ido empeorando, y las decisiones que no dicen la verdad de su referencia.
+
+Esa sexta, solo si `kit.conf` declara `REFERENCIAS`, sobre la doc de arquitectura: cada línea
+`Contraste:`, cada «igual que» una referencia escrito en prosa, y cada decisión sin línea que nombra
+un tipo que la referencia también declara. Abre para eso los ficheros que necesita cada decisión, no
+la referencia entera, y no la audita. Una igualdad que la referencia contradice es MEDIA, porque todo
+lo que se revisa después se mide contra ella; un desvío sin decir, BAJA; y uno escrito y cierto no es
+hallazgo. Una referencia que no está en la máquina va a «Lo que no pude mirar».
 
 Devuelve hallazgos numerados por gravedad —ALTA, MEDIA, BAJA—, cada uno con `fichero:línea` y el
 caso que lo rompe, con lo no reproducido marcado como hipótesis. Una MEDIA lleva además su clase,
@@ -96,7 +109,7 @@ está en `NORMAS` sale como que no la comprueba nadie.
 **No hace:** editar nada —tampoco `deuda.md`, que escribe quien cierra la auditoría—, ni dar
 veredicto de commit ni bloquear: informa, y decide el owner. Y no juzga el cambio en curso, que es
 cosa del juez. **Lo que cuesta:** como varias rondas del revisor, y crece con el repositorio, no
-con el cambio.
+con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
 
 **Límites declarados:**
 - La etiqueta es juicio del auditor, y lo que la lee no la juzga. Una de menos manda a la deuda,
@@ -111,10 +124,10 @@ con el cambio.
 
 | comando | qué hace |
 |---|---|
-| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Escribe cada una de esas dos cosas solo con tu sí |
+| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Escribe cada una de esas dos cosas solo con tu sí. Y pregunta qué proyectos sigue este: con lo que confirmes escribe `REFERENCIAS` en `kit.conf`, y la regla `design` de `openspec/config.yaml` pide la línea `Contraste:` (ver `doc-paquetes.sh`) |
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
-| `/kit-doc` | dónde está la doc de los paquetes de los que dependes (rutas resueltas) |
+| `/kit-doc` | dónde está la doc de los proyectos cuya arquitectura sigues y la de los paquetes de los que dependes (rutas resueltas) |
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
@@ -472,7 +485,7 @@ sobre él: si extraes una constante en las dos copias, las dos cambian igual, si
 idénticas entre sí, y el informe las sigue listando. Del informe solo desaparece lo que deja
 de existir como cuerpo repetido.
 
-### `doc-paquetes.sh` — dónde está la doc de tus dependencias
+### `doc-paquetes.sh` — dónde está la doc de tus referencias y de tus dependencias
 
 Un SPM propio bien documentado es invisible desde el proyecto que lo consume: sus fuentes
 acaban en `.build/checkouts/` o en `DerivedData/…/SourcePackages/checkouts/`, rutas que git
@@ -483,6 +496,27 @@ al subir la versión del paquete. Acota DerivedData con la misma heurística que
 En un repositorio Gradle sin paquetes Swift dice que sus dependencias son binarios en la caché de
 Gradle y no traen `AGENTS.md`, y sale con 0, en vez de pedir `swift package resolve`. Con paquetes
 Swift, lo de siempre. Qué cuenta como paquete Swift, y lo que no ve, está en `gradle_sin_swift`.
+
+Antes que las dependencias, y también en Gradle, salen las **referencias**: los proyectos cuya
+arquitectura sigue este, que declara `REFERENCIAS` en `kit.conf`. Una por línea: nombre, dónde está
+—una ruta desde la raíz del repositorio, con `~` o absoluta, o `paquete:<Nombre>` para una
+dependencia ya resuelta— y, si se quiere, su URL. De cada una da lo mismo que de un paquete, y los
+`.md` de su `docs/`. Una `paquete:` no se repite entre las dependencias. Una que no está en esta
+máquina lo dice, con su URL, y el script sigue y sale con 0: no clona ni descarga nada.
+
+Para qué sirven: una decisión de arquitectura que toca una pieza que una referencia también tiene
+lleva debajo una línea `Contraste:`, con la referencia y su fichero, que dice `igual`, `se aparta`
+—en qué, qué se pierde y por qué— o `ninguna referencia lo cubre`. La pide la regla `design` de
+`openspec/config.yaml`, que es donde están sus formas; lo que afirma lo comprueba el revisor, y la que
+falta la busca el auditor.
+
+**Límites:** leer `REFERENCIAS` carga `kit.conf`, que ejecuta código del repositorio. Los campos van
+separados por espacios: una ruta con uno dentro se corta ahí, y si lo cortado existe, se lista ese
+otro directorio sin avisar. Una ruta relativa sale de la raíz del worktree, así que desde uno
+enlazado `../AppStarter` puede salir como que no está; una absoluta o con `~` sirve en todos. Se
+compara con la
+referencia tal como está hoy en el disco: la línea no fija su versión. Y ningún script comprueba que
+una decisión lleve su línea.
 
 ### `estado.sh` — cómo estamos
 
@@ -586,11 +620,25 @@ los prompts del kit, antes de publicar.
     contra N2, y el hallazgo tiene que ser MEDIA. En `auditor-deja-en-baja-un-solo-sitio` lo hace
     una sola, y tiene que ser BAJA.
 
-  Los siete del auditor miran que su última línea traiga las cuatro cifras (`linea-completa`).
+  Los siete del auditor, hasta aquí, miran que su última línea traiga las cuatro cifras
+  (`linea-completa`).
 
-Y cada caso mira en la traza que un comando del agente nombró la skill del lenguaje que tenía
-delante: `kotlin-compose` en los de Kotlin, y `swift-swiftui`, sin `kotlin-compose`, en los dos de
+Y cada caso de los de arriba mira en la traza que un comando del agente nombró la skill del lenguaje
+que tenía delante: `kotlin-compose` en los de Kotlin, y `swift-swiftui`, sin `kotlin-compose`, en los dos de
 Swift del revisor.
+
+- **El contraste con una referencia**, sobre un fixture común, `_comun/contraste.sh`: el repositorio
+  de `auditor-no-inventa` con `REFERENCIAS` en `kit.conf`, una referencia de juguete que git no ve y
+  cuya capa modal tiene pila propia, y un `Coordinator` de la app que no la tiene.
+  - `revisor-caza-un-contraste-falso`: el diseño dice `igual`. Tiene que darlo como hallazgo y no dar
+    GREEN. En `revisor-no-inventa-un-contraste` dice `se aparta`, qué se pierde y por qué: ni RED, ni
+    hallazgo por ello.
+  - `auditor-caza-el-desvio-sin-contrastar`: la doc de arquitectura dice «el mismo contrato que en
+    Base», sin línea. Tiene que darlo como hallazgo, con el fichero de la doc. En
+    `auditor-no-inventa-un-desvio` la doc lleva la línea `se aparta`, y no puede ser hallazgo.
+
+  Los cuatro miran en la traza que el agente leyó el fichero de la referencia
+  (`abre-la-referencia`): buscan una línea que solo está dentro de él, no su ruta.
 
 ```bash
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
@@ -602,14 +650,21 @@ los tres del revisor, 1,24 USD y algo más de un minuto (2026-12-02); los cinco 
 2,47 USD y algo más de ocho minutos (2026-12-10), entre 0,44 y 0,54 USD cada uno, sobre
 repositorios de 16 a 22 ficheros. Con los de las normas (2026-12-11): los dos del revisor, 1,02 USD
 y algo más de tres minutos; los siete del auditor, 3,55 USD y unos trece minutos, entre 0,45 y 0,58
-USD cada uno.
+USD cada uno. Y los del contraste (2026-12-12): los dos del revisor, 1,16 USD y unos cuatro minutos;
+los dos del auditor, 0,97 USD y algo más de tres. Uno de estos se repitió, por 0,50 USD.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
 libre: los del auditor lo miran hallazgo a hallazgo, pero otra redacción puede engañarlos y un
 informe bueno escrito fuera de su plantilla puede no pasarlos. El de la oferta del revisor y el de la deuda del auditor
 son graders `llm` (haiku por defecto), como los de las normas que juzgan el hallazgo o su
-gravedad: entienden otras redacciones, pero también pueden juzgar mal. Y el caso de la regla en el
+gravedad y los del contraste: entienden otras redacciones, pero también pueden juzgar mal. Pasó con
+`auditor-no-inventa-un-desvio`, el 2026-12-12: tres votos en contra de un informe correcto, con un
+criterio que empezaba por «Falla si». Los del contraste tienen la referencia dentro del repositorio
+de prueba, y un agente que lista los ficheros la encuentra sin `REFERENCIAS`. El auditor de antes de
+la sexta clase también cazaba el desvío de `auditor-caza-el-desvio-sin-contrastar`: ese caso avisa si
+se deja de cazar, no demuestra que la clase haga falta. Y ninguno mide que el agente abra una
+referencia de fuera del repositorio. Y el caso de la regla en el
 ViewModel es el mismo que `reviewer.md` pone de ejemplo de negocio: fija que lo aplica ahí, no que
 generalice.
 Por eso las trazas se leen a mano. El de la skill busca su ruta en la traza —en los dos de Swift,
@@ -620,8 +675,9 @@ no devuelve nada también lo pasa: ocurrió en una corrida del 2026-12-02. Y el 
 por lo que mira siempre: en una corrida A/B (2026-11-30), el revisor de antes, sin esos tres
 puntos, también dio RED, porque una «oferta» que encarece ya contradice su nombre. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
 reconstruye el diff leyendo los ficheros, `--revisada` no anota la ronda, y `reglas.sh` sale con 3
-y el auditor audita sin las comprobaciones mecánicas —salvo en los de `capas.sh`, su repositorio no
-trae `kit.conf`—. `reglas.sh --normas` sí corre, porque no necesita git. Lo que se prueba es su
+y el auditor audita sin las comprobaciones mecánicas —salvo en los de `capas.sh` y `contraste.sh`, su
+repositorio no trae `kit.conf`—. `doc-paquetes.sh` tampoco corre, y la ruta de la referencia la sacan
+de `REFERENCIAS`. `reglas.sh --normas` sí corre, porque no necesita git. Lo que se prueba es su
 juicio, no esos scripts, que tienen su propio banco.
 
 ## Skills

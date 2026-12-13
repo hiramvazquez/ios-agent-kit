@@ -59,8 +59,8 @@ recuento_tareas() {
 # valor_kitconf <variable> <por defecto> — imprime el valor de esa variable según el `kit.conf` de
 # la raíz, o el valor por defecto si no la define. Lo carga en un subshell y sin `set -u`, que
 # abortaría con cualquier variable sin definir de un `kit.conf` ajeno. LÍMITE DECLARADO: cargarlo
-# ejecuta código del repositorio. Lo usan quienes solo leen (`estado.sh`, `ciclo.sh`) y
-# `normas_del_proyecto`.
+# ejecuta código del repositorio. Lo usan quienes solo leen (`estado.sh`, `ciclo.sh`,
+# `doc-paquetes.sh`) y `normas_del_proyecto`.
 valor_kitconf() {
     (
         set +u

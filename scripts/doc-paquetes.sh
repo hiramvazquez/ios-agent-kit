@@ -10,9 +10,18 @@
 # Esto imprime las rutas que existen AHORA MISMO, resueltas. No resume la doc ni la inyecta:
 # un digest de documentación ajena envejece y miente. Da direcciones.
 #
-# En un repositorio Gradle sin paquetes Swift no hay nada que localizar —sus dependencias son
-# binarios en la caché de Gradle—: lo dice y sale con 0. Qué cuenta como paquete Swift, y su
-# límite, en `gradle_sin_swift`.
+# Antes que las dependencias lista las REFERENCIAS de `kit.conf`: los proyectos cuya arquitectura
+# sigue este, sean o no dependencias suyas. Una que no está en esta máquina lo dice, con su URL, y no
+# cambia el código de salida: no se clona ni se descarga nada.
+#
+# En un repositorio Gradle sin paquetes Swift no hay dependencias que localizar —son binarios en la
+# caché de Gradle—: lo dice y sale con 0. Qué cuenta como paquete Swift, y su límite, en
+# `gradle_sin_swift`.
+#
+# LÍMITES: leer REFERENCIAS carga `kit.conf`, que ejecuta código del repositorio. Sus campos van
+# separados por espacios: una ruta con uno dentro se corta ahí, y si lo cortado existe, se lista ese
+# otro directorio sin avisar. Y una ruta relativa sale de la raíz del worktree: desde uno enlazado,
+# `../X` puede salir como que no está aunque esté.
 set -uo pipefail
 
 # `$DIR` se resuelve ANTES del `cd`: después, una invocación relativa desde un subdirectorio
@@ -48,6 +57,72 @@ while IFS= read -r d; do CHECKOUTS+=("$d"); done < <(
       | while read -r c; do find "$c" -maxdepth 1 -mindepth 1 -type d; done
 )
 
+# Un mismo paquete puede estar resuelto en dos sitios (SwiftPM y Xcode). Se muestra uno, y el que es
+# una referencia no se repite entre las dependencias.
+declare -a VISTOS=()
+ya_visto() { local n; for n in ${VISTOS[@]+"${VISTOS[@]}"}; do [ "$n" = "$1" ] && return 0; done; return 1; }
+
+# listado <nombre> <dir> <qué es su AGENTS.md> — deja en `B` lo que trae un paquete o una referencia.
+listado() {
+    local dir="$2" docc arts sk ej
+    B="── $1"$'\n'"   (raíz: $dir)"$'\n'
+    [ -f "$dir/AGENTS.md" ]    && B="${B}   AGENTS.md      ← $3"$'\n'
+    [ -f "$dir/README.md" ]    && B="${B}   README.md"$'\n'
+    [ -f "$dir/CHANGELOG.md" ] && B="${B}   CHANGELOG.md   ← qué cambió entre versiones"$'\n'
+
+    # DocC: los artículos son la referencia de verdad (reglas de lint, arquitectura, FAQ).
+    while IFS= read -r docc; do
+        [ -n "$docc" ] || continue
+        arts="$(find "$docc" -maxdepth 1 -name '*.md' -exec basename {} .md \; | sort | tr '\n' ' ')"
+        B="${B}   ${docc#$dir/}"$'\n'"      $arts"$'\n'
+    done < <(find "$dir/Sources" -maxdepth 3 -type d -name "*.docc" 2>/dev/null)
+
+    # Plantillas de skill: existen para copiarse al proyecto consumidor.
+    while IFS= read -r sk; do
+        [ -n "$sk" ] && B="${B}   ${sk#$dir/}   ← plantilla, pensada para copiarse"$'\n'
+    done < <(find "$dir" -maxdepth 2 \( -name "*.skill.md" -o -name "SKILL.md" \) 2>/dev/null)
+
+    # Ejemplos: código que ya resuelve el caso, mejor referencia que la prosa.
+    ej="$(find "$dir/Examples" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort | xargs -n1 basename 2>/dev/null | tr '\n' ' ')"
+    [ -n "$ej" ] && B="${B}   Examples/      $ej"$'\n'
+    return 0
+}
+
+# referencias — imprime cada referencia de `kit.conf`, resuelta, y apunta en `VISTOS` las que son un
+# paquete ya resuelto. De una se enseña además su `docs/`: ahí tiene la suya una app plantilla.
+OTRA=""
+referencias() {
+    local lista nombre sitio url dir d docs
+    lista="$(valor_kitconf REFERENCIAS "")"
+    [ -n "$lista" ] || return 0
+    echo "REFERENCIAS de este proyecto (las declara kit.conf):"
+    echo
+    while read -r nombre sitio url; do
+        [ -n "$nombre" ] || continue
+        dir=""
+        case "$sitio" in
+            paquete:*)
+                for d in ${CHECKOUTS[@]+"${CHECKOUTS[@]}"}; do
+                    [ "$(basename "$d")" = "${sitio#paquete:}" ] && [ -f "$d/Package.swift" ] || continue
+                    dir="$d"; OTRA="otra "; VISTOS+=("${sitio#paquete:}"); break
+                done ;;
+            \~|\~/*)   dir="$(CDPATH='' cd -- "$HOME${sitio#\~}" 2>/dev/null && pwd)" ;;
+            ?*)        dir="$(CDPATH='' cd -- "$sitio" 2>/dev/null && pwd)" ;;
+        esac
+        if [ -z "$dir" ]; then
+            printf '── %s\n   no está en esta máquina: %s\n' "$nombre" "${sitio:-su línea no dice dónde}"
+            [ -n "$url" ] && printf '   su URL: %s\n' "$url"
+            echo
+            continue
+        fi
+        listado "$nombre" "$dir" "sus reglas"
+        docs="$(find "$dir/docs" -maxdepth 1 -name '*.md' -exec basename {} .md \; 2>/dev/null | sort | tr '\n' ' ')"
+        [ -n "$docs" ] && B="${B}   docs/          $docs"$'\n'
+        printf '%s\n' "$B"
+    done <<< "$lista"
+}
+referencias
+
 # ¿Gradle sin paquetes Swift? Hay `gradlew` o `settings.gradle(.kts)` en la raíz, y fuera de lo
 # generado no hay ningún `Package.swift`, ni un `Package.resolved` —donde Xcode apunta lo que
 # resolvió—, ni un `project.pbxproj` o un `project.yml` de XcodeGen que declare paquetes de
@@ -80,11 +155,12 @@ gradle_sin_swift() {
 
 if [ ${#CHECKOUTS[@]} -eq 0 ] && gradle_sin_swift; then
     cat <<'GRADLE'
-Repositorio Gradle sin paquetes Swift: no hay direcciones que dar.
+Repositorio Gradle sin paquetes Swift: de sus dependencias no hay direcciones que dar.
 
-Sus dependencias son binarios en la caché de Gradle (~/.gradle), no fuentes, y no traen
-AGENTS.md. Si una dependencia propia tiene reglas para agentes, el sitio para citarlas es el
-context de openspec/config.yaml.
+Son binarios en la caché de Gradle (~/.gradle), no fuentes, y no traen AGENTS.md. Si una
+dependencia propia tiene reglas para agentes, el sitio para citarlas es el context de
+openspec/config.yaml. Y si el proyecto sigue la arquitectura de otro, REFERENCIAS, en kit.conf,
+con la ruta de su clon.
 GRADLE
     exit 0
 fi
@@ -98,10 +174,6 @@ del proyecto (o `swift package resolve` en el paquete que las declara) y vuelve 
 VACIO
     exit 0
 fi
-
-# Un mismo paquete puede estar resuelto en dos sitios (SwiftPM y Xcode). Se muestra uno.
-declare -a VISTOS=()
-ya_visto() { local n; for n in ${VISTOS[@]+"${VISTOS[@]}"}; do [ "$n" = "$1" ] && return 0; done; return 1; }
 
 # Se separa por si el paquete trae AGENTS.md, y no por si es "tuyo": es el único criterio que se
 # sostiene sin una lista escrita a mano que envejezca. Un AGENTS.md dice que alguien escribió
@@ -120,27 +192,7 @@ for dir in ${CHECKOUTS[@]+"${CHECKOUTS[@]}"}; do
         continue
     fi
 
-    B="── $nombre"$'\n'"   (raíz: $dir)"$'\n'
-    B="${B}   AGENTS.md      ← las reglas de ESE paquete; léelo antes de usar sus tipos"$'\n'
-    [ -f "$dir/README.md" ]    && B="${B}   README.md"$'\n'
-    [ -f "$dir/CHANGELOG.md" ] && B="${B}   CHANGELOG.md   ← qué cambió entre versiones"$'\n'
-
-    # DocC: los artículos son la referencia de verdad (reglas de lint, arquitectura, FAQ).
-    while IFS= read -r docc; do
-        [ -n "$docc" ] || continue
-        arts="$(find "$docc" -maxdepth 1 -name '*.md' -exec basename {} .md \; | sort | tr '\n' ' ')"
-        B="${B}   ${docc#$dir/}"$'\n'"      $arts"$'\n'
-    done < <(find "$dir/Sources" -maxdepth 3 -type d -name "*.docc" 2>/dev/null)
-
-    # Plantillas de skill: existen para copiarse al proyecto consumidor.
-    while IFS= read -r sk; do
-        [ -n "$sk" ] && B="${B}   ${sk#$dir/}   ← plantilla, pensada para copiarse"$'\n'
-    done < <(find "$dir" -maxdepth 2 \( -name "*.skill.md" -o -name "SKILL.md" \) 2>/dev/null)
-
-    # Ejemplos: código que ya resuelve el caso, mejor referencia que la prosa.
-    ej="$(find "$dir/Examples" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort | xargs -n1 basename 2>/dev/null | tr '\n' ' ')"
-    [ -n "$ej" ] && B="${B}   Examples/      $ej"$'\n'
-
+    listado "$nombre" "$dir" "las reglas de ESE paquete; léelo antes de usar sus tipos"
     CON_INSTRUCCIONES="${CON_INSTRUCCIONES}${B}"$'\n'
 done
 
@@ -149,7 +201,7 @@ if [ -n "$CON_INSTRUCCIONES" ]; then
     echo
     printf '%s' "$CON_INSTRUCCIONES"
 else
-    echo "Ninguna dependencia trae AGENTS.md."
+    echo "Ninguna ${OTRA}dependencia trae AGENTS.md."
     echo
 fi
 

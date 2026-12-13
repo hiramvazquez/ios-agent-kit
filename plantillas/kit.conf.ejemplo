@@ -31,6 +31,16 @@ PRDS="docs/prd"
 #     - **C1.** La View no pasa el ViewModel a sus composables hijos.
 #     - **C2.** El ViewModel se prueba con un doble de su Logic.
 
+# Las referencias: los proyectos o paquetes cuya arquitectura sigue este. OPCIONAL. Una por línea,
+# con sus campos separados por espacios: nombre, dónde está y, si quieres, su URL, que solo se enseña
+# cuando no está en la máquina. Dónde está es una ruta —desde la raíz del repositorio, con `~` o
+# absoluta, sin espacios—, o `paquete:<Nombre>`, para una dependencia que el proyecto ya resuelve.
+# `/kit-doc` las localiza, y lo que una decisión dice de ellas en su línea `Contraste:` lo comprueban
+# el revisor y el auditor: docs/PIEZAS.md, en `doc-paquetes.sh`.
+#
+# REFERENCIAS="AppStarter     ../AppStarter  https://github.com/hiramvazquez/AppStarter
+# AppFoundation  paquete:AppFoundation"
+
 # Qué NO cubre tu firma. OPCIONAL, en prosa, dos o tres líneas — no un ensayo. Lo que escribas
 # aquí viaja EN la firma: el informe lo imprime y `/kit-estado` dice que está declarado. Si no
 # lo declaras, el informe lo dice, que es mejor que dejar creer que no hay límites.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: auditor-no-inventa-un-desvio
+context:
+  scaffold_script: fixture.sh

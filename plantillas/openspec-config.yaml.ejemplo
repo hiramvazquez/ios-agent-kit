@@ -42,6 +42,18 @@ rules:
   design:
     - 'Solo si el cambio tiene decisiones técnicas de verdad. Un cambio sin decisiones no
        lleva design.md: lleva un proposal y sus tareas.'
+    - 'Si kit.conf declara REFERENCIAS, cada decisión que toca una pieza que una referencia
+       también tiene —un tipo con el mismo nombre, o un artículo de su doc sobre lo mismo:
+       navegación, inyección, errores, estado de pantalla, módulos— lleva debajo, al principio
+       de una línea, con qué se contrastó. Abre antes el fichero: `/kit-doc` dice dónde está.
+       Con una de estas tres formas:
+       «Contraste: <referencia>, `<fichero>` — igual.»
+       «Contraste: <referencia>, `<fichero>` — se aparta: la capa modal no tiene pila propia.
+       Se pierde: navegar dentro de una hoja. Por qué: es la forma de Navigation 3.»
+       «Contraste: ninguna referencia lo cubre (buscado: su AGENTS.md y el artículo
+       Navigation).»
+       Apartarse se puede: lo que no se puede es no decir qué se pierde. Si la decisión pasa a
+       la doc de arquitectura del proyecto, la línea va con ella.'
 
 operations:
   apply:

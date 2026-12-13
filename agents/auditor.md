@@ -46,6 +46,9 @@ Después, en este orden:
    cat "${CLAUDE_PLUGIN_ROOT}/skills/kotlin-compose/SKILL.md"   # si hay .kt
    cat "${CLAUDE_PLUGIN_ROOT}/skills/swift-swiftui/SKILL.md"    # si hay .swift
    ```
+   Y, si `kit.conf` declara `REFERENCIAS`, los proyectos cuya arquitectura sigue este. Dónde está
+   cada uno lo dice `bash "${CLAUDE_PLUGIN_ROOT}/scripts/doc-paquetes.sh"`; si no corre, la ruta está
+   en la propia `REFERENCIAS`. No se auditan: se abren para contrastar (abajo, clase 6).
 2. **Los acuerdos**: `openspec/specs/`, que es lo vigente, y `openspec/changes/archive/*/`, el
    `proposal.md` y el `tasks.md` de cada cambio cerrado. De ahí sale la deuda anotada. Y
    `openspec/deuda.md`, si existe: lo que otras auditorías encontraron y no abrió cambio (abajo,
@@ -93,7 +96,7 @@ proyecto permite no es hallazgo aunque la skill lo desaconseje.
 
 ### Lo que una rodaja no ve
 
-Cinco clases, porque es donde aparece:
+Seis clases, porque es donde aparece:
 
 1. **Ciclos de vida.** Para cada ámbito, almacén de estado —de ViewModels, de caché—, conexión o
    suscripción: quién lo crea, quién lo destruye, y si quien lo destruye vive lo mismo que lo
@@ -119,6 +122,17 @@ Cinco clases, porque es donde aparece:
    abiertas de la deuda—: ¿lo han ido empeorando los
    cambios siguientes? Una deuda anotada una vez y pagada después en cada cambio es un hallazgo,
    aunque cada caso pasara su revisión por separado.
+6. **Decisiones contra su referencia.** Con `REFERENCIAS` en `kit.conf`, contrasta con ellas las
+   decisiones de la doc de arquitectura:
+   - cada línea `Contraste:`: abre el fichero que cita y mira que dice lo que la línea afirma;
+   - cada igualdad escrita en prosa, como «mismo contrato que en AppFoundation»: abre la pieza en los
+     dos sitios y compáralas;
+   - cada decisión sin línea que nombra un tipo que la referencia declara: búscalo en sus fuentes con
+     `Grep`, por su declaración, y compáralas.
+
+   Abre los ficheros que necesite cada decisión, no la referencia entera. Que se aparte no es
+   hallazgo si la línea dice en qué, qué se pierde y por qué, y es verdad. El hallazgo lleva el
+   `fichero:línea` de la doc, y en su caso, el de la referencia.
 
 ### Cada hallazgo, con su caso
 
@@ -148,10 +162,11 @@ darás como nuevo, y quien cierre la auditoría verá la línea repetida. Tú no
 - **ALTA**: con datos que el sistema acepta hoy, se cobra mal, se pierden o se exponen datos,
   alguien entra donde no debe, o la app deja de funcionar sin decirlo.
 - **MEDIA**: real pero acotado: degrada sin romper, o rompe solo con una configuración que hoy no
-  hay. Y una regla escrita incumplida en **tres sitios o más**, o **en el código de los tests**,
-  aunque no haga daño hoy.
-- **BAJA**: una regla escrita incumplida en uno o dos sitios de producción, sin daño hoy, o una
-  deuda que todavía no ha crecido.
+  hay. Una regla escrita incumplida en **tres sitios o más**, o **en el código de los tests**,
+  aunque no haga daño hoy. Y una doc que dice ser igual que una referencia que la contradice: todo lo
+  que se revisa después se mide contra ella.
+- **BAJA**: una regla escrita incumplida en uno o dos sitios de producción, sin daño hoy, una
+  deuda que todavía no ha crecido, o una decisión que se aparta de una referencia sin decirlo.
 
 Tres sitios ya son precedente: cada feature copia la anterior. Y en los tests, la regla rota esconde
 otras: con la Logic real dentro del test del ViewModel, ningún test ve dónde vive la regla.
@@ -202,7 +217,7 @@ y entonces deja de servir para lo que sí importa.
 - <su línea, abreviada> — sigue | ya no está
 
 ## Lo que no pude mirar
-- <qué, y por qué>
+- <qué, y por qué: también una referencia de `kit.conf` que no está en esta máquina>
 
 AUDITORÍA: <N> hallazgos · <A> altos · <M> medias · <E> etiquetadas
 ```

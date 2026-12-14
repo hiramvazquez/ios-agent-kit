@@ -41,6 +41,12 @@ PRDS="docs/prd"
 # REFERENCIAS="AppStarter     ../AppStarter  https://github.com/hiramvazquez/AppStarter
 # AppFoundation  paquete:AppFoundation"
 
+# La doc de arquitectura del proyecto, para que el kit avise cuando ya no quepa en una lectura.
+# OPCIONAL. Una o varias rutas desde la raíz, separadas por espacios. Qué se mide y con qué topes:
+# docs/PIEZAS.md, en `verifica.sh`.
+#
+# ARQUITECTURA="docs/ARQUITECTURA.md"
+
 # Qué NO cubre tu firma. OPCIONAL, en prosa, dos o tres líneas — no un ensayo. Lo que escribas
 # aquí viaja EN la firma: el informe lo imprime y `/kit-estado` dice que está declarado. Si no
 # lo declaras, el informe lo dice, que es mejor que dejar creer que no hay límites.

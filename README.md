@@ -92,6 +92,7 @@ sentido sin él. `kit.conf` es esto:
 FUENTES="App Packages"
 LIMITES="- El CI compila con otro Xcode: lo que solo falla ahí no lo ve esta firma."   # opcional
 REFERENCIAS="AppFoundation paquete:AppFoundation"   # opcional: la arquitectura que sigues
+ARQUITECTURA="docs/ARQUITECTURA.md"   # opcional: tu doc de arquitectura, para medir su tamaño
 verificaciones() {
     paso "Platform · build"  bash -c 'cd Packages/Platform && swift build'
     paso "Platform · tests"  bash -c 'cd Packages/Platform && swift test'
@@ -104,6 +105,12 @@ pasar. `LIMITES` viaja en la firma: lo lee quien mira el verde. `REFERENCIAS` so
 arquitectura sigue el tuyo, sean o no dependencias: los pregunta `/kit-init`, los localiza `/kit-doc`,
 y una decisión que toca una pieza suya dice con qué se contrastó, en una línea `Contraste:` que
 comprueban el revisor y el auditor.
+
+La verificación avisa, sin bloquear, cuando las reglas escritas crecen de más: `CLAUDE.md`,
+`AGENTS.md` y lo que importan, con más de
+[200 líneas o 25 KB](https://code.claude.com/docs/en/memory) por fichero, porque entran enteros en
+cada sesión; y la doc de `ARQUITECTURA`, con más de 50 KB, porque deja de caber en
+[una lectura](https://code.claude.com/docs/en/tools-reference).
 
 ## Qué trae el plugin
 

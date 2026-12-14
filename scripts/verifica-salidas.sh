@@ -894,4 +894,49 @@ igual "$C" 1 && contiene "$(cabecera paso_al_cargar)" "resultado: rojo (1 paso(s
 caso $? "un paso llamado al cargar kit.conf se ejecuta y su rojo cuenta ($C)" \
     "paso se definía después de cargar kit.conf: «command not found» y firma en verde"
 
+echo "▶ el tamaño de las reglas escritas: avisa, y no bloquea"
+
+# lineas <n> <bytes por línea, sin el salto>
+lineas() { awk -v n="$1" -v b="$2" 'BEGIN { l = sprintf("%" b "s", ""); gsub(/ /, "x", l); while (n-- > 0) print l }'; }
+traza() { ( cd "$TMP/$1" && git add -A && git commit -qm reglas --no-verify ) >/dev/null 2>&1; }
+
+# ValetLavanderia: un `CLAUDE.md` de 8 líneas que importa un `AGENTS.md` de 389, y nadie lo dijo.
+repo_base reglas_lineas no ; conf reglas_lineas 0
+echo '@AGENTS.md' > "$TMP/reglas_lineas/CLAUDE.md"
+lineas 201 20 > "$TMP/reglas_lineas/AGENTS.md" ; traza reglas_lineas
+C="$(codigo "$TMP/reglas_lineas")"; S="$(salida "$TMP/reglas_lineas" --informe)"
+lineas 200 20 > "$TMP/reglas_lineas/AGENTS.md" ; traza reglas_lineas
+T="$(salida "$TMP/reglas_lineas")"
+igual "$C" 0 && contiene "$S" "resultado: verde" && contiene "$S" "AGENTS.md pasa de su tope: 201 líneas sobre 200" \
+    && ! contiene "$T" "tope"
+caso $? "el AGENTS.md que CLAUDE.md importa con @ se mide: con 201 líneas avisa y firma en verde ($C); con 200, no avisa"
+
+# ValetLavanderia: las líneas de su `AGENTS.md` pasaron de 57 a 84 bytes, y contar líneas no lo ve.
+repo_base reglas_bytes no ; conf reglas_bytes 0
+lineas 150 180 > "$TMP/reglas_bytes/AGENTS.md" ; traza reglas_bytes
+S="$(salida "$TMP/reglas_bytes")"
+contiene "$S" "AGENTS.md pasa de su tope: 27,2 KB sobre 25" && ! contiene "$S" "líneas sobre"
+caso $? "un AGENTS.md de menos de 200 líneas y más de 25 KB avisa por bytes"
+
+# AppStarter: importa los `AGENTS.md` de sus paquetes desde `.build/checkouts`, que git ignora.
+repo_base reglas_import no ; conf reglas_import 0
+mkdir -p "$TMP/reglas_import/.build/checkouts/Kit" "$TMP/reglas_import/docs"
+echo '.build/' > "$TMP/reglas_import/.gitignore"
+printf 'Ver @docs/reglas.md\n@.build/checkouts/Kit/AGENTS.md\n' > "$TMP/reglas_import/CLAUDE.md"
+lineas 300 20 > "$TMP/reglas_import/docs/reglas.md"
+lineas 300 20 > "$TMP/reglas_import/.build/checkouts/Kit/AGENTS.md" ; traza reglas_import
+S="$(salida "$TMP/reglas_import")"
+contiene "$S" "docs/reglas.md pasa de su tope: 300 líneas sobre 200" && ! contiene "$S" "checkouts"
+caso $? "un fichero importado que git no sigue no se mide; el que sí sigue, se mide"
+
+# ValetLavanderia: los 65,2 KB de `docs/ARQUITECTURA.md`, que un `Read` ya no da enteros.
+repo_base reglas_doc no ; conf reglas_doc 0
+mkdir -p "$TMP/reglas_doc/docs"
+lineas 600 100 > "$TMP/reglas_doc/docs/ARQUITECTURA.md" ; traza reglas_doc
+S="$(salida "$TMP/reglas_doc")"
+echo 'ARQUITECTURA="docs/ARQUITECTURA.md"' >> "$TMP/reglas_doc/kit.conf"
+T="$(salida "$TMP/reglas_doc")"
+! contiene "$S" "tope" && contiene "$T" "docs/ARQUITECTURA.md pasa de su tope: 60,6 KB sobre 50"
+caso $? "la doc de ARQUITECTURA avisa por encima de 50 KB, y sin la variable no se mide"
+
 resumen "verifica.sh" "la-firma-solo-vale-por-lo-que-vio"

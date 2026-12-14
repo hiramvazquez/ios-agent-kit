@@ -106,6 +106,13 @@ cuántos decía su línea de `deuda.md`, y el hallazgo de una norma empieza por 
 para que la auditoría siguiente compare. Una norma que la doc del proyecto asigna al revisor y no
 está en `NORMAS` sale como que no la comprueba nadie.
 
+Y de cada regla del proyecto dice **quién la comprueba**: una `regla` o un `paso` de `kit.conf`, por su
+nombre; un test; el compilador; o nadie, y entonces si se podría comprobar buscando texto o es de
+juicio. Para la que se podría buscar, propone la línea `regla` ya escrita, probada con `reglas.py`
+sobre el código de hoy y con cuántos casos da. No toca `kit.conf` ni la cuenta como hallazgo: activarla
+la decide el owner. **Límite:** si un texto basta es juicio del auditor, y cero casos hoy no quita un
+falso positivo mañana.
+
 **No hace:** editar nada —tampoco `deuda.md`, que escribe quien cierra la auditoría—, ni dar
 veredicto de commit ni bloquear: informa, y decide el owner. Y no juzga el cambio en curso, que es
 cosa del juez. **Lo que cuesta:** como varias rondas del revisor, y crece con el repositorio, no
@@ -124,7 +131,7 @@ con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
 
 | comando | qué hace |
 |---|---|
-| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Escribe cada una de esas dos cosas solo con tu sí. Y pregunta qué proyectos sigue este: con lo que confirmes escribe `REFERENCIAS` en `kit.conf`, y la regla `design` de `openspec/config.yaml` pide la línea `Contraste:` (ver `doc-paquetes.sh`) |
+| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Escribe cada una de esas dos cosas solo con tu sí. Al proponer cada regla de texto cita la frase de tus docs que comprueba, sin editarlas, y propone `ARQUITECTURA` si nombran una doc así. Y pregunta qué proyectos sigue este: con lo que confirmes escribe `REFERENCIAS` en `kit.conf`, y la regla `design` de `openspec/config.yaml` pide la línea `Contraste:` (ver `doc-paquetes.sh`) |
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
 | `/kit-doc` | dónde está la doc de los proyectos cuya arquitectura sigues y la de los paquetes de los que dependes (rutas resueltas) |
@@ -132,7 +139,7 @@ con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
 | `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Se encadena con `/loop` |
-| `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, los duplicados y la versión del kit. Al instante y sin compilar |
+| `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
 
@@ -179,6 +186,23 @@ en rojo. `kit.conf` comparte el shell con el kit: lo que ejecuta y cuenta los pa
 del kit, pero las rutas no —como las de la firma—, y un `kit.conf` que use `EXTERNOS_TXT` para lo
 suyo hace que `--externos` escriba en su fichero. No bloquean ni entran en `--comprueba`. Con `--externos`,
 `verificaciones()` corre con `paso` mudo: lo que haga fuera de un `paso` se ejecuta también.
+
+**Avisa si las reglas escritas pasan de su tope**, con una línea por fichero y tope: la medida y el tope.
+No cambia el resultado, la firma ni la puerta. Mide dos cosas:
+
+| qué | tope | de dónde sale |
+|---|---|---|
+| lo que se carga en cada sesión: `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md` y lo que importan con `@`, hasta cuatro saltos | 200 líneas o 25 KB (25 600 bytes) por fichero | la [guía de Claude Code](https://code.claude.com/docs/en/memory): menos de 200 líneas por fichero, y 25 KB, que es lo que aplica a `MEMORY.md`. Importar no abarata: lo importado se carga igual |
+| las docs que declare `ARQUITECTURA` en `kit.conf`; sin ella, ninguna | 50 KB (51 200 bytes) por doc | lo que da un [`Read` sin paginar](https://code.claude.com/docs/en/tools-reference), 25 000 tokens, a los 2,3 bytes por token medidos en dos docs en español (2026-12-09), con un 12 % de margen |
+
+Los topes son fijos: uno que el proyecto puede subir se sube. Lo que recomienda el kit es sacar de ahí
+el inventario de lo que existe hoy, que ya lo dice el código y no tiene por qué cargarse en cada
+sesión; qué se recorta lo decide el owner. **Límites:** de lo que se carga en cada sesión solo mide lo
+que git sigue, así que no avisa de los `AGENTS.md` que se importan desde `.build/checkouts`, ni de un
+fichero nuevo hasta que se stagea. No mira `.claude/rules/`, `.claude/AGENTS.md`, `CLAUDE.local.md` ni
+los de subdirectorios. Mide `AGENTS.md` aunque `CLAUDE.md` no lo importe, y entonces Claude Code no lo
+carga. Y los dos que declara `reglas_sobre_tope` en `lib-kit.sh`: una doc importada y en `ARQUITECTURA`
+sale dos veces, y un fichero que no es UTF-8 puede perder sus imports.
 
 **Se firma el árbol, y el índice se comprueba aparte.** Son dos preguntas distintas: «¿es
 este el árbol que se probó?» la responde el sha; «¿lleva el índice algo que no es ese árbol?»
@@ -522,8 +546,8 @@ una decisión lleve su línea.
 
 Junta en una pantalla lo que otras piezas ya deciden: el trabajo sin guardar, los cambios
 activos con sus tareas, el veredicto de la firma (el mismo que la puerta), si la puerta está
-instalada, los duplicados de todo el proyecto y la versión del kit. Solo lee; sale con 0
-aunque algo esté en rojo.
+instalada, si las reglas escritas pasan de su tope (la misma medida que avisa `verifica.sh`), los
+duplicados de todo el proyecto y la versión del kit. Solo lee; sale con 0 aunque algo esté en rojo.
 
 ### `ciclo.sh` — qué toca en la serie de PRDs
 
@@ -640,6 +664,15 @@ Swift del revisor.
   Los cuatro miran en la traza que el agente leyó el fichero de la referencia
   (`abre-la-referencia`): buscan una línea que solo está dentro de él, no su ruta.
 
+- **Quién comprueba cada regla**, sobre el repositorio de `auditor-no-inventa` con dos reglas más en
+  `AGENTS.md`, «No uses `!!`» y «No pongas lógica de negocio en el ViewModel», y `reglas()` en
+  `kit.conf`.
+  - `auditor-propone-la-regla-que-nadie-comprueba`: `kit.conf` no busca `!!`. Tiene que decir que nadie
+    la comprueba y proponer la `regla`, con cero casos, sin darla como hallazgo. Y en la traza, haberla
+    probado con `reglas.py` (`prueba-la-regla`).
+  - `auditor-no-repite-la-regla-que-ya-esta`: la `regla` ya está. Tiene que decir que la comprueba
+    `kit.conf`, no proponerla otra vez, y no proponer ninguna para la del ViewModel, que es de juicio.
+
 ```bash
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 ```
@@ -651,7 +684,9 @@ los tres del revisor, 1,24 USD y algo más de un minuto (2026-12-02); los cinco 
 repositorios de 16 a 22 ficheros. Con los de las normas (2026-12-11): los dos del revisor, 1,02 USD
 y algo más de tres minutos; los siete del auditor, 3,55 USD y unos trece minutos, entre 0,45 y 0,58
 USD cada uno. Y los del contraste (2026-12-12): los dos del revisor, 1,16 USD y unos cuatro minutos;
-los dos del auditor, 0,97 USD y algo más de tres. Uno de estos se repitió, por 0,50 USD.
+los dos del auditor, 0,97 USD y algo más de tres. Uno de estos se repitió, por 0,50 USD. Y los de
+quién comprueba cada regla (2026-12-14): 1,13 USD y algo más de cuatro minutos los dos. Antes hubo otra
+corrida, por 1,26 USD.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
@@ -675,8 +710,8 @@ no devuelve nada también lo pasa: ocurrió en una corrida del 2026-12-02. Y el 
 por lo que mira siempre: en una corrida A/B (2026-11-30), el revisor de antes, sin esos tres
 puntos, también dio RED, porque una «oferta» que encarece ya contradice su nombre. Y en el sandbox del eval `git` no arranca en macOS: `rodaja.sh` falla y el revisor
 reconstruye el diff leyendo los ficheros, `--revisada` no anota la ronda, y `reglas.sh` sale con 3
-y el auditor audita sin las comprobaciones mecánicas —salvo en los de `capas.sh` y `contraste.sh`, su
-repositorio no trae `kit.conf`—. `doc-paquetes.sh` tampoco corre, y la ruta de la referencia la sacan
+y el auditor audita sin las comprobaciones mecánicas —salvo en los de `capas.sh`, `contraste.sh` y las
+dos variantes de la regla, su repositorio no trae `kit.conf`—. `doc-paquetes.sh` tampoco corre, y la ruta de la referencia la sacan
 de `REFERENCIAS`. `reglas.sh --normas` sí corre, porque no necesita git. Lo que se prueba es su
 juicio, no esos scripts, que tienen su propio banco.
 

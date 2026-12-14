@@ -10,6 +10,7 @@
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
 #   - sus rondas y si el juez está indicado, de `rondas_cambio` y `juez_indicado` (`lib-kit.sh`);
 #   - la firma, de `verifica.sh --comprueba`, que es el veredicto de la puerta de commit;
+#   - el tamaño de las reglas escritas, de `reglas_sobre_tope` (`lib-kit.sh`);
 #   - la lógica repetida, de `busca-duplicados.py`;
 #   - la versión del kit, de su `plugin.json`.
 # Si una de estas respuestas se calculara aquí por su cuenta, podría contradecir a la pieza
@@ -23,8 +24,8 @@
 #
 # LÍMITES DECLARADOS:
 #   - «Sin empujar» y «sin traer» son respecto al último `fetch`: mirar el remoto exige red.
-#   - Carga `kit.conf` para saber dónde buscar duplicados, y cargarlo ejecuta código del
-#     repositorio.
+#   - Carga `kit.conf` para saber dónde buscar duplicados y qué doc de arquitectura medir, y
+#     cargarlo ejecuta código del repositorio.
 #   - Del detector de duplicados se queda con sus líneas de resumen, que reconoce por el emoji
 #     con el que empiezan. Si el detector cambia esos emojis, la línea desaparece sin avisar.
 #   - No tiene banco: su salida no la comprueba nada salvo leerla. Lo que decide cada línea sí
@@ -167,6 +168,11 @@ elif [ -x "$HOOKS/pre-commit" ]; then
 else
     echo "  puerta de commit: sin instalar — /kit-verifica la instala"
 fi
+
+# El tamaño de las reglas escritas, en una línea: lo mismo que avisa el informe, medido ahora.
+LARGAS="$(reglas_sobre_tope "$(valor_kitconf ARQUITECTURA "")")"
+NL=$'\n'; LARGAS="${LARGAS//$NL/ · }"
+echo "  reglas escritas: ${LARGAS:-ningún fichero medido pasa de su tope}"
 
 # ── Lógica repetida ────────────────────────────────────────────────────────────────────────────
 # SIN `--tocados`: aquí se cuentan todos los grupos, también los que ningún cambio en curso toca.

@@ -52,7 +52,9 @@ base, con **los comandos reales de este proyecto**. Se verifica al final, con to
   de seguridad o la del `catch` mudo que encuentra algo real no se tapa con una excepción: se queda
   comentada, y se le dice al owner qué encontró. Solo se activan las que salen en verde. Una norma
   de los tests que se lee en una línea —un ViewModel probado con su Logic real— es una `regla_tests`,
-  que mira solo los tests.
+  que mira solo los tests. Al proponerlas, **cita junto a cada una la frase que comprueba**, con su
+  `fichero:línea`, de `AGENTS.md` o de la doc de arquitectura; si ninguna la dice, dilo. Así el owner
+  puede dejar esa frase en una línea que remita a `kit.conf`. Tú no edites esos ficheros.
 
 **Y Konsist**, para lo que una regla de texto no ve: una correspondencia entre ficheros, o una firma
 partida en varias líneas. Explícaselo al owner en cuatro líneas. Son tests de JUnit que leen el
@@ -76,6 +78,13 @@ de su `*LogicProtocol`, solo el composable que da nombre a un `*View.kt` recibe 
 
 Sin su sí no cambian ni el catálogo, ni `settings.gradle.kts`, ni `kit.conf`. En un proyecto sin
 Gradle, Konsist no se propone.
+
+### La doc de arquitectura
+
+Si `AGENTS.md` o `CLAUDE.md` nombran una doc de arquitectura —«la estructura y las decisiones están
+en `docs/ARQUITECTURA.md`»—, **propón** declararla en `kit.conf`, con esa ruta:
+`ARQUITECTURA="docs/ARQUITECTURA.md"`. Con ella, la verificación avisa si la doc ya no cabe en una
+lectura. Si no nombran ninguna, no la lleva.
 
 ### Las referencias
 

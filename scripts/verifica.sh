@@ -137,6 +137,7 @@ FUENTES="$FUENTES_POR_DEFECTO"      # default razonable; kit.conf puede pisarlo
 # que no lo declara no miente, pero el informe lo dice en vez de dejar creer que no hay
 # límites. Lo escribe el proyecto porque el kit no puede saberlo.
 LIMITES=""
+ARQUITECTURA=""                     # sus docs de arquitectura: opcional, para medir su tamaño
 # Una `reglas` heredada del entorno (`export -f`) taparía un `kit.conf` que no la llega a definir.
 unset -f reglas
 # shellcheck disable=SC1090
@@ -211,6 +212,15 @@ case "$DUP" in
   *"sin lógica repetida"*) INFORME="${INFORME}${DUP}"$'\n' ;;
   *) INFORME="${INFORME}⚠️  lógica repetida (mírala, no bloquea):"$'\n'"${DUP}"$'\n' ;;
 esac
+
+# El tamaño de las reglas escritas: avisa, no bloquea. No es un fallo del código, y en rojo
+# obligaría a recortar una doc en medio de un cambio que no va de eso.
+LARGAS="$(reglas_sobre_tope "$ARQUITECTURA")"
+if [ -n "$LARGAS" ]; then
+    INFORME="${INFORME}⚠️  reglas escritas (es del proyecto, no de este cambio; no bloquea):"$'\n'
+    INFORME="${INFORME}$(printf '%s\n' "$LARGAS" | sed 's/^/     /')"$'\n'
+    INFORME="${INFORME}     En los que pasan, lo recomendado es sacar el inventario de lo que existe hoy: eso ya lo dice el código."$'\n'
+fi
 
 if [ -n "$LIMITES" ]; then
     INFORME="${INFORME}"$'\n'"LO QUE ESTA FIRMA NO CUBRE, según este proyecto:"$'\n'

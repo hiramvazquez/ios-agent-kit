@@ -702,6 +702,85 @@ reglas_del_proyecto() {
     [ "$REGLAS_ROTAS" -eq 0 ]
 }
 
+# reglas_sobre_tope [<docs>] — desde la raíz del proyecto, una línea por cada fichero de sus reglas
+# escritas que pasa de su tope, con la medida y el tope; ninguna si no pasa ninguno. Mide:
+#   - lo que Claude Code carga en cada sesión: `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md` y lo que
+#     importan con `@ruta`, hasta cuatro saltos y solo lo que git sigue. Tope, 200 líneas, lo que su
+#     guía recomienda por fichero, o 25 KB, lo que la misma página aplica a `MEMORY.md`:
+#     https://code.claude.com/docs/en/memory
+#   - <docs>, las de `ARQUITECTURA` en `kit.conf`, separadas por espacios. Tope, 50 KB: lo que da un
+#     `Read` sin paginar, 25 000 tokens, a los 2,3 bytes por token medidos en dos docs en español:
+#     https://code.claude.com/docs/en/tools-reference
+# Los topes son fijos: uno que el proyecto puede subir se sube. La usan `verifica.sh` y `estado.sh`.
+#
+# LÍMITES DECLARADOS: no mira `.claude/rules/`, `.claude/AGENTS.md`, `CLAUDE.local.md`, los de
+# subdirectorios ni una `@ruta` con espacios. Un `AGENTS.md` que `CLAUDE.md` no importa se mide
+# igual, aunque Claude Code no lo cargue. Un fichero nuevo no se mide hasta que se stagea. Uno que se
+# importa y además está en `ARQUITECTURA` sale dos veces, una por tope. Y de uno que no es UTF-8, el
+# awk de macOS puede dar un error y perder los imports.
+reglas_sobre_tope() {
+    local nivel siguiente vistos=$'\n' salto f base i
+    # `AGENTS.md` va después: si `CLAUDE.md` lo importa, sus saltos se cuentan desde ahí.
+    for nivel in $'CLAUDE.md\n.claude/CLAUDE.md' AGENTS.md; do
+        salto=0
+        while [ -n "$nivel" ] && [ "$salto" -le 4 ]; do
+            siguiente=""
+            while IFS= read -r f; do
+                [ -f "$f" ] || continue
+                # El fichero al que lleva un enlace —`CLAUDE.md -> AGENTS.md`—, y su ruta como la da git.
+                f="$(git -c core.quotePath=false --literal-pathspecs ls-files -- "$(sigue_enlaces "$f")" 2>/dev/null | head -1)"
+                [ -n "$f" ] || continue
+                case "$vistos" in *$'\n'"$f"$'\n'*) continue ;; esac
+                vistos="${vistos}${f}"$'\n'
+                _pasa_de "$f" 200 25
+                base=""; case "$f" in */*) base="${f%/*}/" ;; esac
+                while IFS= read -r i; do
+                    case "$i" in /*) ;; *) i="$base$i" ;; esac
+                    siguiente="${siguiente}${i}"$'\n'
+                done < <(_importa "$f")
+            done < <(printf '%s\n' "$nivel")
+            nivel="$siguiente"; salto=$((salto + 1))
+        done
+    done
+    for f in ${1:-}; do
+        if [ -f "$f" ]; then _pasa_de "$f" "" 50; else echo "$f: está en ARQUITECTURA (kit.conf) y no es un fichero"; fi
+    done
+}
+
+# _pasa_de <fichero> <líneas o vacío> <KB> — la línea de ese fichero, si pasa. El tope son KB de 1024
+# bytes; la medida se enseña en miles de bytes.
+_pasa_de() {
+    local lineas bytes d que=""
+    read -r lineas bytes < <(wc -lc < "$1")
+    [ -n "$2" ] && [ "$lineas" -gt "$2" ] && que="$lineas líneas sobre $2"
+    if [ "$bytes" -gt $(($3 * 1024)) ]; then
+        d=$(((bytes + 50) / 100))
+        que="${que:+$que y }$((d / 10)),$((d % 10)) KB sobre $3"
+    fi
+    [ -z "$que" ] || echo "$1 pasa de su tope: $que"
+}
+
+# _importa <fichero> — las rutas que importa con `@`, como las lee Claude Code: al principio de la
+# línea o tras un espacio, y fuera de los bloques de código entre vallas y de lo que va entre
+# comillas invertidas. Uno sangrado sí cuenta, también para Claude Code.
+_importa() {
+    awk '
+        { sub(/\r$/, ""); l = $0; sub(/^[ \t]+/, "", l) }
+        # Una valla no lleva comillas invertidas detrás: eso es código dentro de la línea.
+        match(l, /^(````*|~~~~*)/) && (valla != "" || l !~ /^`/ || !index(substr(l, RLENGTH + 1), "`")) {
+            marca = substr(l, 1, RLENGTH)
+            if (valla == "") valla = marca
+            else if (index(marca, valla) == 1 && substr(l, RLENGTH + 1) ~ /^[ \t]*$/) valla = ""
+            next
+        }
+        valla == "" {
+            gsub(/`+[^`]*`+/, "x", l)
+            n = split(l, p, /[ \t]+/)
+            for (i = 1; i <= n; i++) if (p[i] ~ /^@./) print substr(p[i], 2)
+        }
+    ' "$1"
+}
+
 # lee_entrada_hook — deja en ENTRADA el JSON que Claude Code da a un hook por stdin, o vacío. La usan
 # los dos scripts de hook, `inyecta-contexto.sh` y `reglas.sh --al-escribir`.
 #

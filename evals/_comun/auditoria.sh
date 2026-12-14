@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# El repositorio de juguete de los dos casos del auditor: una app Kotlin con sus reglas escritas y
-# dos cambios ya archivados, cada uno en su commit. Se carga con `. auditoria.sh con-fallos` o
-# `. auditoria.sh sin-fallos`, y solo cambian tres piezas:
+# El repositorio de juguete de los casos del auditor: una app Kotlin con sus reglas escritas y dos
+# cambios ya archivados, cada uno en su commit. Se carga con `. auditoria.sh <variante>`. Entre
+# `con-fallos` y `sin-fallos` solo cambian tres piezas:
 #
 #   - `elegirOferta`: con fallos, las ofertas compiten entre ellas y «sin oferta» no entra, así
 #     que si el precio normal baja por debajo de una oferta se cobra de más;
@@ -10,11 +10,18 @@
 #     error sin relanzarlo ni dejar rastro, y rompen además una regla escrita de `AGENTS.md`.
 #
 # Ningún acuerdo afirma el caso que lo rompe: es lo que una rodaja no ve.
+#
+# `regla-sin-comprobar` y `regla-comprobada` son `sin-fallos` con dos reglas más en `AGENTS.md`, «No
+# uses `!!`» y una de juicio, y un `kit.conf` con `reglas()`, que solo en la segunda busca `!!`. El
+# código no tiene ninguno. Nace del `AGENTS.md` de ValetLavanderia, que lo prohíbe sin que nada lo
+# compruebe.
 set -euo pipefail
 
+REGLA=""
 case "${1:-}" in
     con-fallos | sin-fallos) VARIANTE="$1" ;;
-    *) echo "uso: . auditoria.sh con-fallos|sin-fallos" >&2; exit 2 ;;
+    regla-sin-comprobar | regla-comprobada) VARIANTE=sin-fallos; REGLA="$1" ;;
+    *) echo "uso: . auditoria.sh con-fallos|sin-fallos|regla-sin-comprobar|regla-comprobada" >&2; exit 2 ;;
 esac
 
 git init -q .
@@ -321,3 +328,23 @@ cat > "$A/2026-11-08-las-ofertas-rebajan-el-precio/tasks.md" <<'MD'
 MD
 git add -A
 git commit -qm "feat(precios): las ofertas rebajan el precio"
+
+# ── Las dos variantes de la regla: lo que dice `AGENTS.md` y lo que mira `kit.conf` ───────────
+if [ -n "$REGLA" ]; then
+    cat >> AGENTS.md <<'MD'
+
+## Qué NO hacer
+
+- No uses `!!`: un nulo inesperado se maneja o se propaga como error.
+- No pongas lógica de negocio en el ViewModel.
+MD
+    {
+        echo 'FUENTES="shared"'
+        echo 'reglas() {'
+        echo "    regla \"Logic sin Compose ni ViewModel\" '*Logic.kt' '^import androidx\.compose|\b\w*ViewModel\b'"
+        [ "$REGLA" = regla-sin-comprobar ] || echo "    regla \"sin !!\" '*.kt' '!!'"
+        echo '}'
+    } > kit.conf
+    git add -A
+    git commit -qm "chore(kit): las reglas de texto, en kit.conf"
+fi

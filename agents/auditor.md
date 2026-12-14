@@ -88,6 +88,33 @@ Si una regla está en una capa que no es la suya —negocio en el ViewModel, en 
 para decidir qué es negocio y qué presentación es el de `${CLAUDE_PLUGIN_ROOT}/agents/reviewer.md`,
 en «La segunda pregunta».
 
+De cada regla del proyecto —las de la skill, no— di **quién la comprueba**, con su `kit.conf` delante:
+- `kit.conf «<nombre>»`: la `regla`, la `regla_tests` o el `paso` que la mira;
+- un test, por su nombre, o `el compilador`;
+- `nadie (juicio)`: ningún comando la mira, y buscar un texto no bastaría. Si está en `NORMAS`, de las
+  que responde el revisor, `nadie (juicio, en NORMAS)`;
+- `nadie (texto)`: ningún comando la mira, y buscar un texto bastaría, esté o no en `NORMAS`. Lleva
+  detrás la `regla` que propones.
+
+Buscar un texto basta si incumplirla deja siempre un texto fijo en una línea de un fichero —un nombre,
+un import, un literal— y ese texto dice lo mismo que la regla. «Un `*Logic` no importa Compose» cumple
+las dos cosas. «Nada se borra: se desactiva», no: `delete(` también borra ficheros. Antes de
+proponerla, pruébala sobre el código de hoy. Solo lee, y no toca `kit.conf`:
+
+```bash
+python3 -I -S "${CLAUDE_PLUGIN_ROOT}/scripts/reglas.py" expresion --nombre='<nombre>' \
+    --ficheros='<patrón del nombre>' --expr='<expresión>' -- <los directorios de FUENTES>
+```
+
+Enseña los casos, veinte como mucho, y cuántos quedan. Sin ninguno no imprime nada y sale con 0; con
+2, no ha podido mirar. Con `--tests` mira solo los tests, y lo que propones es una `regla_tests`. Una
+excepción se prueba con `--excepto='<ruta>'`, y en la línea que propones va al final, como en
+`kit.conf`: `excepto '<ruta>'`.
+
+Una propuesta no es un hallazgo: que nadie compruebe una regla no es un fallo del código. Va en la
+lista, con cuántos casos da hoy, y no cuenta en `AUDITORÍA:`. Los casos que de verdad incumplan la
+regla sí son hallazgo, como los de cualquier otra.
+
 Las reglas de la skill del lenguaje van debajo de las del proyecto, con la skill como el sitio
 donde están escritas. Las de colocación y comportamiento —en qué source set va cada cosa, qué se
 hace con una cancelación— se comprueban como las demás; las de nombres y forma no entran, porque el
@@ -203,8 +230,9 @@ y entonces deja de servir para lo que sí importa.
 
 ```
 ## Reglas del proyecto
-- <número> (<fichero:línea>) · <N> sitios (la anterior: <M>) — se cumple | hallazgo <n> | no la comprueba nadie
-- <regla> (<dónde está escrita>) — se cumple | hallazgo <n> | no comprobable leyendo
+- <número> (<fichero:línea>) · <N> sitios (la anterior: <M>) — se cumple | hallazgo <n> · la comprueba: <quién>
+- <regla> (<dónde está escrita>) — se cumple | hallazgo <n> | no comprobable leyendo · la comprueba: <quién>
+- <regla> (<dónde>) — se cumple · la comprueba: nadie (texto) → `regla "<nombre>" '<ficheros>' '<expresión>'`, <N> casos hoy
 
 ## Hallazgos
 1. ALTA · <qué rompe> — `fichero:línea`

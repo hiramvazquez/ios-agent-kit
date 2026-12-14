@@ -80,6 +80,7 @@ tu-app/
 ├── openspec/          ← tuyo: specs, cambios activos y archivados
 │   ├── specs/<dominio>/spec.md
 │   ├── changes/<cambio>/{proposal,tasks}.md + specs/
+│   ├── pendientes-del-owner.md   ← lo que espera de ti y no es de ningún cambio
 │   └── config.yaml    ← las reglas del proyecto
 ├── kit.conf           ← qué verifica este proyecto y dónde vive el código
 └── .agent-kit/        ← firma de verificación (gitignored)

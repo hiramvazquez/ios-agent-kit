@@ -169,4 +169,8 @@ Decisión del owner (2026-12-09): sí a cada una de las propuestas de abajo, tal
   `el-presupuesto-del-revisor-por-tipo-de-cambio`. Lo suyo va en requisitos añadidos.
 - **Juez**: toca `scripts/`, así que pasa una ronda.
 
+Decisión del owner (2026-12-14), tras la ronda 1 del revisor: una falla solo cuenta como contestada
+con OTRO cambio que exista; donde arriba dice «un cambio que lo arregle», no vale el propio. La spec lo
+recoge, y el revisor da una ronda más, para los arreglos de esta.
+
 - Aprobado por el owner: 2026-12-09

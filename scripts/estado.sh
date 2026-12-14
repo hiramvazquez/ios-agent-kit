@@ -6,6 +6,8 @@
 # son minutos, y una pregunta que tarda minutos no se hace.
 #
 # NO DECIDE NADA. Cada línea la decide otra pieza, y aquí solo se junta:
+#   - lo que espera del owner, lo primero: sus tareas sin contestar, de `tareas_del_owner`
+#     (`lib-kit.sh`), y las líneas abiertas de `openspec/pendientes-del-owner.md`;
 #   - el trabajo sin guardar, de `git status`;
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
 #   - sus rondas y si el juez está indicado, de `rondas_cambio` y `juez_indicado` (`lib-kit.sh`);
@@ -28,8 +30,9 @@
 #     cargarlo ejecuta código del repositorio.
 #   - Del detector de duplicados se queda con sus líneas de resumen, que reconoce por el emoji
 #     con el que empiezan. Si el detector cambia esos emojis, la línea desaparece sin avisar.
-#   - No tiene banco: su salida no la comprueba nada salvo leerla. Lo que decide cada línea sí
-#     vive en piezas con banco.
+#   - Su banco, `verifica-estado.sh`, mira lo del owner y la línea del juez. El resto de la salida
+#     no la comprueba nada salvo leerla; lo que decide cada línea sí vive en piezas con banco.
+#   - Una tarea del owner con otra forma cuenta como del agente, y no sale en su bloque.
 #   - Una línea de ronda o de presupuesto escrita a mano con otro formato no se cuenta, y aquí no
 #     se avisa de ella.
 #   - El `git diff HEAD` con el que `verifica.sh --comprueba` calcula la huella sí refresca la
@@ -46,6 +49,36 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Se comprueba la RESOLUCIÓN, no el `cd`: `cd ""` devuelve 0 en bash (spec `raiz-de-trabajo`).
 RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "❌ no es un repo git"; exit 1; }
 cd "$RAIZ" || exit 1
+
+# ── Espera del owner ───────────────────────────────────────────────────────────────────────────
+# Lo primero, porque nadie más puede hacerlo. Lo de un cambio está en su `tasks.md` y lo demás en el
+# fichero: aquí se juntan al leer, para que no haya dos copias. Los formatos, en `docs/FLUJO.md`.
+PENDIENTES="openspec/pendientes-del-owner.md"
+RE_PENDIENTE='^- \[ \] [0-9]{4}-[0-9]{2}-[0-9]{2} · .+ · bloquea: .*[^[:space:]]'
+RE_ABIERTA='^[[:space:]]*- \[ \]'
+OWNER=""; MAL_ESCRITAS=0
+cambio_activo
+while IFS= read -r c; do
+    tareas_del_owner "$c"
+    while IFS='|' read -r estado num disp que; do
+        [ "$estado" = contestada ] && continue
+        OWNER="${OWNER}  · ${c##*/} · ${num:-sin número}${disp:+, en $disp}: ${que} — ${estado//-/ }"$'\n'
+    done < <(printf '%s' "$OWNER_TAREAS")
+done < <(printf '%s' "$ACTIVOS")
+if [ -f "$PENDIENTES" ]; then
+    while IFS= read -r l || [ -n "$l" ]; do
+        if [[ $l =~ $RE_PENDIENTE ]]; then OWNER="${OWNER}  · ${l#"- [ ] "}"$'\n'
+        elif [[ $l =~ $RE_ABIERTA ]]; then MAL_ESCRITAS=$((MAL_ESCRITAS + 1)); fi
+    done < "$PENDIENTES"
+fi
+if [ -z "$OWNER" ] && [ "$MAL_ESCRITAS" -eq 0 ]; then
+    echo "▶ Espera del owner: nada"
+else
+    echo "▶ Espera del owner"
+    printf '%s' "$OWNER"
+    [ "$MAL_ESCRITAS" -gt 0 ] && echo "  ⚠️  $MAL_ESCRITAS línea(s) abierta(s) de $PENDIENTES sin su formato, y no se enseñan: «- [ ] AAAA-MM-DD · qué · bloquea: qué, o nada»"
+fi
+echo
 
 # ── Trabajo sin guardar ────────────────────────────────────────────────────────────────────────
 # Una sola llamada: la cabecera `## ` trae rama, upstream y adelantados/atrasados, y cada línea
@@ -97,7 +130,6 @@ echo
 if [ ! -d openspec ]; then
     echo "▶ OpenSpec: este repositorio no lo usa"
 else
-    cambio_activo
     if [ "$ACTIVOS_N" -eq 0 ]; then
         echo "▶ Cambios activos: ninguno"
     else
@@ -124,12 +156,20 @@ else
             fi
             echo "      revisor: $REV"
             if [ "$JUEZ_N" -gt 0 ]; then
-                echo "      juez: $JUEZ_N ronda(s) · última $JUEZ_ULTIMO"
+                JUEZ="$JUEZ_N ronda(s) · última $JUEZ_ULTIMO"
             elif [ "$JUEZ_INDICADO" = si ]; then
-                echo "      juez: indicado — $JUEZ_MOTIVO"
+                JUEZ="indicado — $JUEZ_MOTIVO"
             else
-                echo "      juez: no indicado — $JUEZ_MOTIVO"
+                JUEZ="no indicado — $JUEZ_MOTIVO"
             fi
+            # Con algo del owner sin contestar, lo primero es eso: `/kit-acepta` no se lanza.
+            ESPERA=""
+            tareas_del_owner "$c"
+            while IFS='|' read -r estado num disp que; do
+                [ "$estado" = contestada ] && continue
+                ESPERA="${ESPERA:+$ESPERA; }${num:-sin número}${disp:+, en $disp}: ${estado//-/ }"
+            done < <(printf '%s' "$OWNER_TAREAS")
+            echo "      juez: ${ESPERA:+espera al owner — $ESPERA · }$JUEZ"
         done < <(printf '%s' "$ACTIVOS")
     fi
 fi

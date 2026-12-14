@@ -47,9 +47,10 @@ marcarse `[x]` solo junto con un resultado. Lo escribe el owner, o el agente con
 ### Requirement: Cuándo una prueba del owner cuenta como contestada
 
 Una tarea del owner SHALL contar como contestada solo si está marcada y su último resultado es
-`bien` o `hecho`, o `falla` con un cambio que exista, activo o archivado. Con dispositivo, cada
-palabra del de la tarea SHALL estar en el del resultado, y un resultado en el simulador o en el
-emulador NO SHALL valer para una tarea que no los nombre.
+`bien` o `hecho`, o `falla` con otro cambio que exista, activo o archivado. Un resultado con
+algún trozo que empiece por `falla` SHALL ser una falla. Con dispositivo, cada palabra del de la tarea SHALL estar en el del
+resultado, y un resultado en el simulador o en el emulador NO SHALL valer para una tarea que no los
+nombre.
 
 #### Scenario: En el simulador, para una prueba en iPhone
 
@@ -66,6 +67,11 @@ emulador NO SHALL valer para una tarea que no los nombre.
 - **WHEN** el resultado es `falla: la lista sale en blanco → pedidos-2f` y existe
   `openspec/changes/pedidos-2f`
 - **THEN** cuenta como contestada
+
+#### Scenario: Una falla que apunta a su propio cambio
+
+- **WHEN** el resultado de una tarea de `pedidos-2b` es `falla: la lista sale en blanco → pedidos-2b`
+- **THEN** no cuenta como contestada: se vuelve a probar, y el resultado nuevo se anota debajo
 
 #### Scenario: Una falla suelta
 

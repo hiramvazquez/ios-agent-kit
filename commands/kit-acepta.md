@@ -27,6 +27,11 @@ el tercero no se puede medir y lo sabes tú. Cuesta una ronda entera, así que l
 pagarla sigue siendo tuya, y conviene tomarla al empezar, con el presupuesto de rondas de
 `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md` delante.
 
+**No lo lances mientras la línea del juez de ese cambio, en `/kit-estado`, diga «espera al owner».**
+Dile al owner qué tareas faltan, con su dispositivo, y espera: la ronda entera solo serviría para
+leer que falta una prueba suya. Qué cuenta como contestada está en
+`${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Lo que espera del owner».
+
 Pásale el cambio: `openspec list` para ver cuál está activo, y su carpeta en
 `openspec/changes/<nombre>/`.
 

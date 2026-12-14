@@ -256,6 +256,51 @@ Stagear, verificar y commitear van por separado, y la razón está en
 En el PR va el código **y** el cambio de `openspec/`. Quien lo revise lee el `proposal.md` y
 sabe qué se acordó sin tener que reconstruirlo del diff. Cierras PROJ-482.
 
+## Lo que espera del owner
+
+Una prueba en tu teléfono, un despliegue, unos datos: lo que solo puedes hacer tú se escribe donde
+`/kit-estado` lo lee, y es lo primero que enseña.
+
+**Si es de un cambio, es una tarea de su `tasks.md`**, y el resultado va en una línea debajo:
+
+```markdown
+- [x] 6.1 Owner, en iPhone · Release: entra y sale de «Precios» tres veces; la lista no parpadea
+      - Resultado: 2026-12-08 · iPhone 15 Pro · Release · bien
+- [x] 6.2 Owner, en Realme: lo mismo
+      - Resultado: 2026-12-08 · Realme 12 · falla: la lista sale en blanco → pedidos-2c-lista
+- [ ] 6.3 Owner: despliega `sync-config`
+```
+
+- La tarea la escribe quien propone, con un dispositivo por tarea y solo las palabras que el resultado
+  tiene que repetir: «iPhone · Release», no «el iPhone». Sin dispositivo si es otra cosa.
+- El resultado lo escribes tú, o el agente con tus palabras: fecha, dispositivo y `bien`, `falla: <qué
+  viste>` o `falla: <qué viste> → <cambio que lo arregla>`. Sin dispositivo, `hecho`. Si una parte va
+  bien y otra falla, la falla va en su propio trozo: `bien el alta · falla: la lista en blanco`. Si se
+  repite la prueba, otra línea debajo: manda la última.
+- La tarea se marca `[x]` solo con su resultado. Pedirte la prueba no la cierra.
+
+**Cuenta como contestada** si está marcada y su último resultado dice `bien` o `hecho`, sin ninguna
+falla detrás, o `falla` con otro cambio que existe, activo o archivado, escrito con el nombre entero
+de su carpeta, sin la fecha si está archivado. Lo que se arregla en el mismo cambio se vuelve a
+probar. Cada palabra del dispositivo pedido tiene que estar en el del resultado, y un simulador o un
+emulador solo vale si la tarea lo nombra. Mientras falte alguna, la línea del juez de ese cambio
+dice «espera al owner».
+
+**Si no es de ningún cambio, va en `openspec/pendientes-del-owner.md`**, una línea por pendiente, y
+`[x]` cuando se haga. Lo de un cambio no se copia ahí:
+
+```markdown
+- [ ] 2026-12-01 · cargar los precios de solo secado · bloquea: nada
+```
+
+**Límites:** es texto. Nada comprueba que la prueba se hiciera, que el resultado diga lo bastante ni
+que el código no cambiara después. Una tarea escrita de otra forma —«Pedir al owner que…»— cuenta
+como del agente, y un resultado escrito de otra forma, como que no lo hay. Solo se ve la falla que
+empieza un trozo, en minúscula: «bien, pero falla la lista» cuenta como bien, y «bien · fallaba, ya
+no», como falla. Y nada impide archivar con algo tuyo sin contestar: con la tarea abierta, OpenSpec
+avisa y sigue si se le confirma; marcada sin resultado, ni avisa. Un cambio archivado ya no sale en
+`/kit-estado`.
+
 ## Un cambio que no toca código
 
 Pasa más de lo que parece y es correcto. Ejemplo real: decidir si un login en vuelo debe

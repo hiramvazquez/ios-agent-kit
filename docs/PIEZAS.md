@@ -139,7 +139,7 @@ con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
 | `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Se encadena con `/loop` |
-| `/kit-estado` | cómo estamos: lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
+| `/kit-estado` | cómo estamos: lo que espera de ti, lo primero; lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
 
@@ -544,10 +544,21 @@ una decisión lleve su línea.
 
 ### `estado.sh` — cómo estamos
 
-Junta en una pantalla lo que otras piezas ya deciden: el trabajo sin guardar, los cambios
-activos con sus tareas, el veredicto de la firma (el mismo que la puerta), si la puerta está
+Junta en una pantalla lo que otras piezas ya deciden. Primero, lo que espera del owner: sus tareas
+sin contestar de cada cambio activo y las líneas abiertas de `openspec/pendientes-del-owner.md`, con
+los formatos de [FLUJO.md](FLUJO.md#lo-que-espera-del-owner). Después, el trabajo sin guardar, los
+cambios activos con sus tareas, el veredicto de la firma (el mismo que la puerta), si la puerta está
 instalada, si las reglas escritas pasan de su tope (la misma medida que avisa `verifica.sh`), los
 duplicados de todo el proyecto y la versión del kit. Solo lee; sale con 0 aunque algo esté en rojo.
+
+La línea del juez de un cambio empieza por «espera al owner» si alguna de esas tareas no está
+contestada, y dice por qué: sin resultado, en otro dispositivo, con una falla que ningún cambio
+arregla, o con el resultado escrito y la casilla sin marcar. `/kit-acepta` no se lanza entonces; es
+una instrucción, y nada lo impide. Lo decide `tareas_del_owner`, en `lib-kit.sh`.
+
+Su banco, `verifica-estado.sh`, cubre lo del owner y la línea del juez, no el resto de la pantalla.
+**Límites:** de cada tarea enseña solo su primera línea, y una escrita de otra forma no sale. De
+las líneas `- [ ]` del fichero con otro formato sí se avisa; de una sin esa casilla, no.
 
 ### `ciclo.sh` — qué toca en la serie de PRDs
 

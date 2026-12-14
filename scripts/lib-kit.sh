@@ -200,6 +200,95 @@ juez_indicado() {
     fi
 }
 
+# Lo que un cambio espera del owner es una tarea de su `tasks.md`, y el resultado, una línea debajo.
+# Los formatos, y cuándo cuenta una como contestada, en `docs/FLUJO.md`, «Lo que espera del owner».
+RE_TAREA_OWNER='^- \[([ x])\] ([0-9][0-9a-z.]* )?Owner(, en ([^:]+))?:( |$)(.*)$'
+RE_RESULTADO_OWNER='^[[:space:]]*- Resultado: '
+
+# tareas_del_owner <cambio> — deja puestas, leídas de su `tasks.md`:
+#     OWNER_N           cuántas tareas del owner tiene
+#     OWNER_PENDIENTES  cuántas no cuentan como contestadas, marcadas o no
+#     OWNER_SIN_MARCAR  cuántas siguen `[ ]`
+#     OWNER_TAREAS      una línea por tarea, `estado|número|dispositivo|qué`, con número y dispositivo
+#                       vacíos si no los lleva. El estado es `contestada`, `sin-resultado`,
+#                       `otro-dispositivo`, `falla-sin-cambio` o `resultado-sin-marcar`
+#
+# Se llama SIN subshell. Un resultado es de la tarea de encima, y si hay varios manda el último.
+#
+# LÍMITES DECLARADOS: una tarea del owner con otra forma cuenta como del agente, y un resultado con
+# otra forma, como que no lo hay. No sabe si la prueba se hizo, ni si el código cambió después.
+tareas_del_owner() {
+    OWNER_N=0; OWNER_PENDIENTES=0; OWNER_SIN_MARCAR=0; OWNER_TAREAS=""
+    [ -f "$1/tasks.md" ] || return 0
+    local l marca="" num="" disp="" que="" res="" estado
+    # La última línea, añadida, cierra la última tarea del fichero.
+    while IFS= read -r l; do
+        case "$l" in
+            "- ["*) ;;
+            *) if [[ $l =~ $RE_RESULTADO_OWNER ]]; then res="${l#*- Resultado: }"; fi; continue ;;
+        esac
+        if [ -n "$marca" ]; then
+            estado="$(_estado_owner "$disp" "$res" "${1##*/}")"
+            if [ "$marca" = " " ]; then
+                OWNER_SIN_MARCAR=$((OWNER_SIN_MARCAR + 1))
+                [ "$estado" = contestada ] && estado="resultado-sin-marcar"
+            fi
+            OWNER_N=$((OWNER_N + 1))
+            [ "$estado" = contestada ] || OWNER_PENDIENTES=$((OWNER_PENDIENTES + 1))
+            # shellcheck disable=SC2034
+            OWNER_TAREAS="${OWNER_TAREAS}${estado}|${num}|${disp}|${que}"$'\n'
+        fi
+        marca=""; res=""
+        if [[ $l =~ $RE_TAREA_OWNER ]]; then
+            marca="${BASH_REMATCH[1]}"; num="${BASH_REMATCH[2]% }"
+            disp="${BASH_REMATCH[4]}"; que="${BASH_REMATCH[6]}"
+        fi
+    done < <(cat "$1/tasks.md"; printf '\n- [\n')
+}
+
+# _estado_owner <dispositivo pedido, o vacío> <resultado, o vacío> <cambio> — imprime el estado, sin
+# mirar la casilla. El resultado es `AAAA-MM-DD · <dispositivo> · <veredicto>`, y el veredicto empieza
+# en el primer trozo con `bien`, `hecho` o `falla`. Si alguno de los suyos es una falla, es una falla.
+_estado_owner() {
+    local resto="$2" hecho="" c d
+    [[ $resto =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}" · " ]] || { echo sin-resultado; return; }
+    resto="${resto#* · }"
+    while :; do
+        case "$resto" in
+            bien*|hecho*|falla*) break ;;
+            *" · "*) hecho="$hecho ${resto%% · *}"; resto="${resto#* · }" ;;
+            *) echo sin-resultado; return ;;
+        esac
+    done
+    if [ -n "$1" ] && ! _mismo_dispositivo "$1" "$hecho"; then echo otro-dispositivo; return; fi
+    case "$resto" in falla*|*" · falla"*) ;; *) echo contestada; return ;; esac
+    # Detrás de la última flecha, el cambio que lo arregla: activo, o archivado con su fecha delante.
+    # Nunca el propio: lo que se arregla en el mismo cambio se vuelve a probar, y se anota debajo.
+    c="${resto##*→}"; c="${c//\`/}"; c="${c# }"; c="${c% }"
+    if [[ $resto == *→* && $c =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $c != archive && $c != "$3" ]]; then
+        for d in "openspec/changes/$c" openspec/changes/archive/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-"$c"; do
+            [ -d "$d" ] && { echo contestada; return; }
+        done
+    fi
+    echo falla-sin-cambio
+}
+
+# _mismo_dispositivo <pedido> <hecho> — cada palabra del pedido tiene que estar en el hecho, sin
+# mirar mayúsculas, y un simulador o un emulador, en español o en inglés, solo vale si el pedido lo
+# nombra: sin eso, «simulador iPhone 17 Pro» pasaría por «iPhone».
+_mismo_dispositivo() {
+    local pedido hecho p
+    pedido="$(_palabras "$1")"; hecho="$(_palabras "$2")"
+    for p in simula emula; do
+        case "$hecho" in *"$p"*) case "$pedido" in *"$p"*) ;; *) return 1 ;; esac ;; esac
+    done
+    for p in $pedido; do case "$hecho" in *" $p "*) ;; *) return 1 ;; esac; done
+    return 0
+}
+# En minúsculas y separadas por un espacio. Por bytes, así que una tilde parte la palabra: en los dos
+# lados igual.
+_palabras() { printf ' %s ' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cs '[:alnum:]' ' '; }
+
 # MARCA_PUERTA — la línea que identifica un `pre-commit` como del kit. La escribe `verifica.sh`
 # al generarlo y la leen `verifica.sh` (¿es mío el que hay?) y `estado.sh` (¿está instalada?).
 # shellcheck disable=SC2034

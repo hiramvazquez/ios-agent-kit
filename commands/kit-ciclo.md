@@ -167,6 +167,10 @@ hallazgo, y cuántas líneas gana `deuda.md`; y debajo va una línea por hallazg
 ``- ALTA: <qué rompe> — `fichero:línea` ``. La bitácora se commitea, como `deuda.md`: en un
 repositorio público, esos hallazgos se publican antes de estar arreglados.
 
+Lo que espera del owner no va en la `nota:`: va en una tarea de su cambio o en
+`openspec/pendientes-del-owner.md`, como dice `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Lo que espera
+del owner», y la nota solo lo nombra.
+
 Va en el commit del paso cuando lo hay, sin su sha: una entrada no puede citar el commit que la
 trae, y es ese. Está en `openspec/`, así que escribirla no invalida la
 firma.

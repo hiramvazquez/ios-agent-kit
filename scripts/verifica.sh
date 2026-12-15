@@ -113,10 +113,17 @@ INFORME=""
 # `kit.conf`, como siempre, para que un `paso` suelto al cargarse se ejecute.
 _KIT_EXTERNOS=0
 # Ejecuta un paso y lo apunta en el informe. Lo llaman `paso` y, con `--externos`, `paso_externo`.
+# No lo ejecuta en la condición del `if`: ahí bash 5 apaga el `set -e` y el `trap ERR` del paso, y
+# uno que falla saldría en verde. El `set -e` y el `trap … ERR` del `kit.conf` se apartan mientras, y
+# el trap se repone dentro del paso: aquí cortarían la verificación sin contar el paso.
 _kit_corre_paso() {
-    local n="$1"; shift
+    local n="$1" _kit_r _kit_e=+e _kit_t; shift
     printf '▶ %s\n' "$n"
-    if out=$("$@" 2>&1); then
+    case $- in *e*) _kit_e=-e ;; esac
+    _kit_t="$(trap -p ERR)"; trap - ERR; set +e
+    out=$(eval "$_kit_t"; "$@" 2>&1); _kit_r=$?
+    eval "$_kit_t"; set "$_kit_e"
+    if [ "$_kit_r" -eq 0 ]; then
         INFORME="${INFORME}✅ ${n}"$'\n'
     else
         INFORME="${INFORME}❌ ${n}"$'\n'"$(printf '%s\n' "$out" | tail -15)"$'\n'
@@ -183,6 +190,9 @@ verificaciones
 # Las reglas de texto del proyecto, si las declara: un paso más, con el motor del kit.
 # `declare -F`, y no `type`: un ejecutable `reglas` en el PATH no es la función de `kit.conf`.
 declare -F reglas >/dev/null && paso "reglas del proyecto" reglas_del_proyecto
+# Aquí acaba lo del proyecto. Su `set -e` y su `trap … ERR`, si los puso, cortarían lo que queda: el
+# detector de duplicados sale con 1 o con 3, y la verificación se iría sin informe.
+set +e; trap - ERR
 
 DESPUES="$(arbol_foto)" || DESPUES=""
 if [ -n "$ANTES" ] && [ -n "$DESPUES" ] && [ "$ANTES" != "$DESPUES" ]; then

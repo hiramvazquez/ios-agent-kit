@@ -236,6 +236,14 @@ algo de ahí —un `openspec validate`—, un cambio posterior en ese directorio
 es correr código del repositorio en el que estás; sobre un repositorio clonado de fuera,
 `kit.conf` es código que no has leído.
 
+**Límite declarado:** un paso sale igual con el `bash` 3.2 de macOS que con bash 5, salvo en las
+diferencias conocidas. Si llamas a `paso` en una condición —`if`, `while`, `!`, o delante de un `||` o
+un `&&`—, bash 5 apaga ahí el `set -e` de una función tuya, y si falla a medias sale en verde. Un
+`[[ … ]]` o un `(( … ))` que falla no para un `set -e` con 3.2, y con 5 sí: usa `[ … ]`. Y en `reglas()`,
+con 3.2, no cuentan como fallo ni esos dos ni un `( … )`. Con `set -E`, un `trap … ERR` tuyo actúa
+dentro de cada paso, y el paso sale con lo que el trap deje: acábalo en `exit 1`. Uno que acaba con
+éxito puede dejarlo en verde, y con 3.2 también un `exit` o un `return` sin código detrás de un `echo`.
+
 **Códigos de salida:** `0` verde · `1` hay pasos en rojo, sea cual sea cuántos · `3` **no
 pude mirar** (no hay `kit.conf`, o no define `verificaciones()`). Confundir los dos últimos
 hace que un gate roto parezca un proyecto roto. El recuento de pasos vive en el informe y en

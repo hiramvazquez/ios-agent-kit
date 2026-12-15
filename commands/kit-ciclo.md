@@ -32,10 +32,17 @@ el flujo de `openspec-propose` con la ruta del PRD.
   línea `- PRD:`, y dilo en la bitácora. Un PRD con algún cambio ya no se vuelve a proponer, y
   cuenta como resuelto cuando sus cambios están archivados: un trozo sin proponer se perdería.
 - No apruebes nada y no apliques nada.
+- Si debajo sale `⚠ el PRD repite secciones:`, no lo propongas: sus dos mitades pueden decir cosas
+  distintas, y la propuesta escogería una sin que nadie lo decida. Enséñale al owner esos títulos,
+  que el PRD lo arregla él, deja la entrada con `resultado: sin proponer: repite secciones` y para;
+  si estás en `/loop`, deja de programar vueltas.
 
-**`revisa-árbol`.** Hay código sin commitear y ningún cambio en curso; `ciclo.sh` lista los
+**`revisa-árbol`.** Hay código, o un archivado, sin commitear y ningún cambio en curso; `ciclo.sh` lista los
 ficheros. Si son de un cambio que ya archivaste y no llegaste a commitear, termina ese commit:
-`/kit-verifica` y commit por la puerta. Si no sabes de qué son, no los toques: para, dilo al
+`/kit-verifica` y commit por la puerta. Si son de uno que espera al owner —sale debajo, en «esperan
+al owner:»—, su vuelta se cortó al acabar sus tareas: haz lo que falte de los pasos 2 a 4 de
+`aplica`, con el RED de su última ronda arreglado y revisado otra vez si lo hay, y commitea sin
+archivar, como allí. Si no sabes de qué son, no los toques: para, dilo al
 owner y, si estás en `/loop`, deja de programar vueltas. Nunca los aparques ni los guardes en un
 stash: no son de ningún cambio del ciclo.
 
@@ -96,6 +103,17 @@ estén arreglados. No hay nada más que hacer sin el owner; si estás en
 `- Aprobado por el owner: AAAA-MM-DD` en el `proposal.md` de cada cambio. No hay nada más que
 hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 
+**`espera-owner <cambio>…`.** A esos cambios solo les quedan pruebas o tareas del owner, y no hay
+otro paso. Enséñale lo que espera —`/kit-estado` lo da lo primero, y `ciclo.sh`, debajo, en
+«esperan al owner:»— y cómo se contesta, que está en `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Lo que
+espera del owner». Si alguna sale con «falla sin cambio», su arreglo va en ese mismo cambio, con
+una tarea del agente que lleve la fecha de ese resultado:
+`- [ ] N.M Arreglo de la falla del AAAA-MM-DD en la <número>: …`. Si su `tasks.md` aún no la lleva,
+añádela al final —es lo que lo reabre—, deja la del owner como está, para que la vuelva a probar, y
+sigue: la vuelta siguiente te lo da como `aplica`. Si ya la lleva cerrada, el arreglo está hecho y
+solo falta la prueba nueva. En lo demás, no archives nada: con su respuesta, `ciclo.sh` vuelve a dar
+el cambio como `aplica`. Si estás en `/loop`, deja de programar vueltas.
+
 **`aplica <cambio>`.** El flujo de siempre, con la ruta del cambio en cada pieza:
 0. Si aún no la lleva, añade `- En curso: AAAA-MM-DD` al final de su `tasks.md`, o de su
    `proposal.md` si no lleva lista, **antes de tocar nada**.
@@ -109,8 +127,18 @@ hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
    la bitácora y el commit por la puerta: stageando por nombre, y en comandos separados de la
    verificación.
 
+Si al acabar sus tareas `/kit-estado` dice «espera al owner» en ese cambio, haz del 2 al 4 y
+commitea el código por la puerta **sin archivar**, con la entrada
+`resultado: espera al owner: <tareas>`. Mientras espera no se empieza otro cambio: `ciclo.sh` lo
+lista en «esperan al owner:» hasta que conteste, y entretanto solo da pasos que no aplican, como
+proponer o auditar. Entonces te lo vuelve a dar como `aplica`, con todas sus tareas hechas, y quedan
+el 5 y el 6, si no hay código sin commitear: si lo hay, la vuelta se cortó antes de ese commit, y se
+sigue por el 2. En cualquier otro cambio, esa línea de «todas sus tareas hechas» no dice que esté
+verificado ni revisado: sigue por el 2.
+
 Un cambio largo puede ocupar varias vueltas. Termina cuando el contexto lo pida: `ciclo.sh` te
-devolverá el mismo cambio, porque lleva la línea `- En curso:`.
+devolverá el mismo cambio, porque lleva la línea `- En curso:`. Si solo le quedan tareas del owner
+y su código está sin commitear, te lo devolverá como `revisa-árbol`.
 
 **`terminado`.** Resume la serie desde la bitácora: lo archivado, con sus commits (los da
 `git log --format='%h %s' -- openspec/ciclo.md`), y lo aparcado,
@@ -145,6 +173,11 @@ aparca si queda un arreglo que cambie el código y nadie haya revisado.
    stageado ahí queda sin stagear.
 3. No commitees nada de ese cambio.
 
+Si el cambio ya esperó al owner, su código está commiteado y el stash no lo saca: el siguiente se
+construiría encima. Apárcalo igual, pero no sigas: díselo al owner con sus commits, y si estás en
+`/loop`, deja de programar vueltas. La parada es de esa vuelta: si el ciclo se vuelve a lanzar sin
+que el owner decida, empieza el siguiente encima. Díselo también.
+
 El owner lo desaparca borrando la línea y recuperando el stash. Antes del `git stash pop`,
 conviene mirar qué lleva: `git stash show --include-untracked --name-only stash@{N}`.
 
@@ -156,10 +189,15 @@ Nunca reescribas las anteriores.
 
 ```markdown
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
-- resultado: propuesto | esperando aprobación | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
+- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```
+
+La cabecera no la escribas tú: es la salida de
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/ciclo.sh" --entrada <acción> "<prd> → <cambio>"`, pedida justo
+antes de añadir la entrada, que lleva así la hora del reloj y una acción del ciclo. Si `ciclo.sh`
+avisa de la última entrada, no la reescribas: la siguiente ya sale bien.
 
 En `audita`, la cabecera lleva los PRDs y ningún cambio. La nota dice la ronda de cada PRD, con
 `con tope` si lo lleva, los arreglos que se proponen, cada uno con el `fichero:línea` de su

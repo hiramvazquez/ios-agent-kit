@@ -102,6 +102,9 @@ En ValetLavanderia, el ciclo dejó de mandar sin que nada lo dijera:
 - [ ] Con un cambio aprobado y empezado al que solo le quedan tareas del owner sin contestar, y otro
       aprobado sin empezar, la primera línea es `aplica` sobre el otro. El primero sale en «esperan
       al owner:» con sus tareas. Fijado por un caso de banco.
+      Decisión del owner (2026-12-15): revocado con la 6. La primera línea es el paso que quede sin
+      aplicar, y `espera-owner` si no queda ninguno; el otro sale en «bloqueados:». Fijado por
+      `espera_owner_no_empieza_otro`.
 - [ ] Con una tarea del agente abierta además de la del owner, el cambio sigue `aplica`. Fijado por
       un caso de banco.
 - [ ] Sin nada más que hacer, la primera línea es `espera-owner <cambio>` y no `terminado`. Fijado
@@ -165,6 +168,48 @@ Decisión del owner (2026-12-09): sí a cada una de las propuestas de abajo, tal
 6. **¿Otro cambio del mismo PRD puede empezar mientras uno espera al owner?** Propuesta: sí, como
    hizo el owner con `pedidos-2c` sobre `2b`. Un PRD que `Depende de:` este sigue esperando,
    porque el PRD no está resuelto hasta archivar.
+
+Decisión del owner (2026-12-15), tras el RED de la ronda 1 del revisor: arreglar los dos hallazgos
+y pasar una segunda ronda. Con la 6, dos cambios pueden estar empezados a la vez: el que vuelve del
+owner con todo hecho cede el turno al otro, y al árbol con código sin commitear si alguno espera al
+owner, porque ese código es del que espera. Y con el código de uno que espera, `revisa-árbol` hace lo
+que falte de verificar y revisar antes del commit.
+
+Decisión del owner (2026-12-15), tras el RED de la ronda 2: la regla anterior adivinaba por las
+tareas qué cambio había commiteado ya su código, y una prueba del owner contestada a mitad de otro
+cambio la engañaba. La sustituye una marca: `/kit-ciclo` escribe `- Espera al owner: AAAA-MM-DD` en
+el commit del código del cambio que espera, y `ciclo.sh` solo se fía de la de `HEAD`. El requisito
+«Un cambio que vuelve del owner no quita el turno» se reescribe con ella, y pasa una tercera ronda
+del revisor.
+
+Decisión del owner (2026-12-15), tras el RED de la ronda 3: se mantiene la marca, remendada. La de
+una espera anterior seguía en `HEAD` cuando una falla reabría el cambio, y le quitaba el turno a
+medias. Ahora solo vuelve del owner un cambio con todo hecho, y la marca cuenta con las tareas del
+agente como en `HEAD`. Se descartó revocar la decisión 6. El requisito se reescribe otra vez, y pasa
+una cuarta ronda del revisor.
+
+Decisión del owner (2026-12-15), tras el RED de la ronda 4: se revoca la 6. Las cuatro rondas
+encontraron el mismo fallo por caminos distintos: con dos cambios empezados a la vez, el código sin
+commitear y lo que ve la rodaja no dicen de cuál son. Mientras un cambio espera al owner no se
+empieza otro: la serie sigue proponiendo y auditando, y si no queda nada de eso da `espera-owner`.
+Se quitan la marca `- Espera al owner:` y D8-D10, y con ellos el requisito «Un cambio que vuelve del
+owner no quita el turno». Cambian, sin reescribirlos aquí:
+- el primer punto de «What Changes» y la primera fila de su tabla, que decían que la serie sigue con
+  otro;
+- el primer criterio de aceptación, que lleva debajo esta decisión;
+- el escenario «Solo le quedan las pruebas del owner» del delta;
+- el caso `espera_owner_sigue_con_otro`, que pasa a `espera_owner_no_empieza_otro`;
+- lo que «Impact» dice de quien usa el kit: la serie ya no aplica otro mientras espera.
+
+Seguir con otro mientras se espera, si se quiere, va en un cambio propio. Pasa una quinta ronda del
+revisor.
+
+Decisión del owner (2026-12-15), tras el AMBER de la ronda 5: arreglar sus cuatro hallazgos y pasar
+una sexta ronda del revisor. Tres son de prosa: una falla que se arregla en el mismo cambio entra
+como tarea del agente; aparcar uno que ya esperó para la serie; y con código sin commitear se sigue
+por el paso 2. El cuarto es de `ciclo.sh`: da `revisa-árbol` también con un archivado o una spec sin
+commitear, que es lo único que deja un corte al cerrar uno que esperó. Por eso el requisito «No se
+empieza nada sobre código sin commitear» entra en el delta como modificado.
 
 ## Impact
 

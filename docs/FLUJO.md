@@ -358,7 +358,8 @@ disco— y lo anota en `openspec/ciclo.md`. Para encadenarlos:
 Como el estado está en disco, da igual que el contexto se compacte o que retomes en otra sesión.
 
 1. **Fase 1, propuestas.** Primero propone todos los PRDs pendientes, por orden de nombre, y
-   para con `espera-aprobación`.
+   para con `espera-aprobación`. Un PRD que repite un título `#` o `##` no se propone: el ciclo te
+   enseña los títulos repetidos y para hasta que lo arregles.
 2. **Tu parte.** Repasa cada propuesta como en el paso 2, y apruébala con
    `- Aprobado por el owner: AAAA-MM-DD` en su `proposal.md`, o pídeselo en el chat nombrando
    los cambios. El ciclo no aprueba nada solo.
@@ -367,6 +368,15 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    ciclo escribe `- En curso:` en su acuerdo, y mientras no esté archivado ni aparcado no empieza
    otro. Un PRD con `Depende de: <otro PRD>`, en una línea propia y sin negrita, espera a que el
    otro esté archivado.
+
+   **Lo que espera de ti no se aplica en bucle.** Si a un cambio solo le quedan tus pruebas o tus
+   tareas, escritas como en «Lo que espera del owner», el ciclo commitea su código sin archivarlo y
+   no empieza otro cambio mientras espera: sigue proponiendo y auditando, y si no queda nada de eso
+   ni nada que aprobar, para con `espera-owner` y la lista de lo que espera. Cuando contestas, el
+   cambio vuelve a salir para cerrarlo y archivarlo. Si contestas con una falla que se arregla en el
+   mismo cambio, el agente le añade una tarea con la fecha de tu resultado, la aplica y espera a que
+   lo vuelvas a probar. Una prueba escrita de
+   otra forma no cuenta: el cambio sigue en curso, y la serie se queda esperando con él.
 4. **Al resolver un PRD, una auditoría.** Con su último cambio archivado, y antes de proponer o
    aplicar nada más, el ciclo lanza `/kit-audita` —una vez para todos los PRDs que la piden— y
    apunta en cada uno su ronda:
@@ -381,8 +391,15 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    primera vuelta tras instalar esta versión audita también los PRDs que ya tuvieras resueltos.
 
 Si un cambio choca con algo que decides tú, **se aparca** y la serie sigue con el siguiente que
-no dependa de él. Lo hecho va a un stash con nombre y el motivo, al acuerdo. Qué aparca, y cómo,
-está en `/kit-ciclo`. Para desaparcarlo, borra la línea `- Aparcado:` y recupera el stash.
+no dependa de él. Lo hecho va a un stash con nombre y el motivo, al acuerdo. Si ya esperó tus
+pruebas, su código está commiteado y el stash no lo saca: el agente para y te lo dice. Si vuelves a
+lanzar el ciclo sin decidir, el siguiente se construye encima. Qué aparca, y cómo, está en
+`/kit-ciclo`. Para desaparcarlo, borra la línea `- Aparcado:` y recupera el stash.
+
+La cabecera de cada entrada de la bitácora la da `ciclo.sh --entrada`, con la hora del reloj y no
+la que recuerde el agente, y solo con una acción del ciclo. Si la última entrada sale sin hora,
+fuera de orden o con otra acción, `ciclo.sh` lo avisa sin parar. Las de antes no las mira: son
+historia, y no se reescriben.
 
 El ciclo **no empuja ni saca versión**: al terminar tienes los commits en local y la bitácora con
 lo que pasó en cada paso.

@@ -25,7 +25,8 @@ escribir al empezar a aplicarlo y antes de tocar nada, o que tenga alguna tarea 
 
 - **WHEN** el cambio de `PRD1` está empezado y su única tarea abierta es `Owner, en iPhone:` sin
   resultado, y el de `PRD2` está aprobado sin empezar
-- **THEN** `ciclo.sh` da `aplica` sobre el de `PRD2`
+- **THEN** `ciclo.sh` no da `aplica` sobre ninguno de los dos
+- **AND** el de `PRD2` sale en «bloqueados:»
 
 #### Scenario: Una tarea del agente y una del owner
 
@@ -40,14 +41,43 @@ escribir al empezar a aplicarlo y antes de tocar nada, o que tenga alguna tarea 
 - **THEN** `ciclo.sh` da `aplica` sobre el de `PRD1`
 - **AND** debajo dice que solo queda cerrarlo y archivarlo
 
+### Requirement: No se empieza nada sobre código sin commitear
+
+Sin ningún cambio en curso, si hay cambios sin commitear fuera de lo que no es código (la lista
+del requisito sobre aparcar), o en `openspec/changes/archive/` u `openspec/specs/`, `ciclo.sh` SHALL
+dar `revisa-árbol` y listarlos, en vez de proponer o aplicar otro.
+Es lo que deja un paso cortado entre archivar y commitear, y empezar otro encima lo mezclaría. De
+un cambio que esperó al owner, con su código ya commiteado, solo queda el archivado.
+
+#### Scenario: Un archivado sin commitear
+
+- **WHEN** un cambio se movió a `archive/` sin commitear su código y hay otro aprobado
+- **THEN** `ciclo.sh` da `revisa-árbol` con los ficheros sin commitear
+- **AND** no da `aplica` sobre el otro
+
+#### Scenario: El archivado de uno que esperó al owner
+
+- **WHEN** un cambio que esperó al owner, con su código commiteado, se movió a `archive/` y sincronizó
+  sus specs sin commitear, y hay otro aprobado
+- **THEN** `ciclo.sh` da `revisa-árbol` con el archivado y las specs
+- **AND** no da `aplica` sobre el otro
+
 ## ADDED Requirements
 
-### Requirement: Un cambio que espera al owner no para la serie
+### Requirement: Un cambio que espera al owner no se aplica ni deja empezar otro
 
 Un cambio espera al owner cuando solo le quedan tareas del owner y alguna está sin contestar, como
 las define `pendientes-del-owner`. `ciclo.sh` SHALL listarlo en «esperan al owner:», con esas
-tareas, y SHALL dar el paso siguiente que quede sin él. Sin ningún otro
-paso, SHALL dar `espera-owner` con esos cambios, y NO SHALL dar `terminado` mientras alguno espere.
+tareas. Mientras alguno espere, NO SHALL dar `aplica` sobre un cambio sin empezar, y SHALL listarlo
+en «bloqueados:». Proponer y auditar siguen. Sin ningún otro paso, SHALL dar `espera-owner` con esos
+cambios, y NO SHALL dar `terminado` mientras alguno espere.
+
+#### Scenario: Otro aprobado sin empezar
+
+- **WHEN** el cambio de `PRD1` solo espera una prueba del owner, el de `PRD2` está aprobado sin
+  empezar, y no hay PRDs por proponer ni por auditar
+- **THEN** la primera línea es `espera-owner` con el de `PRD1`
+- **AND** el de `PRD2` sale en «bloqueados:»
 
 #### Scenario: Nada más que hacer
 

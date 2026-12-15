@@ -7,31 +7,47 @@
 #
 # Uso:  ciclo.sh                       el paso siguiente
 #       ciclo.sh --aparcar <cambio>    los dos comandos que aparcan ese cambio, sin ejecutarlos
+#       ciclo.sh --entrada <acción> [<resto>]   la cabecera de una entrada de la bitácora, con la
+#                                      hora del reloj; con una acción que no está en ACCIONES, sale con 1
 #
 # Primera línea, la acción:
 #   propone <prd>        un PRD sin ningún cambio que lo cite
-#   revisa-árbol         hay código sin commitear y ningún cambio en curso: no se empieza nada
+#   revisa-árbol         hay código, o un archivado, sin commitear y ningún cambio en curso: no se
+#                        empieza nada
 #   cierra-auditoría <prd>…  una auditoría se cortó con algún arreglo ya propuesto y sin escribir su
 #                        ronda: no se repite, se cierra. Debajo, `ronda <n> de <prd>`
 #   audita <prd>…        PRDs que piden una ronda de auditoría (abajo): una sola los cubre a todos.
 #                        Debajo, una línea por PRD: `ronda <n> de <prd>`, y ` · con tope` desde TOPE
 #   espera-auditoría <prd>…  la última ronda de esos PRDs dio algún hallazgo alto y el owner no la ha visto
 #   espera-aprobación    hay cambios sin aprobar y ninguno aprobado que aplicar
-#   aplica <cambio>      el cambio en curso o, si no hay, el primer aprobado que se pueda aplicar
+#   espera-owner <cambio>…  solo quedan cambios que esperan al owner: una prueba o una tarea suya
+#   aplica <cambio>      el cambio en curso o, si no hay, el primer aprobado que se pueda aplicar.
+#                        Con todas sus tareas hechas, debajo lo dice: queda cerrar y archivar
 #   terminado            no queda nada que hacer sin el owner
-# Debajo, el contexto: los que esperan aprobación, los aparcados y por qué, los bloqueados por
-# una dependencia y los cambios activos que no son de ningún PRD.
+# Debajo, el contexto: los que esperan aprobación, los que esperan al owner con sus tareas, los
+# aparcados y por qué, los bloqueados —por una dependencia, o porque otro espera al owner— y los
+# cambios activos que no son de ningún PRD. Y dos avisos con `⚠`, que no cambian el paso: el PRD de
+# `propone` que repite secciones, y la última entrada de `openspec/ciclo.md` mal escrita. Las acciones
+# de la bitácora, en ACCIONES.
+#
+# Un cambio espera al owner si está empezado, solo le quedan tareas del owner y alguna está sin
+# contestar (spec `pendientes-del-owner`): no es el en curso ni se aplica, y mientras espera no se
+# empieza otro cambio; proponer y auditar, sí.
 #
 # El orden, de una sola vez aquí (diseño §2 del cambio que lo introdujo, y spec `ciclo-de-prds`):
-#   1. un cambio en curso —aprobado, sin aparcar, con `- En curso:` o alguna tarea cerrada— sigue;
-#   1b. si no, con cambios sin commitear en lo que es código (fuera de NO_CODIGO), se revisa el árbol;
+#   1. un cambio en curso —aprobado, sin aparcar, sin esperar al owner, con `- En curso:` o alguna
+#      tarea cerrada— sigue;
+#   1b. si no, con cambios sin commitear en lo que es código (fuera de NO_CODIGO) o en lo que deja
+#       archivar (ARCHIVADO), se revisa el árbol;
 #   1c. si no, con algún arreglo de una ronda que su PRD no tiene escrita, se cierra esa auditoría;
 #   1d. si no, se auditan los PRDs que piden ronda;
 #   1e. si no, con algún PRD, resuelto o no, cuya última ronda trajo altos y no lleva debajo la línea
 #       del owner, se espera al owner;
 #   2. si no, se propone el primer PRD sin cambio, en orden natural de nombre;
-#   3. si no, se aplica el primer cambio aprobado, sin aparcar y con sus dependencias resueltas;
+#   3. si no, se aplica el primer cambio aprobado, sin aparcar, con sus dependencias resueltas y
+#      sin ninguno esperando al owner;
 #   4. si no, con cambios sin aprobar, se espera al owner;
+#   4b. si no, con cambios que esperan al owner, se le espera;
 #   5. si no, terminado.
 #
 # Las marcas que lee, todas líneas de texto:
@@ -39,6 +55,8 @@
 #   - Aprobado por el owner: AAAA-MM-DD    en el `proposal.md`: se puede aplicar
 #   - En curso: AAAA-MM-DD                 donde van las rondas (`fichero_rondas`): empezado
 #   - Aparcado: <motivo>                   donde van las rondas (`fichero_rondas`): no se aplica
+#   - [ ] N.M Owner[, en <dispositivo>]: …  en el `tasks.md`, con su `- Resultado:` debajo: lo que
+#                                          espera del owner (formatos en `docs/FLUJO.md`)
 #   Depende de: <ruta>[, <ruta>…]          en el PRD: no se aplica hasta que esos estén resueltos
 #   - Corrige: ronda <n>                   en el `proposal.md` de un arreglo: la ronda de su PRD que corrige
 #   - Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas   en el PRD: una ronda
@@ -54,8 +72,9 @@
 # entre proponer sus arreglos y escribir su `- Auditado:`: se cierra antes que nada más.
 #
 # SOLO LEE, como `estado.sh`: no toca el árbol ni crea `.agent-kit/`; los comandos de
-# `--aparcar` los imprime, no los ejecuta. Sale con 0 siempre que haya podido mirar; fuera de un
-# repositorio git, o con un `PRDS` que no sea una carpeta dentro de él, con 1.
+# `--aparcar` y la cabecera de `--entrada` los imprime, no los ejecuta ni la escribe. Sale con 0
+# siempre que haya podido mirar; fuera de un repositorio git, o con un `PRDS` que no sea una
+# carpeta dentro de él, con 1.
 #
 # LÍMITES DECLARADOS:
 #   - Carga `kit.conf` para leer `PRDS`, y cargarlo ejecuta código del repositorio.
@@ -76,12 +95,35 @@
 #     le falta la ronda, que /kit-ciclo escribe el último. Antes de eso, el PRD sigue resuelto y la
 #     auditoría se repite; con ella, `cierra-auditoría` se fía de la entrada `audita` de la
 #     bitácora, que se escribe la primera.
+#   - Una tarea del owner escrita de otra forma cuenta como del agente: su cambio sigue en curso.
+#   - Dos cambios empezados a la vez, que el ciclo ya no produce, siguen por orden de ruta, y el
+#     código sin commitear se da por del primero.
+#   - Una spec de `openspec/specs/` editada a mano y sin commitear para la serie como un archivado
+#     cortado, hasta que se commitee.
+#   - Un cambio aparcado después de esperar al owner deja su código commiteado: el siguiente se aplica
+#     encima.
+#   - De la bitácora solo mira las dos últimas líneas `## `, y compara horas como texto, en la zona
+#     del reloj que las escribió: un cambio de zona o de horario puede dar un aviso falso.
+#   - De un PRD solo mira si repite un `#` o un `##` fuera de un bloque entre tres acentos graves, y
+#     solo el de `propone`: no ve texto repetido bajo títulos distintos.
 set -uo pipefail
 export GIT_OPTIONAL_LOCKS=0
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$DIR/lib-kit.sh"
+
+# Las acciones de la bitácora, en un sitio: las de la primera línea. Las leen `--entrada` y el
+# aviso de la última entrada.
+ACCIONES=(propone revisa-árbol cierra-auditoría audita espera-auditoría espera-aprobación espera-owner aplica terminado)
+es_accion() { local a; for a in "${ACCIONES[@]}"; do [ "$a" = "$1" ] && return 0; done; return 1; }
+
+# La cabecera de una entrada, con la hora del reloj al escribirla y no la que recuerde el agente.
+if [ "${1:-}" = "--entrada" ]; then
+    es_accion "${2:-}" || { echo "❌ «${2:-}» no es una acción de la bitácora; son: ${ACCIONES[*]}"; exit 1; }
+    printf '## %s · %s%s\n' "$(date '+%Y-%m-%d %H:%M')" "$2" "${3:+ · $3}"
+    exit 0
+fi
 
 # Se comprueba la RESOLUCIÓN, no el `cd`: `cd ""` devuelve 0 en bash (spec `raiz-de-trabajo`).
 RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "❌ no es un repo git"; exit 1; }
@@ -136,6 +178,13 @@ aparcado() {
     [ -n "$l" ] || return 0
     l="$(printf '%s' "$l" | sed -E 's/^- Aparcado:[[:space:]]*//')"
     printf '%s' "${l:-(sin motivo)}"
+}
+# Empezado, y solo le quedan tareas del owner con alguna sin contestar: un `[x]` suyo sin resultado
+# también cuenta. Deja puestas las variables de `recuento_tareas` y de `tareas_del_owner`.
+espera_owner() {
+    recuento_tareas "$1"; tareas_del_owner "$1"
+    [ "$OWNER_PENDIENTES" -gt 0 ] && [ $((TAREAS_TOTAL - TAREAS_HECHAS)) -eq "$OWNER_SIN_MARCAR" ] \
+        && { empezado "$1" || [ "$TAREAS_HECHAS" -gt 0 ]; }
 }
 
 # MAPA: una línea por cambio que cita un PRD — `prd <TAB> cambio <TAB> activo|archivado`. Los
@@ -221,28 +270,74 @@ deps_pendientes() {
         done
 }
 
+# Los `#` y `##` que un PRD repite con el mismo texto, fuera de un bloque entre tres acentos graves,
+# uno por línea y al repetirse. Los `###` se repiten con razón: «Criterios» en cada apartado.
+secciones_repetidas() {
+    awk '{ sub(/\r$/, "") }
+         /^[ \t]*```/ { dentro = !dentro; next }
+         !dentro && /^##?[ \t]/ {
+             t = $0; n = ($0 ~ /^##/) ? "##" : "#"
+             sub(/^#+[ \t]+/, "", t); gsub(/[ \t]+/, " ", t); sub(/ $/, "", t)
+             if (t != "" && visto[n " " t]++ == 1) print n " " t
+         }' "$1" 2>/dev/null
+}
+# La última entrada de la bitácora, la única que el agente puede arreglar: en la siguiente. Sin
+# fecha y hora, con una acción que no es del ciclo, o antes que la de encima.
+aviso_bitacora() {
+    local f=openspec/ciclo.md ult pen u p a re='^## ([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}) · (.+)$'
+    [ -f "$f" ] || return 0
+    ult="$(grep -E '^## ' "$f" | tail -1)"
+    pen="$(grep -E '^## ' "$f" | tail -2 | sed -n '1{$!p;}')"
+    [ -n "$ult" ] || return 0
+    if ! [[ $ult =~ $re ]]; then
+        echo "⚠ la última entrada de $f no lleva fecha y hora como «## AAAA-MM-DD HH:MM · <acción>»: «${ult}»"
+    else
+        u="${BASH_REMATCH[1]//[^0-9]/}"; a="${BASH_REMATCH[2]%% · *}"
+        es_accion "$a" || echo "⚠ la acción de la última entrada de $f no es del ciclo: «${a}»"
+        # La de encima puede llevar solo la fecha: se compara lo que lleve.
+        p="$(printf '%s\n' "$pen" | sed -nE 's/^## ([0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2})?).*/\1/p')"
+        p="${p//[^0-9]/}"
+        if [ -n "$p" ] && [ "${u:0:${#p}}" -lt "$p" ]; then
+            echo "⚠ la última entrada de $f va antes que la de encima: «${ult}»"
+        fi
+    fi
+    return 0
+}
+
 LISTA_PRDS=""
 [ -d "$PRDS" ] && LISTA_PRDS="$(find "$PRDS" -mindepth 1 -maxdepth 1 -type f -name '*.md' 2>/dev/null \
                                 | sed 's|^\./||' | sort -V)"
 
 # Un cambio en curso se busca entre TODOS los activos que citan un PRD, esté o no en `PRDS`: si
-# su PRD se renombró, el cambio sigue a medias y tiene que terminarse antes que ningún otro.
-EN_CURSO=""; DESCONOCIDOS=""
+# su PRD se renombró, el cambio sigue a medias y tiene que terminarse antes que ningún otro. Los
+# que esperan al owner, igual, y con lo que esperan.
+EN_CURSO=""; DESCONOCIDOS=""; EN_ESPERA=""; ESPERA_OWNER=""
 while IFS="$T" read -r p c e; do
     [ "$e" = activo ] || continue
     printf '%s\n' "$LISTA_PRDS" | grep -qxF -- "$p" \
         || DESCONOCIDOS="${DESCONOCIDOS}   ${c} — cita «${p}», que no está en «${PRDS}»"$'\n'
     aprobado "$c" || continue
     [ -z "$(aparcado "$c")" ] || continue
+    if espera_owner "$c"; then
+        EN_ESPERA="${EN_ESPERA} ${c}"; ESPERA_OWNER="${ESPERA_OWNER}   ${c}"$'\n'
+        while IFS='|' read -r estado num disp que; do
+            [ "$estado" = contestada ] && continue
+            ESPERA_OWNER="${ESPERA_OWNER}      ${num:-sin número}${disp:+, en $disp}: ${que} — ${estado//-/ }"$'\n'
+        done < <(printf '%s' "$OWNER_TAREAS")
+        continue
+    fi
     [ -z "$EN_CURSO" ] || continue
-    recuento_tareas "$c"
     if empezado "$c" || { [ -n "$TAREAS_HECHAS" ] && [ "$TAREAS_HECHAS" -gt 0 ]; }; then EN_CURSO="$c"; fi
 done < <(printf '%s' "$MAPA")
 
 # Sin cambio en curso, lo que es código tiene que estar limpio: lo sucio es lo que deja un paso
-# cortado entre archivar y commitear, y empezar otro encima lo mezclaría.
-SUCIO="$(git -c core.quotePath=false --no-literal-pathspecs status --porcelain --untracked-files=all -- \
-         "${CODIGO[@]}" 2>/dev/null)"
+# cortado entre archivar y commitear, y empezar otro encima lo mezclaría. Y lo que deja archivar,
+# también: el que esperó al owner ya commiteó su código, y solo queda eso.
+ARCHIVADO=(':(top)openspec/changes/archive' ':(top)openspec/specs')
+SUCIO="$( { git -c core.quotePath=false --no-literal-pathspecs status --porcelain --untracked-files=all -- \
+              "${CODIGO[@]}"
+            git -c core.quotePath=false --no-literal-pathspecs status --porcelain --untracked-files=all -- \
+              "${ARCHIVADO[@]}"; } 2>/dev/null)"
 
 # Un recorrido por los PRDs en orden, que clasifica cada cambio activo suyo.
 PRIMER_SIN_CAMBIO=""; PRIMER_APLICABLE=""
@@ -279,8 +374,13 @@ while IFS= read -r prd; do
             APARCADOS="${APARCADOS}   ${c} — ${MOTIVO}"$'\n'; continue
         fi
         [ "$c" = "$EN_CURSO" ] && continue
+        case "$EN_ESPERA " in *" $c "*) continue ;; esac
         if [ -n "$PEND" ]; then
             BLOQUEADOS="${BLOQUEADOS}   ${c} — espera a: $(printf '%s' "$PEND" | tr '\n' ' ')"$'\n'; continue
+        fi
+        # El árbol y la marca de la rodaja son de un cambio solo: el que espera aún puede volver.
+        if [ -n "$EN_ESPERA" ]; then
+            BLOQUEADOS="${BLOQUEADOS}   ${c} — no se empieza mientras otro espera al owner"$'\n'; continue
         fi
         [ -z "$PRIMER_APLICABLE" ] && PRIMER_APLICABLE="$c"
     done < <(cambios_de "$prd" activo)
@@ -289,10 +389,14 @@ done < <(printf '%s\n' "$LISTA_PRDS")
 if [ -n "$EN_CURSO" ]; then
     echo "aplica $EN_CURSO"
     echo "   (en curso: ya empezado; se termina antes de empezar otro)"
+    recuento_tareas "$EN_CURSO"
+    if [ "${TAREAS_TOTAL:-0}" -gt 0 ] && [ "$TAREAS_HECHAS" -eq "$TAREAS_TOTAL" ]; then
+        echo "   todas sus tareas hechas: queda cerrar y archivar"
+    fi
 elif [ -n "$SUCIO" ]; then
     echo "revisa-árbol"
     l="$(printf '%s/, ' "${NO_CODIGO[@]}")"
-    echo "   hay cambios sin commitear fuera de ${l%, } y ningún cambio en curso; no se empieza nada encima:"
+    echo "   hay cambios sin commitear —en el código, fuera de ${l%, }, o en un archivado— y ningún cambio en curso; no se empieza nada encima:"
     printf '%s\n' "$SUCIO" | sed 's/^/   /'
 elif [ -n "$SIN_CERRAR" ]; then
     echo "cierra-auditoría${SIN_CERRAR}"
@@ -307,18 +411,29 @@ elif [ -n "$SIN_VER" ]; then
     echo "   (su última ronda dio algún hallazgo alto; sigue cuando el owner escriba «- Auditoría vista por el owner: AAAA-MM-DD» en cada uno, debajo de esa ronda)"
 elif [ -n "$PRIMER_SIN_CAMBIO" ]; then
     echo "propone $PRIMER_SIN_CAMBIO"
+    REPETIDAS="$(secciones_repetidas "$PRIMER_SIN_CAMBIO")"
+    if [ -n "$REPETIDAS" ]; then
+        echo "⚠ el PRD repite secciones:"
+        printf '%s\n' "$REPETIDAS" | sed 's/^/   /'
+        echo "   (no se propone: enséñaselas al owner, que arregla el PRD)"
+    fi
 elif [ -n "$PRIMER_APLICABLE" ]; then
     echo "aplica $PRIMER_APLICABLE"
 elif [ -n "$ESPERAN" ]; then
     echo "espera-aprobación"
+elif [ -n "$EN_ESPERA" ]; then
+    echo "espera-owner${EN_ESPERA}"
+    echo "   (solo les quedan pruebas o tareas del owner; sigue cuando las conteste)"
 else
     echo "terminado"
 fi
-
 [ -z "$LISTA_PRDS" ] && echo "   no hay PRDs en «${PRDS}» (PRDS en kit.conf)"
+aviso_bitacora
+
 [ -n "$ESPERAN" ]    && { echo "esperan aprobación del owner:"; printf '%s' "$ESPERAN"; }
+[ -n "$ESPERA_OWNER" ] && { echo "esperan al owner:"; printf '%s' "$ESPERA_OWNER"; }
 [ -n "$APARCADOS" ]  && { echo "aparcados:"; printf '%s' "$APARCADOS"; }
-[ -n "$BLOQUEADOS" ] && { echo "bloqueados por una dependencia:"; printf '%s' "$BLOQUEADOS"; }
+[ -n "$BLOQUEADOS" ] && { echo "bloqueados:"; printf '%s' "$BLOQUEADOS"; }
 [ -n "$FUERA" ]      && { echo "cambios activos fuera del ciclo (sin línea «- PRD:»):"; printf '%s' "$FUERA"; }
 [ -n "$DESCONOCIDOS" ] && { echo "cambios activos con un PRD que no está en la carpeta:"; printf '%s' "$DESCONOCIDOS"; }
 exit 0

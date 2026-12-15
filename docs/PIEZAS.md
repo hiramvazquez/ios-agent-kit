@@ -576,8 +576,12 @@ También lee marcas de texto: la aprobación del owner, el `- En curso:` que `/k
 escribe al empezar a aplicar y el aparcado, en el acuerdo; y en cada PRD, su `Depende de:`, su
 `- Auditado:` y la línea del owner que dice que ha visto la auditoría. Responde `propone <prd>`,
 `revisa-árbol`, `cierra-auditoría <prd>…`, `audita <prd>…`, `espera-auditoría <prd>…`,
-`espera-aprobación`, `aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo
-bloqueado debajo. Un PRD
+`espera-aprobación`, `espera-owner <cambio>…`, `aplica <cambio>` o `terminado`, con lo que espera,
+lo aparcado y lo bloqueado debajo. Un cambio empezado al que solo le quedan tareas del owner, con
+alguna sin contestar (`tareas_del_owner`), no es el en curso: sale en «esperan al owner:» con
+ellas, y mientras espera no se empieza otro cambio, que sale en «bloqueados:»; proponer y auditar,
+sí. Sin otro paso, `espera-owner`, nunca `terminado`. Un `aplica`
+sobre un cambio con todas sus tareas hechas lo dice debajo: queda cerrar y archivar. Un PRD
 resuelto se audita antes de proponer o aplicar nada más, y cada auditoría es una ronda de su PRD:
 una línea `- Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas`. Lo que una
 ronda abre son cambios del mismo PRD con `- Corrige: ronda <n>` —qué abre, lo dice `/kit-audita`—,
@@ -587,10 +591,14 @@ Y desde la tercera ronda, que sale `con tope`, el arreglo solo pide otra si su r
 alto o alguna MEDIA etiquetada. Con algún hallazgo alto en la última ronda, esté el PRD resuelto o
 no, el ciclo espera al owner, y su línea tiene que ir debajo de esa ronda. Un arreglo que corrige
 una ronda que su PRD no tiene escrita es una auditoría cortada antes de su `- Auditado:`: el ciclo
-no la repite, da `cierra-auditoría`, y se cierra con la entrada de la bitácora. Un cambio en curso —aprobado, sin aparcar, y con `- En curso:` o alguna
+no la repite, da `cierra-auditoría`, y se cierra con la entrada de la bitácora. Un cambio en curso —aprobado, sin aparcar, sin esperar al owner, y con `- En curso:` o alguna
 tarea cerrada— siempre sigue antes que otro. Con
 `--aparcar <cambio>` imprime los dos comandos que lo aparcan, sacados de la misma lista de lo que
-no es código con la que mira el árbol. Solo lee, como `estado.sh`, y tiene banco.
+no es código con la que mira el árbol. Con `--entrada <acción> [<resto>]` imprime la cabecera de
+una entrada de la bitácora con la hora del reloj, y sale con 1 si la acción no es una de las de su
+lista `ACCIONES`. Dos avisos con `⚠`, debajo de la acción y sin cambiarla: el PRD de `propone` que
+repite un `#` o un `##`, con los títulos, y la última entrada de `openspec/ciclo.md` sin hora, fuera
+de orden o con una acción que no es del ciclo. Solo lee, como `estado.sh`, y tiene banco.
 
 **Límites declarados:**
 - La aprobación es una línea de texto. Nada técnico impide escribirla sin el owner; lo impide
@@ -611,6 +619,19 @@ no es código con la que mira el árbol. Solo lee, como `estado.sh`, y tiene ban
   Si al aplicar hay que mover el alcance, se aparca.
 - Todo `.md` del primer nivel de `PRDS` cuenta como PRD, y `PRDS` tiene que ser una carpeta: en
   la raíz, sale con error.
+- Una tarea del owner escrita de otra forma cuenta como del agente: su cambio sigue en curso, y la
+  serie espera con él.
+- Dos cambios empezados a la vez, que el ciclo ya no produce, siguen por orden de ruta, y el código
+  sin commitear se da por del primero.
+- Una spec de `openspec/specs/` editada a mano y sin commitear para la serie como un archivado
+  cortado, hasta que se commitee.
+- Un cambio aparcado después de esperar al owner deja su código commiteado: el siguiente se aplica
+  encima.
+- De la bitácora solo mira la última entrada, y compara horas como texto, en la zona del reloj que
+  las escribió: un cambio de zona o de horario puede dar un aviso falso. Nada impide escribir la
+  cabecera a mano; el aviso sale en la vuelta siguiente.
+- De un PRD solo mira si repite un `#` o un `##` fuera de un bloque de código, y solo el que toca
+  proponer: no ve texto repetido bajo títulos distintos, ni los PRDs de subcarpetas.
 
 ### `autocomprueba.sh` — antes de publicar el kit
 

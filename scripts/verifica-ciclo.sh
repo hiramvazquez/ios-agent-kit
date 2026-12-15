@@ -26,16 +26,36 @@ prd() {
     return 0
 }
 
-# cambio <repo> <nombre> <prd> <aprobado:si|no> <tareas cerradas:0|1> [motivo de aparcado]
+# cambio <repo> <nombre> <prd> <aprobado:si|no> <tareas cerradas:0|1|todas> [motivo de aparcado]
 cambio() {
     local d="$TMP/$1/openspec/changes/$2"
     mkdir -p "$d"
     printf '# P\n\n- PRD: docs/prd/%s.md\n' "$3" > "$d/proposal.md"
     [ "$4" = si ] && printf -- '- Aprobado por el owner: 2026-11-26\n' >> "$d/proposal.md"
-    if [ "$5" = 1 ]; then printf -- '- [x] 1.1 hecha\n- [ ] 1.2 pendiente\n' > "$d/tasks.md"
-    else printf -- '- [ ] 1.1 pendiente\n' > "$d/tasks.md"; fi
+    case "$5" in
+        1) printf -- '- [x] 1.1 hecha\n- [ ] 1.2 pendiente\n' ;;
+        todas) printf -- '- [x] 1.1 hecha\n' ;;
+        *) printf -- '- [ ] 1.1 pendiente\n' ;;
+    esac > "$d/tasks.md"
     [ -n "${6:-}" ] && printf -- '- Aparcado: %s\n' "$6" >> "$d/tasks.md"
     return 0
+}
+
+# owner <repo> <cambio> <marca:x|-> [resultado] — una prueba del owner al final de las tareas del
+# cambio, con su resultado debajo si lo lleva
+owner() {
+    local f="$TMP/$1/openspec/changes/$2/tasks.md" m=" "
+    [ "$3" = x ] && m=x
+    printf -- '- [%s] 2.1 Owner, en iPhone: la lista se guarda al volver\n' "$m" >> "$f"
+    [ -n "${4:-}" ] && printf -- '      - Resultado: %s\n' "$4" >> "$f"
+    return 0
+}
+
+# bitacora <repo> <cabecera>… — un `openspec/ciclo.md` con una entrada por cabecera
+bitacora() {
+    local r="$1" h; shift
+    mkdir -p "$TMP/$r/openspec"
+    for h in "$@"; do printf '%s\n- resultado: propuesto\n\n' "$h"; done > "$TMP/$r/openspec/ciclo.md"
 }
 
 # auditado <repo> <prd> <altos> [visto:si] — las marcas de la auditoría en el PRD
@@ -45,9 +65,12 @@ auditado() {
     return 0
 }
 
+# archiva <repo> <cambio> — como en un proyecto: a `archive/` y commiteado, porque un archivado sin
+# commitear es un paso cortado, y `ciclo.sh` da `revisa-árbol`.
 archiva() {
     mkdir -p "$TMP/$1/openspec/changes/archive"
     mv "$TMP/$1/openspec/changes/$2" "$TMP/$1/openspec/changes/archive/2026-11-26-$2"
+    git -C "$TMP/$1" add -- openspec/changes/archive && git -C "$TMP/$1" commit -qm "archiva $2"
 }
 
 # ronda <repo> <prd> <altos> <medias> <etiquetadas> [visto:si] — una ronda con la línea de hoy
@@ -84,6 +107,7 @@ resuelto_con_rondas() {
 }
 
 ciclo() { ( cd "$TMP/$1" && bash "$CIC" 2>&1 ); }
+entrada() { ( cd "$TMP/$1" && shift && bash "$CIC" --entrada "$@" 2>&1 ); }
 primera() { printf '%s\n' "$1" | head -1; }
 igual() { [ "$1" = "$2" ]; }
 
@@ -320,6 +344,136 @@ arreglo etiquetadas_ilegibles arreglo3 PRD1 3 si archivado
 S="$(ciclo etiquetadas_ilegibles)"
 igual "$(primera "$S")" "audita docs/prd/PRD1.md"; caso $? \
     "una tercera ronda sin etiquetadas que se lean cuenta como con ellas (las 23 líneas no las llevan)"
+
+echo "▶ un cambio que espera al owner no se aplica en bucle"
+# Por qué existe: en ValetLavanderia, `ciclo.sh` daba `aplica pedidos-2b` —21 de 21 tareas, y las
+# pruebas del owner pendientes desde el 2026-12-08— mientras se aplicaban por fuera `pedidos-2c`,
+# `pedidos-2d` y `navegacion-2`. Quedaron cuatro cambios completos sin archivar.
+
+# Mientras uno espera al owner no se empieza otro: el árbol y la marca de la rodaja son de uno solo.
+R=espera_owner_no_empieza_otro
+repo_base $R no; prd $R PRD1; prd $R PRD2
+cambio $R uno PRD1 si todas; owner $R uno -; cambio $R dos PRD2 si 0
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-owner openspec/changes/uno" && contiene "$S" "esperan al owner:" \
+    && contiene "$S" "2.1, en iPhone: la lista se guarda al volver — sin resultado" \
+    && contiene "$S" "openspec/changes/dos — no se empieza mientras otro espera al owner"; caso $? \
+    "solo le quedan pruebas del owner: sale con ellas en «esperan al owner:» y no se empieza otro (pedidos-2b)"
+
+# La 1.1 de pedidos-2b era una prueba del owner a mitad del cambio, con trabajo detrás que dependía
+# de ella («si el gesto no pregunta, se para ahí»): el ciclo no salta de más.
+R=espera_owner_con_tarea_del_agente
+repo_base $R no; prd $R PRD1; prd $R PRD2
+cambio $R uno PRD1 si 1; owner $R uno -; cambio $R dos PRD2 si 0
+S="$(ciclo $R)"
+igual "$(primera "$S")" "aplica openspec/changes/uno"; caso $? \
+    "con una tarea del agente abierta además de la del owner, el cambio sigue en curso (la 1.1 de pedidos-2b)"
+
+# El 2026-12-08 por la noche, con pedidos-2b a 2e esperando, nada decía que la serie esperaba al owner.
+R=espera_owner_sin_nada_mas
+repo_base $R no; prd $R PRD1
+cambio $R uno PRD1 si todas; owner $R uno -
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-owner openspec/changes/uno" && ! contiene "$S" "terminado"; caso $? \
+    "sin nada más que hacer, espera al owner y no termina (pedidos-2b a 2e, la noche del 2026-12-08)"
+
+# navegacion-2 se archivó por `aplica` en cuanto llegó la prueba de Android.
+R=todas_hechas_aplica
+repo_base $R no; prd $R PRD1; prd $R PRD2
+cambio $R uno PRD1 si todas; owner $R uno x "2026-12-08 · iPhone 15 Pro · bien"; cambio $R dos PRD2 si 0
+S="$(ciclo $R)"
+igual "$(primera "$S")" "aplica openspec/changes/uno" \
+    && contiene "$S" "todas sus tareas hechas: queda cerrar y archivar"; caso $? \
+    "con la prueba contestada y todo hecho, sigue en curso y dice que queda archivar (navegacion-2)"
+
+echo "▶ la bitácora lleva la hora del reloj"
+# Por qué existe: en ValetLavanderia, la bitácora la escribía el agente de memoria. De 130 entradas,
+# 16 sin hora, dos pares fuera de orden, horas que no casan con su commit y acciones que el ciclo no
+# define, como «acuerdo» y «fuera del ciclo».
+
+# La entrada de ds-3 dice 23:05, y su commit, 72876ce, es de las 16:53.
+R=entrada_con_la_hora_del_reloj
+repo_base $R no; prd $R PRD1
+ANTES="$(cd "$TMP/$R" && git status --porcelain --untracked-files=all)"
+H0="$(date '+%Y-%m-%d %H:%M')"
+S="$(entrada $R aplica "docs/prd/PRD1.md → openspec/changes/uno")"; E=$?
+H1="$(date '+%Y-%m-%d %H:%M')"
+DESPUES="$(cd "$TMP/$R" && git status --porcelain --untracked-files=all)"
+[ "$E" -eq 0 ] && [ "$ANTES" = "$DESPUES" ] \
+    && { igual "$S" "## $H1 · aplica · docs/prd/PRD1.md → openspec/changes/uno" \
+         || igual "$S" "## $H0 · aplica · docs/prd/PRD1.md → openspec/changes/uno"; }; caso $? \
+    "--entrada imprime la cabecera con la hora del reloj y no escribe nada (ds-3: 23:05 contra 16:53)"
+
+R=entrada_rechaza_una_accion_desconocida
+repo_base $R no; prd $R PRD1
+S="$(entrada $R acuerdo "docs/prd/PRD1.md")"; E=$?
+[ "$E" -eq 1 ] && ! contiene "$S" "## " && contiene "$S" "propone" && contiene "$S" "espera-owner"; caso $? \
+    "--entrada con una acción que no es del ciclo sale con 1 y dice cuáles hay («acuerdo», 7 veces)"
+
+R=ultima_entrada_sin_hora
+repo_base $R no; prd $R PRD1; prd $R PRD2
+bitacora $R "## 2026-12-02 10:00 · propone · docs/prd/PRD1.md" "## 2026-12-03 · aplica · docs/prd/PRD1.md → openspec/changes/uno"
+S="$(ciclo $R)"
+igual "$(primera "$S")" "propone docs/prd/PRD1.md" \
+    && contiene "$S" "⚠ la última entrada de openspec/ciclo.md no lleva fecha y hora"; caso $? \
+    "una última entrada sin hora se avisa, y el paso es el de siempre (16 entradas sin hora)"
+
+R=ultima_entrada_fuera_de_orden
+repo_base $R no; prd $R PRD1; prd $R PRD2
+bitacora $R "## 2026-12-03 23:05 · aplica · docs/prd/PRD1.md → openspec/changes/ds-3" \
+    "## 2026-12-03 18:25 · aplica · docs/prd/PRD1.md → openspec/changes/ds-4"
+S="$(ciclo $R)"
+contiene "$S" "⚠ la última entrada de openspec/ciclo.md va antes que la de encima"; caso $? \
+    "una última entrada anterior a la de encima se avisa (ds-4 a las 18:25 detrás de ds-3 a las 23:05)"
+
+# Sin esto, un proyecto con historia mal escrita llevaría un aviso perpetuo que nadie puede arreglar.
+R=historia_vieja_no_avisa
+repo_base $R no; prd $R PRD1; prd $R PRD2
+bitacora $R "## 2026-12-01 · acuerdo · docs/prd/PRD1.md" \
+    "## 2026-12-03 23:05 · aplica · docs/prd/PRD1.md → openspec/changes/ds-3" \
+    "## 2026-12-03 18:25 · aplica · docs/prd/PRD1.md → openspec/changes/ds-4" \
+    "## fuera del ciclo" \
+    "## 2026-12-05 09:00 · propone · docs/prd/PRD1.md" \
+    "## 2026-12-05 09:40 · aplica · docs/prd/PRD1.md → openspec/changes/uno"
+S="$(ciclo $R)"
+! contiene "$S" "ciclo.md"; caso $? \
+    "con la historia mal escrita y la última bien, no avisa de nada (las 130 de ValetLavanderia)"
+
+echo "▶ un PRD con secciones repetidas no se propone"
+# Por qué existe: en ValetLavanderia, `13-recogidas.md` repitió cinco secciones `##` desde f659eb4
+# hasta que el owner las quitó a mano en a8b8f53, una semana después. Una de las dos mitades tenía
+# la pregunta 3 respondida, y la otra, abierta.
+
+R=prd_con_secciones_repetidas
+repo_base $R no; mkdir -p "$TMP/$R/docs/prd"
+cat > "$TMP/$R/docs/prd/PRD1.md" <<'EOF'
+# PRD 1
+## Qué quiero
+La mitad buena.
+### Criterios
+## Fuera de alcance
+Nada.
+## Qué quiero
+La otra mitad.
+### Criterios
+##   Fuera de alcance
+EOF
+repo_base prd_sin_repetidas no; mkdir -p "$TMP/prd_sin_repetidas/docs/prd"
+cat > "$TMP/prd_sin_repetidas/docs/prd/PRD1.md" <<'EOF'
+# PRD 1
+Así se escribe una sección:
+```markdown
+## Qué quiero
+```
+## Qué quiero
+### Criterios
+### Criterios
+EOF
+S="$(ciclo $R)"; S2="$(ciclo prd_sin_repetidas)"
+igual "$(primera "$S")" "propone docs/prd/PRD1.md" && contiene "$S" "⚠ el PRD repite secciones:" \
+    && contiene "$S" "   ## Qué quiero" && contiene "$S" "   ## Fuera de alcance" && ! contiene "$S" "Criterios" \
+    && igual "$(primera "$S2")" "propone docs/prd/PRD1.md" && ! contiene "$S2" "repite secciones"; caso $? \
+    "un PRD que repite dos «##» se avisa con sus títulos, y uno que no repite, no (el 13, de f659eb4 a a8b8f53)"
 
 echo "▶ la serie termina"
 

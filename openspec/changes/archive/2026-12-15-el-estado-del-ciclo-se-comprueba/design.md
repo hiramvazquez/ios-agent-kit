@@ -16,6 +16,7 @@
 **Goals:**
 - Que la serie siga mientras un cambio espera al owner, y que la primera línea lo diga cuando solo
   queda esperar.
+  - Revocado en parte por D11: mientras uno espera no se empieza otro; proponer y auditar siguen.
 - Que la hora de la bitácora salga del reloj, no de la memoria del agente.
 - Que un PRD contradictorio no llegue a una propuesta.
 
@@ -114,6 +115,65 @@ de `propone`.
 La sección de la bitácora también la toca `lo-que-espera-del-owner-en-un-sitio`, en otra frase. La
 de `propone`, `la-prueba-en-el-telefono-sale-del-cambio`, en otro paso.
 
+### D8. Tras la ronda 1: el que vuelve del owner no quita el turno
+
+Con la decisión 6 puede haber dos cambios empezados, y `ciclo.sh` se quedaba con el primero por
+ruta: el que volvía del owner, que se cerraba llevándose el código sin revisar del otro. Ahora uno
+empezado con todo hecho y alguna tarea del owner, contestada, solo es el en curso si no hay otro, y
+si alguno espera al owner, solo con el árbol limpio: ese código es del que espera, y sale
+`revisa-árbol`. Sin nadie esperando, el código sin commitear se da por suyo, como antes.
+
+- **Descartado:** volver a un solo cambio empezado, que deshace la decisión 6.
+
+### D9. Tras la ronda 2: lo dice una marca commiteada
+
+D8 daba por vuelto del owner a cualquier cambio con todo hecho y alguna tarea del owner contestada,
+y eso no dice si su código está commiteado: con una prueba del owner contestada a mitad de otro
+cambio, los dos lo parecían y se cerraba el primero por ruta. Ahora lo dice `- Espera al owner:
+AAAA-MM-DD`, que `/kit-ciclo` escribe en el commit del código del cambio que espera. `ciclo.sh` la
+lee de `HEAD` y no del disco: escrita y sin commitear, no cuenta. Sustituye a la regla de D8, y lo
+demás de D8 sigue.
+
+- **Descartado:** adivinarlo por las tareas, por las rondas del revisor o por el árbol sucio: nada
+  de eso lo dice.
+- **Límite:** la marca dice que el código se commiteó con ella; nada lo comprueba fichero a fichero.
+
+### D10. Tras la ronda 3: la marca, con todo hecho y las tareas como en HEAD
+
+La marca de D9 no caduca: un cambio que ya esperó la conserva en `HEAD` cuando una falla del owner
+lo reabre con una tarea del agente, y D9 lo daba por vuelto con esa tarea abierta. Ahora vuelve del
+owner solo con todas sus tareas hechas, como en D8. Y la marca cuenta solo si las tareas del agente
+del disco son las de `HEAD`: cerrar la tarea del arreglo sin commitear es trabajo sin commitear.
+Las del owner no se comparan, porque él las contesta en el disco. Lo demás de D9 sigue.
+
+- **Descartado:** revocar la decisión 6, que restaba; el owner la mantiene.
+- **Límite:** un arreglo hecho sin su tarea del agente no invalida la marca.
+
+### D11. Tras la ronda 4: se revoca la decisión 6
+
+D8, D9 y D10 intentaron que `ciclo.sh` supiera de cuál de dos cambios empezados es el código sin
+commitear. Probaron por el orden de ruta, por las tareas y por una marca, y cada ronda del revisor
+encontró un camino que desmentía la regla. La causa es tener dos empezados: el árbol y la marca de
+la rodaja son de uno solo. Ahora, mientras un cambio espera al owner, `ciclo.sh` no da `aplica`
+sobre uno sin empezar, y lo lista en «bloqueados:». Proponer y auditar no tocan el código, y siguen.
+D8, D9 y D10 quedan sin efecto, y su código se quitó.
+
+- **Descartado:** un quinto remiendo, el que proponía la ronda 4.
+- **Límite:** dos cambios empezados a la vez por fuera del ciclo siguen por orden de ruta, como antes
+  de este cambio.
+
+### D12. Tras la ronda 5: un archivado sin commitear también para
+
+El que espera al owner commitea su código antes de archivar. Si una vuelta se corta entre archivar
+y commitear, solo quedan `openspec/changes/archive/` y `openspec/specs/`, y eso queda fuera de lo
+que `revisa-árbol` miraba: acabaría en el commit del siguiente. Ahora `ciclo.sh` los mira también.
+El banco commitea sus archivados, como un proyecto. Hasta ahora los dejaba sueltos, porque nadie
+miraba ahí.
+
+- **Descartado:** mirar todo `openspec/`. Ahí se escriben a diario, sin commitear, la bitácora, las
+  propuestas y las líneas del owner.
+- **Límite:** una spec editada a mano y sin commitear también para la serie, hasta que se commitee.
+
 ## Risks / Trade-offs
 
 - **[Las pruebas del owner escritas a la antigua]** → Con ellas no hay espera: `ciclo.sh` da
@@ -121,10 +181,10 @@ de `propone`, `la-prueba-en-el-telefono-sale-del-cambio`, en otro paso.
 - **[El agente escribe la cabecera a mano igual]** → El aviso de la última entrada lo ve en la
   vuelta siguiente. No lo impide.
 - **[Avisos falsos por la zona horaria]** → Declarado en la spec.
-- **[Dos cambios del mismo PRD a la vez]** → Si el segundo se construye sobre el código del que
-  espera y la prueba falla, el arreglo va en un cambio ligado
-  (`la-prueba-en-el-telefono-sale-del-cambio`). El código del que espera ya está commiteado, así que
-  no se mezcla en el árbol.
+- **[Dos cambios del mismo PRD a la vez]** → Revocado con la decisión 6 (D11): mientras uno espera
+  al owner, no se empieza otro.
+- **[La serie se para mientras el owner no contesta]** → Es el precio de D11. Proponer y auditar
+  siguen, y `espera-owner` dice qué falta.
 
 ## Migration Plan
 

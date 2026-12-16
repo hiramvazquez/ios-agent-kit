@@ -14,7 +14,7 @@ context: |
   y `kit.conf`. Este `openspec/` es el del propio kit — el kit se come su comida.
 
   Reglas de este repo:
-  - Los hooks de Claude Code son los tres de `hooks/hooks.json`; cuántos hay y qué
+  - Los hooks de Claude Code son los cuatro de `hooks/hooks.json`; cuántos hay y qué
     tiene que traer uno nuevo lo fija `docs/PIEZAS.md`, en `inyecta-contexto.sh`.
     La puerta de commit es un hook de git, no de Claude Code.
   - Los límites se declaran, no se disimulan: cada pieza escribe en su cabecera qué

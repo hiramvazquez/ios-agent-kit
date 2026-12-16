@@ -240,6 +240,59 @@ S="$(aprueba $R uno)"; E=$?
     "sin ciclo.md, no lo crea" \
     "fuera de un ciclo no hay bitácora que escribir"
 
+echo "▶ el agente no escribe la aprobación: el hook"
+# Por qué existe: en ValetLavanderia la escribía el agente, y la prosa de `/kit-ciclo` solo vale con
+# `/kit-ciclo` cargado. Cada entrada tiene la forma que da Claude Code 2.1.348 al hook `PreToolUse`.
+guarda() { printf '%s' "$1" | bash "$APR" --guarda 2>"$TMP/.err_guarda"; }
+rechaza() { guarda "$1"; [ $? -eq 2 ] && grep -q '/kit-aprueba' "$TMP/.err_guarda"; }
+deja() { guarda "$1"; [ $? -eq 0 ] && [ ! -s "$TMP/.err_guarda" ]; }
+PG='/r/openspec/changes/pedidos-2d-hojas-y-ofertas-de-hoy/proposal.md'
+L='- Aprobado por el owner: 2026-12-16'
+
+rechaza '{"tool_name":"Edit","cwd":"/r","tool_input":{"file_path":"'"$PG"'","old_string":"## Why","new_string":"## Why\n'"$L"'"}}'; caso $? \
+    "rechaza un Edit que añade la línea al proposal.md, y el motivo nombra /kit-aprueba"
+rechaza '{"tool_name":"Write","cwd":"/r","tool_input":{"file_path":"openspec/changes/nuevo/proposal.md","content":"# P\n\n'"$L"'\n"}}'; caso $? \
+    "rechaza un Write de un proposal.md que trae la línea"
+rechaza '{"tool_name":"MultiEdit","cwd":"/r","tool_input":{"file_path":"'"$PG"'","edits":[{"old_string":"a","new_string":"b"},{"old_string":"c","new_string":"c\n'"$L"'"}]}}'; caso $? \
+    "rechaza un MultiEdit que la añade"
+rechaza '{"tool_name":"Skill","tool_input":{"skill":"ios-agent-kit:kit-aprueba","args":"pedidos-2d"}}'; caso $? \
+    "rechaza que el modelo lance /kit-aprueba, también cuando el owner lo nombra"
+rechaza '{"tool_name":"Bash","tool_input":{"command":"bash \"/x/scripts/aprueba.sh\" pedidos-2d"}}'; caso $? \
+    "rechaza un Bash que ejecuta aprueba.sh"
+rechaza '{"tool_name":"Bash","tool_input":{"command":"printf -- \"'"$L"'\\n\" >> '"$PG"'"}}'; caso $? \
+    "rechaza un Bash que lleva la línea con fecha"
+deja '{"tool_name":"Edit","cwd":"/r","tool_input":{"file_path":"'"$PG"'","old_string":"'"$L"'\nx","new_string":"'"$L"'\ny"}}'; caso $? \
+    "deja pasar un Edit de un acuerdo aprobado que conserva su línea"
+deja '{"tool_name":"Edit","cwd":"/r","tool_input":{"file_path":"/r/openspec/changes/archive/2026-12-16-x/proposal.md","old_string":"a","new_string":"'"$L"'"}}'; caso $? \
+    "deja pasar un proposal.md archivado"
+deja '{"tool_name":"Skill","tool_input":{"skill":"ios-agent-kit:kit-ciclo"}}'; caso $? \
+    "deja pasar otra skill"
+deja '{"tool_name":"Bash","tool_input":{"command":"bash -n scripts/aprueba.sh"}}' \
+    && deja '{"tool_name":"Bash","tool_input":{"command":"cat scripts/aprueba.sh"}}'; caso $? \
+    "deja pasar un Bash que solo lee aprueba.sh (bash -n, cat)"
+rechaza '{"tool_name":"Bash","tool_input":{"command":"bash -x scripts/aprueba.sh pedidos-2d"}}' \
+    && rechaza '{"tool_name":"Bash","tool_input":{"command":"bash -- scripts/aprueba.sh pedidos-2d"}}'; caso $? \
+    "rechaza ejecutar aprueba.sh con una opción delante que no sea -n (bash -x, bash --)"
+deja '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"fix(aprueba.sh): comprueba la escritura\""}}' \
+    && deja '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"$(cat <<'"'"'EOF'"'"'\nfix: la escribe `aprueba.sh`, que lo dice\n\nscripts/aprueba.sh: comprueba\nEOF\n)\""}}' \
+    && deja '{"tool_name":"Bash","tool_input":{"command":"cat > notas.md <<'"'"'EOF'"'"'\n`aprueba.sh --guarda` rechaza\nEOF"}}'; caso $? \
+    "deja pasar un commit o unas notas que solo citan aprueba.sh: (aprueba.sh), \`aprueba.sh\`, aprueba.sh:"
+rechaza '{"tool_name":"Bash","tool_input":{"command":"cd /r && \"${CLAUDE_PLUGIN_ROOT}/scripts/aprueba.sh\" x"}}' \
+    && rechaza '{"tool_name":"Bash","tool_input":{"command":"scripts/aprueba.sh>/dev/null"}}'; caso $? \
+    "rechaza aprueba.sh al principio de una orden, sin bash (tras &&, o pegado a una redirección)"
+rechaza '{"tool_name":"Bash","tool_input":{"command":"x=$(scripts/aprueba.sh x)"}}'; caso $? \
+    "rechaza aprueba.sh dentro de \$(…)"
+rechaza '{"tool_name":"Bash","tool_input":{"command":"source scripts/aprueba.sh x"}}' \
+    && rechaza '{"tool_name":"Bash","tool_input":{"command":". scripts/aprueba.sh x"}}' \
+    && rechaza '{"tool_name":"Bash","tool_input":{"command":"exec scripts/aprueba.sh x"}}'; caso $? \
+    "rechaza aprueba.sh tras source, . o exec"
+deja '{"tool_name":"Bash","tool_input":{"command":"cat scripts/ciclo.sh scripts/aprueba.sh"}}' \
+    && deja '{"tool_name":"Bash","tool_input":{"command":"git add scripts/verifica-ciclo.sh scripts/aprueba.sh"}}' \
+    && deja '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"publish aprueba.sh\""}}'; caso $? \
+    "deja pasar órdenes sobre varios scripts con aprueba.sh: en ciclo.sh o publish, sh no es la orden"
+deja '' && deja 'aprueba, pero no es JSON'; caso $? \
+    "sin JSON, o con uno que no se lee, deja pasar"
+
 echo "▶ un cambio en curso cada vez"
 
 repo_base a_medias no; prd a_medias PRD1; prd a_medias PRD2

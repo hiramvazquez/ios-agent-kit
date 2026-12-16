@@ -79,8 +79,9 @@
 # LÍMITES DECLARADOS:
 #   - Carga `kit.conf` para leer `PRDS`, y cargarlo ejecuta código del repositorio.
 #   - Todo `.md` de `PRDS` es un PRD, y solo su primer nivel: un `README.md` ahí cuenta como uno.
-#   - Las marcas son texto: nada técnico impide escribir la de aprobación sin el owner, ni la de
-#     auditado sin auditar, y una marca con otro formato no se lee. Una `- Auditado:` cuyos altos
+#   - Las marcas son texto. La de aprobación, al agente se la impide el hook de `aprueba.sh --guarda`
+#     solo en lo que ve el texto de cada llamada; la de auditado sin auditar no la impide nada
+#     técnico, y una marca con otro formato no se lee. Una `- Auditado:` cuyos altos
 #     no se leen cuenta como con altos: que la mire el owner.
 #   - `audita` y `espera-auditoría` separan los PRDs con espacios: un PRD con espacios en el
 #     nombre no se distingue.

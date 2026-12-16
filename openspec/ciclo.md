@@ -59,3 +59,6 @@
 - resultado: archivado
 - rondas: revisor 1 (AMBER, de prosa: el README seguía diciendo que toda regla de `kotlin-compose` lleva su enlace; arreglado sin otra ronda, con las citas fechadas en el commit `0c4aac0` de ValetLavanderia) · juez 0 (el acuerdo no lo pide: no toca `scripts/`)
 - nota: errata del delta `preparacion-del-proyecto` completada por decisión del owner; `--cierra` declaró 22 líneas de prosa; con F archivado, los seis trozos de `openspec/prd/auditoria.md` están resueltos y lo que queda es la release 2.8.0
+
+## 2026-12-16 09:57 · aprueba · sin PRD → openspec/changes/un-hook-guarda-la-aprobacion
+- resultado: aprobado por el owner con /kit-aprueba

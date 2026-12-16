@@ -916,7 +916,7 @@ _importa() {
 }
 
 # lee_entrada_hook — deja en ENTRADA el JSON que Claude Code da a un hook por stdin, o vacío. La usan
-# los dos scripts de hook, `inyecta-contexto.sh` y `reglas.sh --al-escribir`.
+# los tres scripts de hook, `inyecta-contexto.sh`, `reglas.sh --al-escribir` y `aprueba.sh --guarda`.
 #
 # CON TOPE DE TIEMPO: `[ -t 0 ]` solo reconoce el caso terminal, y con un stdin que nunca cierra,
 # esperar EOF es colgar la sesión. `read -t 1 -d ''` devuelve en cuanto llega EOF y corta al segundo

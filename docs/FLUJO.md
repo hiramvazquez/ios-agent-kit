@@ -415,6 +415,7 @@ lo que pasó en cada paso.
 |---|---|---|
 | `UserPromptSubmit` | cada turno | reinyecta el acuerdo y las tareas pendientes |
 | `SessionStart(compact)` | tras compactar | lo mismo — es justo cuando se pierden las reglas |
+| `PreToolUse` | antes de cada `Edit`, `Write`, `MultiEdit`, `Bash` o `Skill` | rechaza que el agente escriba la aprobación del owner o lance `/kit-aprueba`, y le dice que la escribe el owner. Lo demás pasa sin decir nada |
 | `PostToolUse` | tras cada `Edit`, `Write` o `MultiEdit` | pasa las reglas de `kit.conf` al fichero escrito y, si rompe una, se lo dice al agente en ese turno. Avisa, no deshace |
 | `pre-commit` de git | en cada `git commit` | lo bloquea sin firma válida. No es de Claude Code: lo instala `/kit-verifica` en `.git/hooks/` |
 

@@ -15,6 +15,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 CIC="${CICLO_BAJO_PRUEBA:-$DIR/ciclo.sh}"
 [ -f "$CIC" ] || { echo "no encuentro ciclo.sh en $CIC"; exit 2; }
+APR="$(dirname "$CIC")/aprueba.sh"
 
 # --- montaje ------------------------------------------------------------------------------
 
@@ -108,6 +109,8 @@ resuelto_con_rondas() {
 
 ciclo() { ( cd "$TMP/$1" && bash "$CIC" 2>&1 ); }
 entrada() { ( cd "$TMP/$1" && shift && bash "$CIC" --entrada "$@" 2>&1 ); }
+aprueba() { ( cd "$TMP/$1" && shift && bash "$APR" "$@" 2>&1 ); }
+huella() { cat "$TMP/$1"/openspec/changes/*/proposal.md 2>/dev/null | shasum; }
 primera() { printf '%s\n' "$1" | head -1; }
 igual() { [ "$1" = "$2" ]; }
 
@@ -154,6 +157,88 @@ cambio uno_aprobado uno PRD1 no 0; cambio uno_aprobado dos PRD2 si 0
 S="$(ciclo uno_aprobado)"
 igual "$(primera "$S")" "aplica openspec/changes/dos"; caso $? \
     "con uno aprobado, se aplica ese, aunque otro anterior espere"
+
+echo "▶ la aprobación la escribe /kit-aprueba"
+# Por qué existe: en ValetLavanderia, medido el 2026-12-09, 53 de 58 aprobaciones las escribió el agente, y 12
+# salieron de frases que no nombraban el cambio («aprobado, continua»). `aprueba.sh` lo hace el owner.
+HOY0="$(date '+%Y-%m-%d')"
+linea_hoy() { [ "$1" = "- Aprobado por el owner: $HOY0 · /kit-aprueba" ] \
+              || [ "$1" = "- Aprobado por el owner: $(date '+%Y-%m-%d') · /kit-aprueba" ]; }
+
+R=aprueba_sin_argumentos
+repo_base $R no; prd $R PRD1; cambio $R uno PRD1 no 0
+H="$(huella $R)"; S="$(aprueba $R)"; E=$?
+[ "$E" -ne 0 ] && contiene "$S" "openspec/changes/uno" && [ "$H" = "$(huella $R)" ] \
+    && igual "$(primera "$(ciclo $R)")" "espera-aprobación"; caso $? \
+    "sin argumentos no escribe nada y lista los que esperan" \
+    "«escribelo tu y continua» (sexta-1): una aprobación sin cambio nombrado"
+
+R=aprueba_uno_que_no_existe
+repo_base $R no; prd $R PRD1; cambio $R pedidos-2c-listas PRD1 no 0
+H="$(huella $R)"; S="$(aprueba $R pedidos-2c pedidos-9)"; E=$?
+[ "$E" -ne 0 ] && contiene "$S" "«pedidos-9»" && [ "$H" = "$(huella $R)" ]; caso $? \
+    "un cambio que no existe no deja aprobado a ninguno de los nombrados" \
+    "una errata dejaba aprobado a medias el conjunto que el owner nombró"
+
+R=aprueba_ya_aprobado
+repo_base $R no; prd $R PRD1; cambio $R dos PRD1 si 0
+H="$(huella $R)"; S="$(aprueba $R dos)"; E=$?
+[ "$E" -eq 0 ] && [ "$H" = "$(huella $R)" ] && contiene "$S" "desde el 2026-11-26"; caso $? \
+    "un cambio ya aprobado no se reescribe" \
+    "repetir la aprobación duplicaba la línea"
+
+R=aprueba_archivado
+repo_base $R no; prd $R PRD1; cambio $R viejo PRD1 no 0; archiva $R viejo; cambio $R uno PRD1 no 0
+H="$(huella $R)"; S="$(aprueba $R uno viejo)"; E=$?
+[ "$E" -ne 0 ] && contiene "$S" "«viejo» — está archivado" && [ "$H" = "$(huella $R)" ] \
+    && ! grep -q 'Aprobado' "$TMP/$R"/openspec/changes/archive/*-viejo/proposal.md; caso $? \
+    "un cambio archivado no se aprueba" \
+    "un nombre archivado se trataba como nuevo"
+
+R=aprueba_prefijo_ambiguo
+repo_base $R no; prd $R PRD1; cambio $R pedidos-2-hojas PRD1 no 0; cambio $R pedidos-2-bis-ofertas PRD1 no 0
+H="$(huella $R)"; S="$(aprueba $R pedidos-2)"; E=$?
+[ "$E" -ne 0 ] && contiene "$S" "pedidos-2-hojas" && contiene "$S" "pedidos-2-bis-ofertas" \
+    && [ "$H" = "$(huella $R)" ]; caso $? \
+    "un prefijo con dos candidatos no aprueba ninguno" \
+    "un nombre corto se resolvía al primero que casara"
+
+# Uno de los dos sin salto de línea final: la línea tiene que ir en una propia.
+R=aprueba_varios
+repo_base $R no; prd $R PRD1; cambio $R pedidos-2c-listas PRD1 no 0; cambio $R pedidos-2d-hojas PRD1 no 0
+F="$TMP/$R/openspec/changes/pedidos-2d-hojas/proposal.md"; printf '%s' "$(cat "$F")" > "$F"
+S="$(aprueba $R pedidos-2c openspec/changes/pedidos-2d-hojas/)"; E=$?
+F2="$TMP/$R/openspec/changes/pedidos-2c-listas/proposal.md"
+[ "$E" -eq 0 ] && linea_hoy "$(tail -1 "$F")" && linea_hoy "$(tail -1 "$F2")" \
+    && igual "$(tail -2 "$F" | head -1)" "- PRD: docs/prd/PRD1.md" \
+    && igual "$(primera "$(ciclo $R)")" "aplica openspec/changes/pedidos-2c-listas"; caso $? \
+    "varios a la vez: cada uno gana su línea, en una línea propia, y ciclo.sh da aplica" \
+    "la aprobación la escribía el agente, cada vez de una forma"
+
+R=aprueba_con_bitacora
+repo_base $R no; prd $R PRD1; prd $R PRD2
+cambio $R a PRD1 no 0; cambio $R b PRD1 no 0; cambio $R c PRD2 no 0
+mkdir -p "$TMP/$R/openspec/changes/suelto"; printf '# P\n' > "$TMP/$R/openspec/changes/suelto/proposal.md"
+bitacora $R "## 2026-12-02 10:00 · propone · docs/prd/PRD1.md"
+S="$(aprueba $R a b c suelto)"; E=$?
+B="$(cat "$TMP/$R/openspec/ciclo.md")"
+[ "$E" -eq 0 ] && contiene "$B" "## 2026-12-02 10:00 · propone · docs/prd/PRD1.md" \
+    && [ "$(grep -c ' · aprueba · ' "$TMP/$R/openspec/ciclo.md")" -eq 3 ] \
+    && contiene "$B" " · aprueba · docs/prd/PRD1.md → openspec/changes/a, openspec/changes/b" \
+    && contiene "$B" " · aprueba · docs/prd/PRD2.md → openspec/changes/c" \
+    && contiene "$B" " · aprueba · sin PRD → openspec/changes/suelto" \
+    && [ "$(grep -c '^- resultado: aprobado por el owner con /kit-aprueba$' "$TMP/$R/openspec/ciclo.md")" -eq 3 ] \
+    && ! contiene "$(ciclo $R)" "⚠"; caso $? \
+    "con ciclo.md, una entrada aprueba por PRD" \
+    "la bitácora inventaba acciones para aprobar: «acuerdo» (7) y «aprueba» (2), sin hora"
+
+R=aprueba_sin_bitacora
+repo_base $R no; prd $R PRD1; cambio $R uno PRD1 no 0
+S="$(aprueba $R uno)"; E=$?
+[ "$E" -eq 0 ] && linea_hoy "$(tail -1 "$TMP/$R/openspec/changes/uno/proposal.md")" \
+    && [ ! -e "$TMP/$R/openspec/ciclo.md" ]; caso $? \
+    "sin ciclo.md, no lo crea" \
+    "fuera de un ciclo no hay bitácora que escribir"
 
 echo "▶ un cambio en curso cada vez"
 

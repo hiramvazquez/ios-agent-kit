@@ -113,9 +113,9 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$DIR/lib-kit.sh"
 
-# Las acciones de la bitácora, en un sitio: las de la primera línea. Las leen `--entrada` y el
-# aviso de la última entrada.
-ACCIONES=(propone revisa-árbol cierra-auditoría audita espera-auditoría espera-aprobación espera-owner aplica terminado)
+# Las acciones de la bitácora, en un sitio: las de la primera línea, y `aprueba`, que la escribe
+# `aprueba.sh`. Las leen `--entrada` y el aviso de la última entrada.
+ACCIONES=(propone revisa-árbol cierra-auditoría audita espera-auditoría espera-aprobación espera-owner aplica terminado aprueba)
 es_accion() { local a; for a in "${ACCIONES[@]}"; do [ "$a" = "$1" ] && return 0; done; return 1; }
 
 # La cabecera de una entrada, con la hora del reloj al escribirla y no la que recuerde el agente.
@@ -155,18 +155,6 @@ fi
 
 T=$'\t'
 
-# Una ruta escrita a mano en una marca, como la compara el ciclo: sin espacios, comillas ni
-# acentos graves alrededor, sin `./` delante, y la de dentro si es un enlace markdown.
-limpia_ruta() {
-    sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^\[[^]]*\]\(([^)]*)\)\$/\1/
-            s/^[\`\"']+//; s/[\`\"']+\$//; s|^\./||"
-}
-# De qué PRD es un cambio: su primera línea `- PRD:`.
-prd_de() {
-    [ -f "$1/proposal.md" ] || return 0
-    sed -nE 's/^- PRD:[[:space:]]*//p' "$1/proposal.md" | head -1 | limpia_ruta
-}
-aprobado() { grep -qE '^- Aprobado por el owner: [0-9]{4}-[0-9]{2}-[0-9]{2}' "$1/proposal.md" 2>/dev/null; }
 # La escribe `/kit-ciclo` al empezar a aplicar, antes de tocar nada: un paso cortado antes de
 # cerrar la primera tarea sigue siendo de este cambio.
 empezado() { grep -qE '^- En curso: [0-9]{4}-[0-9]{2}-[0-9]{2}' "$(fichero_rondas "$1")" 2>/dev/null; }

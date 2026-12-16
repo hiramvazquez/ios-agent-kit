@@ -80,13 +80,6 @@ marca_aqui() {
     return 0
 }
 
-# anota <fichero> <línea> — añade la línea al acuerdo, en una línea propia aunque el fichero no
-# acabe en salto de línea.
-anota() {
-    [ -s "$1" ] && [ -n "$(tail -c1 "$1")" ] && echo >> "$1"
-    printf '%s\n' "$2" >> "$1"
-}
-
 # comprueba_informe <normas> — el informe del revisor de `INFORME` responde de cada norma de la
 # lista que da `normas_del_proyecto`: una línea `<número> · cumple|incumple|no aplica`, con
 # `fichero:línea` en cada `incumple`, ningún `incumple` con GREEN, y un `VERDICT:` que es el del

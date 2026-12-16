@@ -364,9 +364,10 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
 1. **Fase 1, propuestas.** Primero propone todos los PRDs pendientes, por orden de nombre, y
    para con `espera-aprobación`. Un PRD que repite un título `#` o `##` no se propone: el ciclo te
    enseña los títulos repetidos y para hasta que lo arregles.
-2. **Tu parte.** Repasa cada propuesta como en el paso 2, y apruébala con
-   `- Aprobado por el owner: AAAA-MM-DD` en su `proposal.md`, o pídeselo en el chat nombrando
-   los cambios. El ciclo no aprueba nada solo.
+2. **Tu parte.** Repasa cada propuesta como en el paso 2, y apruébala tecleando
+   `/kit-aprueba <cambio>…`, que escribe la línea y su entrada en la bitácora, o escribiendo tú
+   `- Aprobado por el owner: AAAA-MM-DD` al final de su `proposal.md`. El agente no la escribe,
+   aunque se lo pidas: te dirá que teclees el comando. El ciclo no aprueba nada solo.
 3. **Fase 2, de uno en uno.** Aplica los aprobados con el flujo de siempre: verificar, revisar
    con presupuesto, juez si está indicado, archivar y commit por la puerta. Al empezar uno, el
    ciclo escribe `- En curso:` en su acuerdo, y mientras no esté archivado ni aparcado no empieza

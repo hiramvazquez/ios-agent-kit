@@ -122,7 +122,7 @@ cada sesión; y la doc de `ARQUITECTURA`, con más de 50 KB, porque deja de cabe
 | `agents/auditor.md` | auditor del repositorio entero |
 | `skills/swift-swiftui/` | reglas de Swift/SwiftUI, adaptadas de [SwiftAgents](https://github.com/twostraws/SwiftAgents) de Paul Hudson, con las que exigen iOS 26 marcadas aparte, y una que no sale de él: el `accessibilityIdentifier` en lo que toca un test de interfaz |
 | `skills/kotlin-compose/` | reglas de Kotlin, KMP y Compose Multiplatform, resumidas de las guías oficiales y cada una con su enlace, el `testTag` en lo que toca un test de interfaz incluido, con las que dependen de Android marcadas aparte; y dos del kit, que citan el fallo real del que salen |
-| `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-audita`, `/kit-estado`, `/kit-ciclo` |
+| `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-audita`, `/kit-estado`, `/kit-ciclo`, `/kit-aprueba` |
 | `hooks/hooks.json` | tres hooks: el que inyecta el acuerdo en cada turno, el que lo reinyecta tras compactar y el que pasa las reglas de `kit.conf` a cada fichero que se escribe. La puerta de commit no es un hook de Claude Code: es un hook `pre-commit` de git que instala `/kit-verifica` |
 | `scripts/` | lo que ejecutan los hooks y los comandos, dos libs compartidas, y los bancos de pruebas `verifica-*.sh` |
 

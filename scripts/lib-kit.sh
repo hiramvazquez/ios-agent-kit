@@ -116,6 +116,27 @@ rondas_del_tipo() {
         }' "$DIR/../docs/FLUJO.md" 2>/dev/null
 }
 
+# anota <fichero> <línea> — añade la línea al acuerdo, en una línea propia aunque el fichero no
+# acabe en salto de línea.
+anota() {
+    [ -s "$1" ] && [ -n "$(tail -c1 "$1")" ] && echo >> "$1"
+    printf '%s\n' "$2" >> "$1"
+}
+
+# El PRD y la aprobación de un cambio, como los leen `ciclo.sh` y `aprueba.sh`.
+# Una ruta escrita a mano en una marca, como la compara el ciclo: sin espacios, comillas ni
+# acentos graves alrededor, sin `./` delante, y la de dentro si es un enlace markdown.
+limpia_ruta() {
+    sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^\[[^]]*\]\(([^)]*)\)\$/\1/
+            s/^[\`\"']+//; s/[\`\"']+\$//; s|^\./||"
+}
+# De qué PRD es un cambio: su primera línea `- PRD:`.
+prd_de() {
+    [ -f "$1/proposal.md" ] || return 0
+    sed -nE 's/^- PRD:[[:space:]]*//p' "$1/proposal.md" | head -1 | limpia_ruta
+}
+aprobado() { grep -qE '^- Aprobado por el owner: [0-9]{4}-[0-9]{2}-[0-9]{2}' "$1/proposal.md" 2>/dev/null; }
+
 # fichero_rondas <cambio> — imprime dónde van las líneas de ronda: `tasks.md`, o su
 # `proposal.md` si el cambio no lleva lista. Es la regla que ya tenía el juez.
 fichero_rondas() {

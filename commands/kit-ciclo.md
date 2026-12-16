@@ -15,9 +15,11 @@ así que da igual que el contexto se compacte o que la sesión sea nueva.
 ## Lo que el ciclo no hace nunca
 
 - **Escribir la línea de aprobación** (`- Aprobado por el owner: AAAA-MM-DD`). La escribe el owner,
-  o tú solo cuando él te lo pide en el chat nombrando los cambios. Sin esa línea no se aplica nada.
-  Lo mismo con la de una auditoría vista (`- Auditoría vista por el owner: AAAA-MM-DD`), nombrando
-  los PRDs.
+  a mano o tecleando `/kit-aprueba <cambio>…`, y tú nunca, ni aunque te lo pida nombrando los
+  cambios: dile que teclee `/kit-aprueba` con ellos. Tampoco invoques tú `/kit-aprueba`, aunque te
+  lo pida: lo teclea él. Sin esa línea no se aplica nada.
+- **Escribir la de una auditoría vista** (`- Auditoría vista por el owner: AAAA-MM-DD`). La escribe
+  el owner, o tú solo cuando él te lo pide en el chat nombrando los PRDs.
 - **Empujar, sacar versión ni abrir una PR.** Commitea por la puerta y para ahí.
 - **Llevar dos cambios a la vez.** Si `ciclo.sh` da un cambio en curso, es ese.
 - **Saltarse una de las paradas** de abajo. Una parada no detiene la serie: aparca ese cambio y
@@ -101,8 +103,9 @@ informe se perdió y que `/kit-audita` lo vuelve a sacar— y di cómo se sigue:
 estén arreglados. No hay nada más que hacer sin el owner; si estás en
 `/loop`, deja de programar vueltas.
 
-**`espera-aprobación`.** Enseña la lista que da `ciclo.sh` y di cómo se aprueba: la línea
-`- Aprobado por el owner: AAAA-MM-DD` en el `proposal.md` de cada cambio. No hay nada más que
+**`espera-aprobación`.** Enseña la lista que da `ciclo.sh` y di cómo se aprueba: tecleando
+`/kit-aprueba <cambio>…` con los que apruebe, o escribiendo él la línea
+`- Aprobado por el owner: AAAA-MM-DD` al final del `proposal.md` de cada uno. No hay nada más que
 hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 
 **`espera-owner <cambio>…`.** A esos cambios solo les quedan pruebas o tareas del owner, y no hay
@@ -191,7 +194,7 @@ Nunca reescribas las anteriores.
 
 ```markdown
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
-- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
+- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```
@@ -199,7 +202,8 @@ Nunca reescribas las anteriores.
 La cabecera no la escribas tú: es la salida de
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/ciclo.sh" --entrada <acción> "<prd> → <cambio>"`, pedida justo
 antes de añadir la entrada, que lleva así la hora del reloj y una acción del ciclo. Si `ciclo.sh`
-avisa de la última entrada, no la reescribas: la siguiente ya sale bien.
+avisa de la última entrada, no la reescribas: la siguiente ya sale bien. La entrada `aprueba`
+no la escribes tú: la deja `/kit-aprueba`, una por PRD, cuando el owner aprueba.
 
 En `audita`, la cabecera lleva los PRDs y ningún cambio. La nota dice la ronda de cada PRD, con
 `con tope` si lo lleva, los arreglos que se proponen, cada uno con el `fichero:línea` de su

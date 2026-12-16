@@ -1,0 +1,50 @@
+# <Qué resuelve este PRD, en pocas palabras>
+
+<!-- Cópialo a la carpeta de PRDs (`PRDS` en kit.conf) con un nombre que ordene, como
+     `11-ticket.md`: `/kit-ciclo` los resuelve por orden de nombre. Las dos marcas de abajo van
+     cada una en su línea y sin negrita, que es como las lee el ciclo.
+     `Depende de:` solo si este PRD no puede aplicarse antes que otro; si no, bórrala.
+     `Pantallas:` las pantallas que construye o cambia, separadas por comas, o `Pantallas: ninguna`.
+     Con `DESIGN_SYSTEM` en kit.conf, un PRD sin ella no se propone. -->
+Depende de: docs/prd/<otro PRD>.md
+Pantallas: Ticket
+
+## Por qué
+
+<El problema, con lo que pasó para saber que lo es.>
+
+## Qué quiero
+
+<Lo que tiene que hacer, contado desde quien lo usa.>
+
+## Las maquetas
+
+Una línea por pantalla y estado, con la ruta del PNG desde la raíz del repositorio; en
+`docs/prd/maquetas/` no ensucian el árbol para el ciclo. Los cinco estados son obligatorios: `con
+datos`, `vacío`, `cargando`, `error` y `teclado`. Si uno no aplica, la línea dice por qué en lugar
+de la ruta, y `con datos` lleva siempre la suya. Otro estado (`buscando`, `guardado`) se añade con
+su ruta. Sin todo esto el PRD no se propone: el ciclo dice qué falta.
+
+- Maqueta: Ticket · con datos · docs/prd/maquetas/Ticket.png
+- Maqueta: Ticket · vacío · docs/prd/maquetas/TicketVacio.png
+- Maqueta: Ticket · cargando · docs/prd/maquetas/TicketCargando.png
+- Maqueta: Ticket · error · docs/prd/maquetas/TicketError.png
+- Maqueta: Ticket · teclado · no aplica: no tiene campos de texto
+
+## Fuera de alcance
+
+- <Lo que no entra, aunque esté cerca.>
+
+## Criterios de aceptación que espero ver
+
+- <Algo que se pueda comprobar al terminar, no «que vaya más fluido».>
+
+## Cómo
+
+<Lo que ya se sepa de cómo hacerlo. Si no se sabe, esta sección sobra.>
+
+<!-- El PRD del design system es este mismo, con dos diferencias. `DESIGN_SYSTEM` en kit.conf lo
+     nombra, y entonces todo PRD lleva `Pantallas:` y ninguna pantalla se aplica antes que él. Y cita
+     al menos una maqueta que exista, la de la que salen sus colores, tipografía, formas y medidas,
+     con una línea como las de arriba: `- Maqueta: Componentes · con datos · <ruta del PNG>`. Sin
+     ella no se propone: no hay «valores neutros a la espera de la maqueta». -->

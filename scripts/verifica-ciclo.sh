@@ -107,6 +107,31 @@ resuelto_con_rondas() {
     return 0
 }
 
+# design_system <repo> <ruta>… — `DESIGN_SYSTEM` en `kit.conf`, y un `docs/DESIGN-SYSTEM.md` si es esa
+# ruta; los dos commiteados, porque sin commitear ensuciarían el árbol.
+design_system() {
+    local r="$1"; shift
+    printf 'DESIGN_SYSTEM="%s"\nverificaciones() { :; }\n' "$*" > "$TMP/$r/kit.conf"
+    git -C "$TMP/$r" add kit.conf
+    case " $* " in *" docs/DESIGN-SYSTEM.md "*)
+        printf '# DS\n' > "$TMP/$r/docs/DESIGN-SYSTEM.md"; git -C "$TMP/$r" add docs/DESIGN-SYSTEM.md ;; esac
+    git -C "$TMP/$r" commit -qm conf
+}
+# pantallas <repo> <prd> <pantallas> — su línea `Pantallas:`
+pantallas() { printf 'Pantallas: %s\n' "$3" >> "$TMP/$1/docs/prd/$2.md"; }
+# maqueta <repo> <prd> <pantalla> <estado> [valor] — una línea `- Maqueta:`; sin valor, con un PNG
+# vacío en `docs/prd/maquetas/`, que no ensucia el árbol
+maqueta() {
+    local v="${5:-}"
+    if [ -z "$v" ]; then
+        v="docs/prd/maquetas/$3-${4// /-}.png"
+        mkdir -p "$TMP/$1/docs/prd/maquetas"; : > "$TMP/$1/$v"
+    fi
+    printf -- '- Maqueta: %s · %s · %s\n' "$3" "$4" "$v" >> "$TMP/$1/docs/prd/$2.md"
+}
+# cinco <repo> <prd> <pantalla> — los cinco estados de la pantalla, cada uno con su PNG
+cinco() { local e; for e in "con datos" vacío cargando error teclado; do maqueta "$1" "$2" "$3" "$e"; done; }
+
 ciclo() { ( cd "$TMP/$1" && bash "$CIC" 2>&1 ); }
 entrada() { ( cd "$TMP/$1" && shift && bash "$CIC" --entrada "$@" 2>&1 ); }
 aprueba() { ( cd "$TMP/$1" && shift && bash "$APR" "$@" 2>&1 ); }
@@ -612,6 +637,202 @@ igual "$(primera "$S")" "propone docs/prd/PRD1.md" && contiene "$S" "⚠ el PRD 
     && contiene "$S" "   ## Qué quiero" && contiene "$S" "   ## Fuera de alcance" && ! contiene "$S" "Criterios" \
     && igual "$(primera "$S2")" "propone docs/prd/PRD1.md" && ! contiene "$S2" "repite secciones"; caso $? \
     "un PRD que repite dos «##» se avisa con sus títulos, y uno que no repite, no (el 13, de f659eb4 a a8b8f53)"
+
+echo "▶ un PRD con pantallas trae su maqueta"
+# Por qué existe: en ValetLavanderia la interfaz se construyó antes que su maqueta. Las nueve pantallas
+# se rehicieron en ds-5 cuando llegó (6 rondas del revisor), y cada estado que no estaba dibujado
+# —teclado, cargando, vacío— costó una corrección después de probar en el iPhone.
+
+# El teclado abierto del pedido llegó con la pantalla ya construida, y de ahí salió el trozo 4 de pedidos-2b.
+R=maqueta_falta_un_estado
+repo_base $R no; prd $R PRD1; design_system $R docs/DESIGN-SYSTEM.md; pantallas $R PRD1 Pedido
+for e in "con datos" cargando error teclado; do maqueta $R PRD1 Pedido "$e"; done
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-maqueta docs/prd/PRD1.md" && contiene "$S" "esperan maqueta:" \
+    && contiene "$S" "docs/prd/PRD1.md — Pedido · vacío: sin línea"; caso $? \
+    "a una pantalla le falta un estado: espera su maqueta y dice cuál (el teclado del pedido, pedidos-2b)"
+
+# La otra mitad del anterior: con cada estado dibujado, o con un motivo, se propone. Con `vacio` sin
+# tilde y la línea con guion delante, como `Depende de:`.
+R=maqueta_completa
+repo_base $R no; prd $R PRD1; design_system $R docs/DESIGN-SYSTEM.md
+printf -- '- Pantallas: Pedido\n' >> "$TMP/$R/docs/prd/PRD1.md"
+maqueta $R PRD1 Pedido "con datos"; maqueta $R PRD1 Pedido vacio; maqueta $R PRD1 Pedido teclado
+maqueta $R PRD1 Pedido cargando "no aplica: lee de memoria, no espera a la red"
+maqueta $R PRD1 Pedido error "no aplica: no llama a nada que falle"
+S="$(ciclo $R)"
+igual "$(primera "$S")" "propone docs/prd/PRD1.md" && ! contiene "$S" "esperan maqueta"; caso $? \
+    "con cada estado en disco, o «no aplica» con motivo, se propone (la otra mitad de pedidos-2b)"
+
+# En el PRD 10, `referencias/maquetas/PedidoBuscando.png` no existe ni desde la raíz ni desde
+# `docs/prd/`: está en `siguientes/referencias/`. Y el HTML del lienzo no es la maqueta.
+R=maqueta_ruta_que_no_esta
+repo_base $R no; prd $R PRD1; design_system $R docs/DESIGN-SYSTEM.md; pantallas $R PRD1 Pedido
+maqueta $R PRD1 Pedido "con datos" referencias/maquetas/PedidoBuscando.png
+mkdir -p "$TMP/$R/docs/prd/maquetas"; : > "$TMP/$R/docs/prd/maquetas/Pedido.dc.html"
+maqueta $R PRD1 Pedido vacío docs/prd/maquetas/Pedido.dc.html
+for e in cargando error teclado; do maqueta $R PRD1 Pedido "$e"; done
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-maqueta docs/prd/PRD1.md" \
+    && contiene "$S" "Pedido · con datos: referencias/maquetas/PedidoBuscando.png no está" \
+    && contiene "$S" "Pedido · vacío: docs/prd/maquetas/Pedido.dc.html no es un .png"; caso $? \
+    "una maqueta citada que no está en disco, o que no es un PNG, cuenta como que falta (PedidoBuscando.png, PRD 10)"
+
+# Sin fallo propio: cierra la salida que abre el caso de arriba. `con datos` es de donde sale el
+# aspecto, un «no aplica» sin motivo no dice qué se decidió, y un estado de más lleva su ruta.
+R=maqueta_no_aplica_que_no_vale
+repo_base $R no; prd $R PRD1; design_system $R docs/DESIGN-SYSTEM.md; pantallas $R PRD1 Pedido
+maqueta $R PRD1 Pedido "con datos" "no aplica: es una lista"
+maqueta $R PRD1 Pedido vacío; maqueta $R PRD1 Pedido cargando; maqueta $R PRD1 Pedido teclado
+maqueta $R PRD1 Pedido error "no aplica:"
+maqueta $R PRD1 Pedido buscando "no aplica: no se busca"
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-maqueta docs/prd/PRD1.md" \
+    && contiene "$S" "Pedido · con datos: no admite «no aplica»" \
+    && contiene "$S" "Pedido · error: «no aplica» sin motivo" \
+    && contiene "$S" "Pedido · buscando: solo los cinco estados admiten «no aplica»"; caso $? \
+    "«con datos» no admite «no aplica», ni un estado de más, y un «no aplica» sin motivo cuenta como que falta"
+
+# El PRD 03 siguió sin maqueta porque nadie preguntó si la tenía.
+R=maqueta_sin_linea_pantallas
+repo_base $R no; prd $R PRD1; prd $R PRD2; design_system $R docs/DESIGN-SYSTEM.md; pantallas $R PRD1 ninguna
+S="$(ciclo $R)"
+igual "$(primera "$S")" "propone docs/prd/PRD1.md" \
+    && contiene "$S" "docs/prd/PRD2.md — le falta la línea «Pantallas:»"; caso $? \
+    "con DESIGN_SYSTEM, un PRD sin «Pantallas:» espera, y uno con «Pantallas: ninguna» se propone (el PRD 03)"
+
+# Sin fallo propio: lo encontró el revisor. Una línea a medio escribir no dice que no haya pantallas.
+R=maqueta_pantallas_vacia
+repo_base $R no; prd $R PRD1; prd $R PRD2; design_system $R docs/DESIGN-SYSTEM.md
+printf 'Pantallas:\n' >> "$TMP/$R/docs/prd/PRD1.md"; pantallas $R PRD2 ","
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-maqueta docs/prd/PRD1.md docs/prd/PRD2.md" \
+    && contiene "$S" "docs/prd/PRD2.md — le falta la línea «Pantallas:», con sus pantallas o «ninguna»"; caso $? \
+    "un «Pantallas:» que no nombra nada ni dice «ninguna» cuenta como que falta"
+
+# Sin fallo propio: lo encontró el revisor. Con una errata, el PRD del design system no se reconoce
+# y se propondría sin maqueta, que es el PRD 03 otra vez: el ciclo lo avisa.
+R=design_system_con_errata
+repo_base $R no; prd $R 03-design-system; design_system $R docs/prd/03-design-sistem.md
+pantallas $R 03-design-system ninguna
+S="$(ciclo $R)"
+contiene "$S" "⚠ DESIGN_SYSTEM nombra «docs/prd/03-design-sistem.md», que no existe"; caso $? \
+    "una ruta de DESIGN_SYSTEM que no existe se avisa: una errata deja sin comprobar el PRD del design system"
+
+# Sin fallo propio: lo encontró el revisor. El disco del Mac encuentra la ruta con otras mayúsculas,
+# y la pantalla se aplicaba antes que el design system, que es ds-5 otra vez. La ruta se lee por su texto.
+R=design_system_por_su_texto
+repo_base $R no; prd $R 03-design-system; prd $R PRD2; design_system $R docs/prd/03-Design-System.md
+pantallas $R 03-design-system ninguna; cambio $R ds 03-design-system no 0
+pantallas $R PRD2 Pedido; cinco $R PRD2 Pedido; cambio $R dos PRD2 si 0
+R2=design_system_barras_dobles
+repo_base $R2 no; prd $R2 03-design-system; design_system $R2 docs/prd//03-design-system.md
+pantallas $R2 03-design-system ninguna
+R3=design_system_carpeta
+repo_base $R3 no; prd $R3 PRD2; mkdir -p "$TMP/$R3/docs/ds"; printf '# DS\n' > "$TMP/$R3/docs/ds/README.md"
+git -C "$TMP/$R3" add docs/ds; design_system $R3 docs/ds
+pantallas $R3 PRD2 Pedido; cinco $R3 PRD2 Pedido; cambio $R3 dos PRD2 si 0
+S="$(ciclo $R)"; S2="$(ciclo $R2)"; S3="$(ciclo $R3)"
+# La mayúscula, también en la carpeta o en la extensión: el disco del Mac encuentra las tres.
+design_system $R docs/PRD/03-design-system.md; S4="$(ciclo $R)"
+design_system $R docs/prd/03-design-system.MD; S5="$(ciclo $R)"
+! contiene "$(primera "$S")" "aplica" \
+    && contiene "$S" "openspec/changes/dos — espera a: docs/prd/03-Design-System.md" \
+    && contiene "$S" "⚠ DESIGN_SYSTEM nombra «docs/prd/03-Design-System.md», que no existe tal cual" \
+    && ! contiene "$(primera "$S4")" "aplica" && contiene "$S4" "«docs/PRD/03-design-system.md», que no existe tal cual" \
+    && ! contiene "$(primera "$S5")" "aplica" && contiene "$S5" "«docs/prd/03-design-system.MD», que no existe tal cual" \
+    && igual "$(primera "$S2")" "espera-maqueta docs/prd/03-design-system.md" && ! contiene "$S2" "⚠ DESIGN_SYSTEM" \
+    && contiene "$S3" "openspec/changes/dos — espera a: docs/ds" \
+    && contiene "$S3" "⚠ DESIGN_SYSTEM nombra «docs/ds», que no existe tal cual"; caso $? \
+    "una ruta de DESIGN_SYSTEM se lee por su texto: con otras mayúsculas o una carpeta espera y se avisa, y las barras dobles no cuentan"
+
+# Las series que ya existen, la del propio kit incluida, no escriben `Pantallas:`. Pero sin
+# DESIGN_SYSTEM una pantalla no tendría design system al que esperar.
+R=maqueta_sin_design_system
+repo_base $R no; prd $R PRD1; prd $R PRD2; pantallas $R PRD2 Pedido; cinco $R PRD2 Pedido
+S="$(ciclo $R)"
+igual "$(primera "$S")" "propone docs/prd/PRD1.md" \
+    && contiene "$S" "docs/prd/PRD2.md — tiene pantallas y falta DESIGN_SYSTEM en kit.conf"; caso $? \
+    "sin DESIGN_SYSTEM, un PRD sin «Pantallas:» se propone como hoy, y uno con pantallas espera a que se declare"
+
+# El PRD 03 pidió «valores neutros y sobrios, fáciles de sustituir»: el design system se construyó sin maqueta.
+R=maqueta_design_system_sin_ella
+repo_base $R no; prd $R 01-design-system; design_system $R docs/prd/01-design-system.md
+pantallas $R 01-design-system ninguna
+R2=maqueta_design_system_con_ella
+repo_base $R2 no; prd $R2 01-design-system; design_system $R2 docs/prd/01-design-system.md
+pantallas $R2 01-design-system ninguna; maqueta $R2 01-design-system Componentes "con datos"
+R3=maqueta_design_system_que_no_esta
+repo_base $R3 no; prd $R3 01-design-system; design_system $R3 docs/prd/01-design-system.md
+pantallas $R3 01-design-system ninguna; maqueta $R3 01-design-system Componentes "con datos" docs/prd/maquetas/no.png
+S="$(ciclo $R)"; S2="$(ciclo $R2)"; S3="$(ciclo $R3)"
+igual "$(primera "$S")" "espera-maqueta docs/prd/01-design-system.md" \
+    && contiene "$S" "el PRD del design system no cita ninguna maqueta" \
+    && igual "$(primera "$S2")" "propone docs/prd/01-design-system.md" \
+    && contiene "$S3" "el PRD del design system no cita ninguna maqueta"; caso $? \
+    "el PRD del design system sin ninguna maqueta que exista no se propone, y con una sí (el PRD 03)"
+
+# ds-5 rehízo las nueve pantallas que se habían construido antes que el design system de la maqueta.
+R=pantalla_antes_que_design_system
+repo_base $R no; prd $R 01-design-system; prd $R PRD2; design_system $R docs/prd/01-design-system.md
+pantallas $R PRD2 Pedido; cinco $R PRD2 Pedido
+cambio $R ds 01-design-system no 0; cambio $R dos PRD2 si 0
+R2=design_system_fuera_hecho
+repo_base $R2 no; prd $R2 PRD2; design_system $R2 docs/DESIGN-SYSTEM.md
+pantallas $R2 PRD2 Pedido; cinco $R2 PRD2 Pedido; cambio $R2 dos PRD2 si 0
+R3=design_system_fuera_sin_hacer
+repo_base $R3 no; prd $R3 PRD2; design_system $R3 docs/ds/ESTILO.md
+pantallas $R3 PRD2 Pedido; cinco $R3 PRD2 Pedido; cambio $R3 dos PRD2 si 0
+# Con dos, como el 03 y el 03b, espera a los dos: aquí el segundo está sin resolver.
+R4=design_system_en_dos_prds
+repo_base $R4 no; prd $R4 03-ds; prd $R4 03b-ds; prd $R4 PRD2; design_system $R4 docs/prd/03-ds.md docs/prd/03b-ds.md
+cambio $R4 tres 03-ds si 1; archiva $R4 tres; auditado $R4 03-ds 0; cambio $R4 tresb 03b-ds no 0
+pantallas $R4 PRD2 Pedido; cinco $R4 PRD2 Pedido; cambio $R4 dos PRD2 si 0
+S="$(ciclo $R)"; S2="$(ciclo $R2)"; S3="$(ciclo $R3)"; S4="$(ciclo $R4)"
+design_system $R4 docs/prd/03b-ds.md docs/prd/03-ds.md; S5="$(ciclo $R4)"
+! contiene "$(primera "$S")" "aplica" \
+    && contiene "$S" "openspec/changes/dos — espera a: docs/prd/01-design-system.md" \
+    && igual "$(primera "$S2")" "aplica openspec/changes/dos" && ! contiene "$S2" "⚠ DESIGN_SYSTEM" \
+    && contiene "$S3" "openspec/changes/dos — espera a: docs/ds/ESTILO.md" \
+    && contiene "$S3" "⚠ DESIGN_SYSTEM nombra «docs/ds/ESTILO.md», que no existe" \
+    && contiene "$S4" "openspec/changes/dos — espera a: docs/prd/03b-ds.md" \
+    && contiene "$S5" "openspec/changes/dos — espera a: docs/prd/03b-ds.md"; caso $? \
+    "una pantalla no se aplica hasta que el design system esté resuelto, todo él; uno de fuera de la serie, si existe (ds-5)"
+
+# El PRD del design system puede tener pantallas propias, y no se espera a sí mismo.
+R=design_system_con_pantallas
+repo_base $R no; prd $R 01-ds; design_system $R docs/prd/01-ds.md
+pantallas $R 01-ds Componentes; cinco $R 01-ds Componentes; cambio $R ds 01-ds si 0
+S="$(ciclo $R)"
+igual "$(primera "$S")" "aplica openspec/changes/ds" && ! contiene "$S" "bloqueados"; caso $? \
+    "el PRD del design system con pantallas no se espera a sí mismo"
+
+# El PRD 04, el cálculo del pedido, no tiene pantallas y no tenía por qué esperar a la maqueta del 03.
+R=maqueta_no_frena_al_siguiente
+repo_base $R no; prd $R PRD1; prd $R PRD2; design_system $R docs/DESIGN-SYSTEM.md
+pantallas $R PRD1 Pedido; pantallas $R PRD2 ninguna
+S="$(ciclo $R)"
+igual "$(primera "$S")" "propone docs/prd/PRD2.md" && contiene "$S" "docs/prd/PRD1.md — Pedido · con datos: sin línea"; caso $? \
+    "el que espera su maqueta no frena al siguiente, que se propone (el PRD 04)"
+
+# Sin fallo propio: sin él, la serie se daría por acabada con PRDs sin proponer.
+R=maqueta_nada_mas_que_hacer
+repo_base $R no; prd $R PRD1; prd $R PRD3; design_system $R docs/DESIGN-SYSTEM.md
+pantallas $R PRD1 ninguna; cambio $R uno PRD1 si 1; archiva $R uno; auditado $R PRD1 0
+pantallas $R PRD3 Pedido
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-maqueta docs/prd/PRD3.md" && ! contiene "$S" "terminado"; caso $? \
+    "sin nada más que hacer y un PRD esperando su maqueta, espera-maqueta, no terminado"
+
+# Decisión del owner (2026-12-16): una prueba del owner desbloquea antes que una maqueta.
+R=maqueta_despues_de_espera_owner
+repo_base $R no; prd $R PRD1; prd $R PRD3; design_system $R docs/DESIGN-SYSTEM.md
+pantallas $R PRD1 ninguna; cambio $R uno PRD1 si todas; owner $R uno -
+pantallas $R PRD3 Pedido
+S="$(ciclo $R)"
+igual "$(primera "$S")" "espera-owner openspec/changes/uno" && contiene "$S" "esperan maqueta:" \
+    && contiene "$S" "docs/prd/PRD3.md — Pedido"; caso $? \
+    "con un cambio que espera al owner y un PRD su maqueta, primero espera-owner, con el PRD debajo"
 
 echo "▶ la serie termina"
 

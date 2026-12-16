@@ -336,6 +336,7 @@ PRD:
 | lo que no entra | «Fuera de alcance» |
 | criterios de éxito | criterios de aceptación, reescritos para poder comprobarse |
 | historias de usuario | escenarios `WHEN`/`THEN` del delta |
+| pantallas y su maqueta en cada estado | las líneas `- Maqueta:` y un criterio por cada una |
 
 Un criterio vago del PRD —«que vaya más fluido»— tiene que salir en la propuesta como
 pregunta o como algo comprobable. Si sale igual de vago, corrígelo ahí.
@@ -343,6 +344,21 @@ pregunta o como algo comprobable. Si sale igual de vago, corrígelo ahí.
 **Un PRD largo suele ser varios cambios.** El cambio es lo que se verifica y se revisa de una
 vez; si el PRD cubre varias pantallas o capas, propón por trozos —`"de
 docs/prd/login-biometrico.md, solo la sección 2"`— y que cada cambio cite el mismo PRD.
+
+**Si tiene pantallas, trae su maqueta.** La forma de un PRD, con las marcas que lee el ciclo, está
+en [`plantillas/prd.md.ejemplo`](../plantillas/prd.md.ejemplo). Cada pantalla se dibuja en cinco
+estados —`con datos`, `vacío`, `cargando`, `error` y `teclado`—, con una línea por estado:
+`- Maqueta: <pantalla> · <estado> · <ruta del PNG>`, desde la raíz. Si un estado no aplica, la línea
+lo dice en lugar de la ruta, `no aplica: <motivo>`, salvo `con datos`, que lleva siempre la suya.
+Guárdalas en `docs/prd/maquetas/`: dentro de la carpeta de PRDs no ensucian el árbol para el
+ciclo. En ValetLavanderia, vacío, cargando, error y teclado costaron una corrección cada uno, por
+construirse sin dibujar.
+
+**Y el design system, primero.** Con `DESIGN_SYSTEM="docs/prd/03-design-system.md"` en `kit.conf`
+—una o varias rutas—, el PRD que nombra cita al menos la maqueta de la que salen sus valores, todo PRD
+dice `Pantallas:` (o `Pantallas: ninguna`), y ninguna pantalla se aplica antes que él. Un design
+system hecho fuera de la serie vale si el fichero existe. Sin `DESIGN_SYSTEM`, el ciclo no mira
+maquetas, salvo para decir que un PRD con pantallas lo necesita.
 
 **No todo necesita PRD.** Para un arreglo pequeño basta una frase en el `propose`.
 
@@ -363,7 +379,10 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
 
 1. **Fase 1, propuestas.** Primero propone todos los PRDs pendientes, por orden de nombre, y
    para con `espera-aprobación`. Un PRD que repite un título `#` o `##` no se propone: el ciclo te
-   enseña los títulos repetidos y para hasta que lo arregles.
+   enseña los títulos repetidos y para hasta que lo arregles. Uno al que le falta su maqueta
+   tampoco, pero no frena a los demás: sale en «esperan maqueta:» con lo que le falta, pantalla por
+   pantalla y estado por estado, y si no queda nada más que hacer, ni nada que espere tu aprobación
+   o tus pruebas, el ciclo para con `espera-maqueta`.
 2. **Tu parte.** Repasa cada propuesta como en el paso 2, y apruébala tecleando
    `/kit-aprueba <cambio>…`, que escribe la línea y su entrada en la bitácora, o escribiendo tú
    `- Aprobado por el owner: AAAA-MM-DD` al final de su `proposal.md`. El agente no la escribe,
@@ -372,7 +391,7 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    con presupuesto, juez si está indicado, archivar y commit por la puerta. Al empezar uno, el
    ciclo escribe `- En curso:` en su acuerdo, y mientras no esté archivado ni aparcado no empieza
    otro. Un PRD con `Depende de: <otro PRD>`, en una línea propia y sin negrita, espera a que el
-   otro esté archivado.
+   otro esté archivado, y uno con pantallas espera además al del design system.
 
    **Lo que espera de ti no se aplica en bucle.** Si a un cambio solo le quedan tus pruebas o tus
    tareas, escritas como en «Lo que espera del owner», el ciclo commitea su código sin archivarlo y

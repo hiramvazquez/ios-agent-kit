@@ -96,6 +96,10 @@ sus motivos, y `PRIMER_SIN_CAMBIO` es el primero que sí lo está. El orden qued
 sucio → `audita` → `espera-auditoría` → `propone` → `aplica` → `espera-aprobación` →
 `espera-maqueta` → `terminado`.
 
+Decisión del owner (2026-12-16): `espera-owner`, archivado después (`a7599fa`), va entre
+`espera-aprobación` y `espera-maqueta`, por la misma razón que el párrafo de abajo: una prueba del
+owner desbloquea antes que una maqueta.
+
 - `espera-aprobación` va antes porque aprobar desbloquea trabajo en minutos, y una maqueta tarda
   más. Las dos listas salen debajo de cualquier primera línea, como hoy «esperan aprobación».
 - **Descartado:** parar la serie entera al primer PRD sin maqueta. En ValetLavanderia, el 04

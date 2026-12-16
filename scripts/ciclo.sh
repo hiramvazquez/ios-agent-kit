@@ -21,13 +21,15 @@
 #   espera-auditoría <prd>…  la última ronda de esos PRDs dio algún hallazgo alto y el owner no la ha visto
 #   espera-aprobación    hay cambios sin aprobar y ninguno aprobado que aplicar
 #   espera-owner <cambio>…  solo quedan cambios que esperan al owner: una prueba o una tarea suya
+#   espera-maqueta <prd>…  solo quedan PRDs sin cambio a los que les falta su maqueta (abajo)
 #   aplica <cambio>      el cambio en curso o, si no hay, el primer aprobado que se pueda aplicar.
 #                        Con todas sus tareas hechas, debajo lo dice: queda cerrar y archivar
 #   terminado            no queda nada que hacer sin el owner
 # Debajo, el contexto: los que esperan aprobación, los que esperan al owner con sus tareas, los
-# aparcados y por qué, los bloqueados —por una dependencia, o porque otro espera al owner— y los
-# cambios activos que no son de ningún PRD. Y dos avisos con `⚠`, que no cambian el paso: el PRD de
-# `propone` que repite secciones, y la última entrada de `openspec/ciclo.md` mal escrita. Las acciones
+# que esperan su maqueta con lo que les falta, los aparcados y por qué, los bloqueados —por una
+# dependencia, o porque otro espera al owner— y los cambios activos que no son de ningún PRD. Y tres
+# avisos con `⚠`, que no cambian el paso: el PRD de `propone` que repite secciones, la última entrada
+# de `openspec/ciclo.md` mal escrita y una ruta de DESIGN_SYSTEM que no existe tal cual. Las acciones
 # de la bitácora, en ACCIONES.
 #
 # Un cambio espera al owner si está empezado, solo le quedan tareas del owner y alguna está sin
@@ -43,11 +45,12 @@
 #   1d. si no, se auditan los PRDs que piden ronda;
 #   1e. si no, con algún PRD, resuelto o no, cuya última ronda trajo altos y no lleva debajo la línea
 #       del owner, se espera al owner;
-#   2. si no, se propone el primer PRD sin cambio, en orden natural de nombre;
-#   3. si no, se aplica el primer cambio aprobado, sin aparcar, con sus dependencias resueltas y
-#      sin ninguno esperando al owner;
+#   2. si no, se propone el primer PRD sin cambio que no espere su maqueta, en orden natural de nombre;
+#   3. si no, se aplica el primer cambio aprobado, sin aparcar, con sus dependencias resueltas —las
+#      de `Depende de:` y, en un PRD con pantallas, el design system— y sin ninguno esperando al owner;
 #   4. si no, con cambios sin aprobar, se espera al owner;
 #   4b. si no, con cambios que esperan al owner, se le espera;
+#   4c. si no, con PRDs que esperan su maqueta, se espera al owner: una prueba desbloquea antes;
 #   5. si no, terminado.
 #
 # Las marcas que lee, todas líneas de texto:
@@ -58,10 +61,22 @@
 #   - [ ] N.M Owner[, en <dispositivo>]: …  en el `tasks.md`, con su `- Resultado:` debajo: lo que
 #                                          espera del owner (formatos en `docs/FLUJO.md`)
 #   Depende de: <ruta>[, <ruta>…]          en el PRD: no se aplica hasta que esos estén resueltos
+#   Pantallas: <nombre>[, <nombre>…] | ninguna      en el PRD, con o sin `- ` delante: sus pantallas
+#   - Maqueta: <pantalla> · <estado> · <ruta | no aplica: motivo>   en el PRD: una por pantalla y estado
 #   - Corrige: ronda <n>                   en el `proposal.md` de un arreglo: la ronda de su PRD que corrige
 #   - Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas   en el PRD: una ronda
 #   - Auditoría vista por el owner: AAAA-MM-DD      en el PRD, debajo de la última ronda: vio sus altos
 # Un PRD está resuelto cuando tiene algún cambio y todos los suyos están archivados.
+#
+# Las maquetas (spec `ciclo-de-prds`). Con `DESIGN_SYSTEM` en `kit.conf` —la ruta del PRD del design
+# system, o varias separadas por espacios—, todo PRD lleva `Pantallas:`. Un PRD sin cambio espera su
+# maqueta, sin frenar a los demás, si le falta esa línea; si tiene pantallas y no hay
+# `DESIGN_SYSTEM`; si a una pantalla le falta alguno de los cinco ESTADOS, o una línea suya nombra
+# algo que no es un PNG en disco, desde la raíz; o si es del design system y no cita ninguna maqueta
+# que exista. `no aplica: <motivo>` vale en lugar de la ruta, salvo en `con datos` y en un estado
+# que no sea de los cinco. Un PRD con pantallas espera además al design system, como a un `Depende
+# de:`. Una ruta suya que, por su texto, no es un `.md` del primer nivel de `PRDS` está hecha si es un
+# fichero que existe.
 #
 # Las rondas (spec `ciclo-de-prds`): cada `- Auditado:` de un PRD es una, en el orden del fichero.
 # Un PRD resuelto pide ronda si no tiene ninguna, o si tiene archivado un arreglo con
@@ -77,7 +92,7 @@
 # carpeta dentro de él, con 1.
 #
 # LÍMITES DECLARADOS:
-#   - Carga `kit.conf` para leer `PRDS`, y cargarlo ejecuta código del repositorio.
+#   - Carga `kit.conf` para leer `PRDS` y `DESIGN_SYSTEM`, y cargarlo ejecuta código del repositorio.
 #   - Todo `.md` de `PRDS` es un PRD, y solo su primer nivel: un `README.md` ahí cuenta como uno.
 #   - Las marcas son texto. La de aprobación, al agente se la impide el hook de `aprueba.sh --guarda`
 #     solo en lo que ve el texto de cada llamada; la de auditado sin auditar no la impide nada
@@ -107,6 +122,16 @@
 #     del reloj que las escribió: un cambio de zona o de horario puede dar un aviso falso.
 #   - De un PRD solo mira si repite un `#` o un `##` fuera de un bloque entre tres acentos graves, y
 #     solo el de `propone`: no ve texto repetido bajo títulos distintos.
+#   - De una maqueta mira que el fichero exista y acabe en `.png`, no lo que dibuja ni su tamaño. Y
+#     solo al proponer: si se borra después, el ciclo no lo ve. «no aplica» es texto, como la
+#     aprobación: nada comprueba que el motivo sea cierto.
+#   - De las `- Maqueta:` de un PRD solo mira las de pantallas de su `Pantallas:`. Un nombre de
+#     pantalla o de estado escrito de otra forma, o separado sin ` · `, cuenta como que falta, y
+#     `Pantallas: Ninguna`, con mayúscula, es una pantalla. Las dos marcas cuentan también dentro de un
+#     bloque de código. Una ruta absoluta o con `..` vale si el fichero existe.
+#   - Una ruta de `DESIGN_SYSTEM` absoluta, o con `./` en medio, que nombra un PRD de la serie cuenta
+#     como un design system de fuera: si el fichero existe, está hecho, y no se avisa.
+#   - `DESIGN_SYSTEM` separa sus rutas con espacios: una ruta con espacios no se distingue.
 set -uo pipefail
 export GIT_OPTIONAL_LOCKS=0
 
@@ -116,7 +141,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Las acciones de la bitácora, en un sitio: las de la primera línea, y `aprueba`, que la escribe
 # `aprueba.sh`. Las leen `--entrada` y el aviso de la última entrada.
-ACCIONES=(propone revisa-árbol cierra-auditoría audita espera-auditoría espera-aprobación espera-owner aplica terminado aprueba)
+ACCIONES=(propone revisa-árbol cierra-auditoría audita espera-auditoría espera-aprobación espera-owner espera-maqueta aplica terminado aprueba)
 es_accion() { local a; for a in "${ACCIONES[@]}"; do [ "$a" = "$1" ] && return 0; done; return 1; }
 
 # La cabecera de una entrada, con la hora del reloj al escribirla y no la que recuerde el agente.
@@ -137,6 +162,9 @@ PRDS="${PRDS#./}"; PRDS="${PRDS%/}"
 case "$PRDS" in
     ""|.|/*|*..*|*"'"*) echo "❌ PRDS=«${PRDS}» en kit.conf: tiene que ser una carpeta dentro del repositorio, no su raíz"; exit 1 ;;
 esac
+# El PRD del design system, o varios separados por espacios, uno por línea: con él, todo PRD dice si
+# tiene pantallas, y ninguna pantalla se aplica antes que él.
+DESIGN_SYSTEM="$(valor_kitconf DESIGN_SYSTEM '' | tr -s '[:space:]' '\n' | limpia_ruta | tr -s '/' | sed '/^$/d')"
 
 # Lo que no es código, en UN sitio: ni ensucia el árbol ni va al stash de aparcar. El acuerdo, el
 # estado del kit y de Claude Code, y los PRDs, que el owner deja sin commitear.
@@ -249,14 +277,109 @@ pide_ronda() {
     [ "$n" -lt "$TOPE" ] && return 0
     con "$ult" 'altos?' || con "$ult" 'etiquetadas?'
 }
-# Las dependencias de un PRD que todavía no están resueltas, una por línea.
+# en_lista <líneas> <línea> — la lista tiene esa línea, entera.
+en_lista() { case $'\n'"$1"$'\n' in *$'\n'"$2"$'\n'*) return 0 ;; esac; return 1; }
+es_ds() { [ -n "$DESIGN_SYSTEM" ] && en_lista "$DESIGN_SYSTEM" "$1"; }
+# de_la_serie <ruta> — por su texto, un `.md` del primer nivel de `PRDS`, exista o no, y sin distinguir
+# mayúsculas, como el disco del Mac: si es de la serie, el «tal cual» lo decide la lista de PRDs.
+de_la_serie() {
+    local r=1
+    shopt -s nocasematch
+    case "$1" in "$PRDS"/*/*) ;; "$PRDS"/*.md) r=0 ;; esac
+    shopt -u nocasematch
+    return "$r"
+}
+
+# Las dependencias de un PRD que todavía no están resueltas, una por línea. Una pantalla espera
+# además al design system, y uno de fuera de `PRDS` está hecho si existe.
 deps_pendientes() {
     [ -f "$1" ] || return 0
-    sed -nE 's/^(- )?Depende de:[[:space:]]*(.*)$/\2/p' "$1" | tr ',' '\n' | limpia_ruta \
+    { sed -nE 's/^(- )?Depende de:[[:space:]]*(.*)$/\2/p' "$1" | tr ',' '\n' | limpia_ruta \
         | while IFS= read -r d; do
             [ -n "$d" ] || continue
             resuelto "$d" || printf '%s\n' "$d"
         done
+      if [ -n "$DESIGN_SYSTEM" ] && ! es_ds "$1" && [ -n "$(pantallas_de "$1")" ]; then
+          while IFS= read -r d; do
+              if de_la_serie "$d"; then resuelto "$d" || printf '%s\n' "$d"
+              else [ -f "$d" ] || printf '%s\n' "$d"; fi
+          done <<< "$DESIGN_SYSTEM"
+      fi; } | awk '!visto[$0]++'
+}
+
+# Las maquetas: las marcas `Pantallas:` y `- Maqueta:` del PRD (spec `ciclo-de-prds`). Los cinco
+# estados que toda pantalla dibuja, o dice por qué no; los nombres se comparan tal cual.
+ESTADOS=$'con datos\nvacío\ncargando\nerror\nteclado'
+US=$'\037'
+# Las pantallas de un PRD, una por línea, y ninguna con `Pantallas: ninguna`. Sale con 1 sin la línea,
+# o si no nombra nada: una línea vacía no dice que no haya pantallas.
+pantallas_de() {
+    local l
+    l="$(sed -nE 's/^(- )?Pantallas:[[:space:]]*(.*)$/\2/p' "$1" 2>/dev/null | tr -d '\r' | tr ',' '\n' \
+        | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d')"
+    [ -n "$l" ] || return 1
+    printf '%s\n' "$l" | grep -vx 'ninguna'
+    return 0
+}
+# Las líneas `- Maqueta: <pantalla> · <estado> · <ruta | no aplica: motivo>`, con sus tres campos
+# separados por US, que no es blanco: `read` no junta dos campos vacíos seguidos.
+maquetas_de() {
+    tr -d '\r' 2>/dev/null < "$1" | awk -F ' · ' -v OFS="$US" '
+        /^- Maqueta:/ {
+            sub(/^- Maqueta:[ \t]*/, "")
+            for (i = 1; i <= NF; i++) { sub(/^[ \t]+/, "", $i); sub(/[ \t]+$/, "", $i) }
+            v = $3; for (i = 4; i <= NF; i++) v = v " · " $i
+            print $1, ($2 == "vacio" ? "vacío" : $2), v
+        }'
+}
+# ruta_mala <ruta> — por qué no es una maqueta, o nada si es un PNG que existe, desde la raíz.
+ruta_mala() {
+    local r
+    r="$(printf '%s\n' "$1" | limpia_ruta)"
+    case "$r" in
+        "") echo "sin ruta" ;;
+        *.[pP][nN][gG]) [ -f "$r" ] || echo "$r no está" ;;
+        *) echo "$r no es un .png" ;;
+    esac
+}
+# valor_malo <estado> <ruta o «no aplica: motivo»> — por qué no vale esa línea, o nada.
+valor_malo() {
+    case "$2" in [Nn]"o aplica"*) ;; *) ruta_mala "$2"; return 0 ;; esac
+    if [ "$1" = "con datos" ]; then echo "no admite «no aplica»"
+    elif ! en_lista "$ESTADOS" "$1"; then echo "solo los cinco estados admiten «no aplica»"
+    else case "${2#?o aplica}" in :*[![:space:]]*) ;; *) echo "«no aplica» sin motivo" ;; esac
+    fi
+}
+# falta_maqueta <prd> — lo que le falta a un PRD sin cambio para proponerse, separado por «; », o
+# nada si está listo. Sin `DESIGN_SYSTEM` ni `Pantallas:`, nada, como antes de las maquetas.
+falta_maqueta() {
+    local pant="" lineas p e v m n=0 falta=""
+    if ! pant="$(pantallas_de "$1")"; then
+        [ -n "$DESIGN_SYSTEM" ] || return 0
+        falta="; le falta la línea «Pantallas:», con sus pantallas o «ninguna»"
+    elif [ -n "$pant" ] && [ -z "$DESIGN_SYSTEM" ]; then
+        falta="; tiene pantallas y falta DESIGN_SYSTEM en kit.conf"
+    fi
+    lineas="$(maquetas_de "$1")"
+    while IFS= read -r p; do
+        [ -n "$p" ] || continue
+        while IFS= read -r e; do
+            printf '%s\n' "$lineas" | awk -F"$US" -v p="$p" -v e="$e" '$1 == p && $2 == e { f = 1 } END { exit !f }' \
+                || falta="${falta}; ${p} · ${e}: sin línea"
+        done <<< "$ESTADOS"
+        while IFS="$US" read -r _ e v; do
+            m="$(valor_malo "$e" "$v")"
+            [ -z "$m" ] || falta="${falta}; ${p} · ${e}: ${m}"
+        done < <(printf '%s\n' "$lineas" | awk -F"$US" -v p="$p" '$1 == p')
+    done <<< "$pant"
+    if es_ds "$1"; then
+        while IFS="$US" read -r _ e v; do
+            case "$v" in ""|[Nn]"o aplica"*) continue ;; esac
+            [ -n "$(ruta_mala "$v")" ] || n=$((n + 1))
+        done <<< "$lineas"
+        [ "$n" -gt 0 ] || falta="${falta}; el PRD del design system no cita ninguna maqueta"
+    fi
+    printf '%s' "${falta#; }"
 }
 
 # Los `#` y `##` que un PRD repite con el mismo texto, fuera de un bloque entre tres acentos graves,
@@ -331,11 +454,17 @@ SUCIO="$( { git -c core.quotePath=false --no-literal-pathspecs status --porcelai
 # Un recorrido por los PRDs en orden, que clasifica cada cambio activo suyo.
 PRIMER_SIN_CAMBIO=""; PRIMER_APLICABLE=""
 ESPERAN=""; APARCADOS=""; BLOQUEADOS=""; SIN_AUDITAR=""; SIN_VER=""; RONDAS=""
-SIN_CERRAR=""; CIERRES=""
+SIN_CERRAR=""; CIERRES=""; SIN_MAQUETA=""; ESPERAN_MAQUETA=""
 while IFS= read -r prd; do
     [ -n "$prd" ] || continue
     if [ -z "$(cambios_de "$prd")" ]; then
-        [ -z "$PRIMER_SIN_CAMBIO" ] && PRIMER_SIN_CAMBIO="$prd"
+        # El que no está listo espera su maqueta sin frenar a los demás: se propone el siguiente.
+        f="$(falta_maqueta "$prd")"
+        if [ -n "$f" ]; then
+            SIN_MAQUETA="${SIN_MAQUETA} ${prd}"; ESPERAN_MAQUETA="${ESPERAN_MAQUETA}   ${prd} — ${f}"$'\n'
+        elif [ -z "$PRIMER_SIN_CAMBIO" ]; then
+            PRIMER_SIN_CAMBIO="$prd"
+        fi
         continue
     fi
     r="$(sin_cerrar "$prd")"
@@ -413,14 +542,25 @@ elif [ -n "$ESPERAN" ]; then
 elif [ -n "$EN_ESPERA" ]; then
     echo "espera-owner${EN_ESPERA}"
     echo "   (solo les quedan pruebas o tareas del owner; sigue cuando las conteste)"
+elif [ -n "$SIN_MAQUETA" ]; then
+    echo "espera-maqueta${SIN_MAQUETA}"
+    echo "   (sin su maqueta no se proponen; sigue cuando el owner deje lo que falta)"
 else
     echo "terminado"
 fi
 [ -z "$LISTA_PRDS" ] && echo "   no hay PRDs en «${PRDS}» (PRDS en kit.conf)"
 aviso_bitacora
+# Una ruta de DESIGN_SYSTEM que no es, tal cual, un PRD de la serie o un fichero bloquea las pantallas;
+# si es una errata, además el PRD del design system no se reconoce y se propone sin su maqueta.
+while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    if de_la_serie "$d"; then en_lista "$LISTA_PRDS" "$d" && continue; else [ -f "$d" ] && continue; fi
+    echo "⚠ DESIGN_SYSTEM nombra «${d}», que no existe tal cual: las pantallas lo esperan"
+done <<< "$DESIGN_SYSTEM"
 
 [ -n "$ESPERAN" ]    && { echo "esperan aprobación del owner:"; printf '%s' "$ESPERAN"; }
 [ -n "$ESPERA_OWNER" ] && { echo "esperan al owner:"; printf '%s' "$ESPERA_OWNER"; }
+[ -n "$ESPERAN_MAQUETA" ] && { echo "esperan maqueta:"; printf '%s' "$ESPERAN_MAQUETA"; }
 [ -n "$APARCADOS" ]  && { echo "aparcados:"; printf '%s' "$APARCADOS"; }
 [ -n "$BLOQUEADOS" ] && { echo "bloqueados:"; printf '%s' "$BLOQUEADOS"; }
 [ -n "$FUERA" ]      && { echo "cambios activos fuera del ciclo (sin línea «- PRD:»):"; printf '%s' "$FUERA"; }

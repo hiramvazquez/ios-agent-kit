@@ -11,6 +11,13 @@ FUENTES="App Packages"
 # `docs/prd`. Cada `.md` de su primer nivel es un PRD.
 PRDS="docs/prd"
 
+# El PRD del design system, o varios separados por espacios. OPCIONAL. Con él, todo PRD dice si
+# tiene pantallas y trae su maqueta en cada estado, y ninguna pantalla se aplica antes que él; sin
+# él, un PRD que declare pantallas espera a que lo declares. La forma de un PRD, con sus marcas:
+# plantillas/prd.md.ejemplo.
+#
+# DESIGN_SYSTEM="docs/prd/03-design-system.md"
+
 # Las normas numeradas del proyecto, de las que el revisor responde una por una. OPCIONAL. Una
 # sección por línea, `fichero#Título`, con el título exacto de su encabezado; la sección acaba en el
 # siguiente encabezado de su nivel o de uno mayor. Cada viñeta de primer nivel y cada fila de una

@@ -9,7 +9,9 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/ciclo.sh"
 ```
 
 Haz **exactamente** la acción de su primera línea, nada más, y termina con tu entrada en la
-bitácora. Si sale con `❌`, no hay paso: dilo al owner y para. Para encadenar pasos, `/loop /kit-ciclo`: cada vuelta vuelve a preguntar a `ciclo.sh`,
+bitácora. Un `⚠ DESIGN_SYSTEM nombra «…», que no existe tal cual` debajo no cambia el paso, pero
+díselo al owner al terminar: o es una errata de `kit.conf` —también de mayúsculas—, y el PRD del
+design system no se está comprobando, o es un design system por escribir, que bloquea las pantallas. Si sale con `❌`, no hay paso: dilo al owner y para. Para encadenar pasos, `/loop /kit-ciclo`: cada vuelta vuelve a preguntar a `ciclo.sh`,
 así que da igual que el contexto se compacte o que la sesión sea nueva.
 
 ## Lo que el ciclo no hace nunca
@@ -20,6 +22,9 @@ así que da igual que el contexto se compacte o que la sesión sea nueva.
   lo pida: lo teclea él. Sin esa línea no se aplica nada.
 - **Escribir la de una auditoría vista** (`- Auditoría vista por el owner: AAAA-MM-DD`). La escribe
   el owner, o tú solo cuando él te lo pide en el chat nombrando los PRDs.
+- **Dibujar una maqueta, ni escribir en un PRD una línea `- Maqueta:` o un «no aplica».** Los
+  escribe el owner, o tú solo cuando él te lo pide en el chat nombrando el PRD: un «no aplica» es
+  una decisión de producto.
 - **Empujar, sacar versión ni abrir una PR.** Commitea por la puerta y para ahí.
 - **Llevar dos cambios a la vez.** Si `ciclo.sh` da un cambio en curso, es ese.
 - **Saltarse una de las paradas** de abajo. Una parada no detiene la serie: aparca ese cambio y
@@ -35,6 +40,10 @@ el flujo de `openspec-propose` con la ruta del PRD.
 - Si el PRD es largo, propón por trozos, **todos en este mismo paso**, cada uno con la misma
   línea `- PRD:`, y dilo en la bitácora. Un PRD con algún cambio ya no se vuelve a proponer, y
   cuenta como resuelto cuando sus cambios están archivados: un trozo sin proponer se perdería.
+- Si el PRD lleva `Pantallas:`, copia a la propuesta las líneas `- Maqueta:` de las pantallas que
+  construye ese cambio, también las de «no aplica», y escribe un criterio de aceptación por cada
+  pantalla y estado con maqueta, citándola por su ruta. Los PRDs de «esperan maqueta:» no los
+  propongas: les falta lo que dice esa lista.
 - No apruebes nada y no apliques nada.
 - Si debajo sale `⚠ el PRD repite secciones:`, no lo propongas: sus dos mitades pueden decir cosas
   distintas, y la propuesta escogería una sin que nadie lo decida. Enséñale al owner esos títulos,
@@ -119,6 +128,18 @@ sigue: la vuelta siguiente te lo da como `aplica`. Si ya la lleva cerrada, el ar
 solo falta la prueba nueva. En lo demás, no archives nada: con su respuesta, `ciclo.sh` vuelve a dar
 el cambio como `aplica`. Si estás en `/loop`, deja de programar vueltas.
 
+**`espera-maqueta <prd>…`.** A esos PRDs les falta algo de su maqueta, y no hay otro paso. Enseña la
+lista «esperan maqueta:» de `ciclo.sh`, con lo que falta a cada uno, pantalla por pantalla y estado
+por estado, y di cómo se completa:
+- cada estado, su PNG en disco y su línea `- Maqueta: <pantalla> · <estado> · <ruta>` en el PRD,
+  con la ruta desde la raíz; mejor en `<PRDS>/maquetas/`, que no ensucia el árbol para el ciclo;
+- o, en lugar de la ruta, `no aplica: <motivo>`, salvo en `con datos`;
+- la línea `Pantallas:` si falta, y `DESIGN_SYSTEM` en `kit.conf` si el PRD tiene pantallas y no
+  está declarado.
+
+La plantilla es `${CLAUDE_PLUGIN_ROOT}/plantillas/prd.md.ejemplo`. No escribas tú nada de eso. No
+hay nada más que hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
+
 **`aplica <cambio>`.** El flujo de siempre, con la ruta del cambio en cada pieza:
 0. Si aún no la lleva, añade `- En curso: AAAA-MM-DD` al final de su `tasks.md`, o de su
    `proposal.md` si no lleva lista, **antes de tocar nada**.
@@ -194,7 +215,7 @@ Nunca reescribas las anteriores.
 
 ```markdown
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
-- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
+- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | esperando al owner: maqueta | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```

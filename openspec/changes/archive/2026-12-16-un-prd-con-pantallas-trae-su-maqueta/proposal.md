@@ -173,6 +173,10 @@ Decisión del owner (2026-12-09): sí a cada una de las propuestas de abajo, tal
 5. **¿Un PRD que espera maqueta para la serie entera?** Propuesta: no. Se proponen y se aplican los
    demás, y la serie para en `espera-maqueta` solo cuando no queda nada más.
 
+Decisión del owner (2026-12-16): `espera-owner`, que se archivó después de escribir esta propuesta,
+va antes que `espera-maqueta`: el orden queda `espera-aprobación` → `espera-owner` →
+`espera-maqueta` → `terminado`. Lo fija un escenario más del delta y su caso de banco.
+
 ## Impact
 
 - **Cambia**: `scripts/ciclo.sh` (marcas, acción, dependencia implícita y su cabecera de límites),

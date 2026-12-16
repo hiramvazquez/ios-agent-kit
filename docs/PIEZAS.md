@@ -593,10 +593,19 @@ Decide el paso siguiente de `/kit-ciclo` leyendo solo el disco. Lee los PRDs de 
 cambios activos y archivados, y une cada cambio con su PRD por la línea `- PRD:` de su propuesta.
 También lee marcas de texto: la aprobación del owner, el `- En curso:` que `/kit-ciclo`
 escribe al empezar a aplicar y el aparcado, en el acuerdo; y en cada PRD, su `Depende de:`, su
-`- Auditado:` y la línea del owner que dice que ha visto la auditoría. Responde `propone <prd>`,
-`revisa-árbol`, `cierra-auditoría <prd>…`, `audita <prd>…`, `espera-auditoría <prd>…`,
-`espera-aprobación`, `espera-owner <cambio>…`, `aplica <cambio>` o `terminado`, con lo que espera,
-lo aparcado y lo bloqueado debajo. Un cambio empezado al que solo le quedan tareas del owner, con
+`Pantallas:` y sus `- Maqueta:`, su `- Auditado:` y la línea del owner que dice que ha visto la
+auditoría. Responde `propone <prd>`, `revisa-árbol`, `cierra-auditoría <prd>…`, `audita <prd>…`,
+`espera-auditoría <prd>…`, `espera-aprobación`, `espera-owner <cambio>…`, `espera-maqueta <prd>…`,
+`aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo bloqueado debajo. Con
+`DESIGN_SYSTEM` en `kit.conf` —la ruta del PRD del design system, o varias—, todo PRD lleva
+`Pantallas: <nombre>…` o `Pantallas: ninguna`, y cada pantalla, una línea
+`- Maqueta: <pantalla> · <estado> · <ruta>` por cada uno de los cinco estados —`con datos`, `vacío`,
+`cargando`, `error` y `teclado`—, con un PNG en disco o `no aplica: <motivo>`, que `con datos` no
+admite. El PRD del design system cita al menos una maqueta que exista. Al que le falta algo no se
+propone: sale en «esperan maqueta:» con lo que falta, sin frenar a los demás, y sin otro paso la
+primera línea es `espera-maqueta`, después de `espera-owner`. Un PRD con pantallas sin
+`DESIGN_SYSTEM` tampoco se propone. Y una pantalla espera al design system como a un `Depende de:`;
+uno de fuera de `PRDS` está hecho si es un fichero que existe. Un cambio empezado al que solo le quedan tareas del owner, con
 alguna sin contestar (`tareas_del_owner`), no es el en curso: sale en «esperan al owner:» con
 ellas, y mientras espera no se empieza otro cambio, que sale en «bloqueados:»; proponer y auditar,
 sí. Sin otro paso, `espera-owner`, nunca `terminado`. Un `aplica`
@@ -615,9 +624,10 @@ tarea cerrada— siempre sigue antes que otro. Con
 `--aparcar <cambio>` imprime los dos comandos que lo aparcan, sacados de la misma lista de lo que
 no es código con la que mira el árbol. Con `--entrada <acción> [<resto>]` imprime la cabecera de
 una entrada de la bitácora con la hora del reloj, y sale con 1 si la acción no es una de las de su
-lista `ACCIONES`. Dos avisos con `⚠`, debajo de la acción y sin cambiarla: el PRD de `propone` que
-repite un `#` o un `##`, con los títulos, y la última entrada de `openspec/ciclo.md` sin hora, fuera
-de orden o con una acción que no es del ciclo. Solo lee, como `estado.sh`, y tiene banco.
+lista `ACCIONES`. Tres avisos con `⚠`, debajo de la acción y sin cambiarla: el PRD de `propone` que
+repite un `#` o un `##`, con los títulos, la última entrada de `openspec/ciclo.md` sin hora, fuera
+de orden o con una acción que no es del ciclo, y cada ruta de `DESIGN_SYSTEM` que no existe tal
+cual. Solo lee, como `estado.sh`, y tiene banco.
 
 **Límites declarados:**
 - La aprobación es una línea de texto. Al agente le impide escribirla el hook de la aprobación
@@ -652,6 +662,19 @@ de orden o con una acción que no es del ciclo. Solo lee, como `estado.sh`, y ti
   cabecera a mano; el aviso sale en la vuelta siguiente.
 - De un PRD solo mira si repite un `#` o un `##` fuera de un bloque de código, y solo el que toca
   proponer: no ve texto repetido bajo títulos distintos, ni los PRDs de subcarpetas.
+- De una maqueta mira que el fichero exista y acabe en `.png`, no lo que dibuja ni su tamaño. Y solo
+  al proponer: si se borra después, el ciclo no lo ve. «no aplica» es texto, como la aprobación:
+  nada comprueba que el motivo sea cierto, y lo ve el owner en la propuesta, adonde se copia.
+- De las `- Maqueta:` de un PRD solo mira las de pantallas de su `Pantallas:`. Un nombre de pantalla
+  o de estado escrito de otra forma, o separado sin ` · `, cuenta como que falta, y `Pantallas:
+  Ninguna`, con mayúscula, es una pantalla. Las dos marcas cuentan también dentro de un bloque de
+  código, y una ruta absoluta o con `..` vale si el fichero existe.
+- `DESIGN_SYSTEM` separa sus rutas con espacios: una ruta con espacios no se distingue. Si una es de
+  `PRDS` se decide por su texto, sin distinguir mayúsculas, como el disco del Mac. Una que no existe
+  tal cual —uno de los PRDs, o un fichero de fuera— se avisa, y bloquea las pantallas como un
+  `Depende de:` sin resolver; con nada más que hacer, la serie da `terminado` con ellas en
+  «bloqueados:». Una absoluta, o con `./` en medio, que nombra un PRD de la serie cuenta como un
+  design system de fuera: si el fichero existe, está hecho, y no se avisa.
 
 ### `aprueba.sh` — la aprobación del owner
 

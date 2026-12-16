@@ -27,7 +27,9 @@ así que da igual que el contexto se compacte o que la sesión sea nueva.
 
 **`propone <prd>`.** Sigue `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Cuando partes de un PRD»:
 el flujo de `openspec-propose` con la ruta del PRD.
-- El `proposal.md` lleva la línea `- PRD: <ruta del PRD>`, que es lo que lo une a la serie.
+- El `proposal.md` lleva la línea `- PRD: <ruta del PRD>`, que es lo que lo une a la serie, y
+  junto a ella `- Tipo: <tipo>`, con el que le dé el criterio de «Cuántas rondas merece esto», en
+  el mismo `FLUJO.md`. De él sale el presupuesto del revisor, y el owner lo aprueba con el resto.
 - Si el PRD es largo, propón por trozos, **todos en este mismo paso**, cada uno con la misma
   línea `- PRD:`, y dilo en la bitácora. Un PRD con algún cambio ya no se vuelve a proponer, y
   cuenta como resuelto cuando sus cambios están archivados: un trozo sin proponer se perdería.

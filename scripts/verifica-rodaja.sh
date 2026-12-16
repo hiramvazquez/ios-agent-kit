@@ -264,11 +264,13 @@ echo "▶ las rondas del revisor las anota el kit"
 
 # Nacen del mismo día: en AppStarter y spm-pro el presupuesto se contaba de memoria y ninguna
 # ronda del revisor quedaba escrita. Un repositorio por caso, con el cambio commiteado.
+# ronda_repo <repo> [presupuesto] [tipo]
 ronda_repo() {
     repo_base "$1" no
     cambio "$TMP/$1" cambio-r "de rondas"
     [ -n "${2:-}" ] && printf -- '- Presupuesto del revisor: %s ronda\n' "$2" \
         >> "$TMP/$1/openspec/changes/cambio-r/tasks.md"
+    [ -n "${3:-}" ] && printf -- '- Tipo: %s\n' "$3" >> "$TMP/$1/openspec/changes/cambio-r/proposal.md"
     commitea "$TMP/$1" propuesta
 }
 CR=openspec/changes/cambio-r
@@ -319,6 +321,44 @@ S="$(rodaja "$TMP/sin_presupuesto" --revisada "$CR" GREEN)"
 contiene "$S" "sin presupuesto declarado"; caso $? \
     "un acuerdo sin presupuesto lo dice, en vez de suponer uno" \
     "sin línea de presupuesto se callaba"
+
+# Nacen de ValetLavanderia, medido el 2026-12-09: 42 de sus 55 cambios declararon 2 rondas fuera
+# cual fuera su tipo, y 12 lo superaron. Leen la tabla del `docs/FLUJO.md` real: si cambia de forma, se ponen en rojo.
+ronda_repo tipo_sin_presupuesto "" interfaz
+S="$(rodaja "$TMP/tipo_sin_presupuesto" --revisada "$CR" GREEN)"
+if contiene "$S" "sin presupuesto declarado" && contiene "$S" "interfaz, da 3" \
+    && contiene "$S" "«- Presupuesto del revisor: 3 rondas»" \
+    && ! grep -qE '^- Presupuesto del revisor:' "$TMP/tipo_sin_presupuesto/$CR/tasks.md" \
+        "$TMP/tipo_sin_presupuesto/$CR/proposal.md"; then
+    caso 0 "con tipo y sin presupuesto, dice la cifra del tipo"
+else
+    caso 1 "con tipo y sin presupuesto, dice la cifra del tipo" \
+        "el tipo no decía nada: el presupuesto se escribía de memoria"
+fi
+
+ronda_repo tipo_fuera "" otro
+S="$(rodaja "$TMP/tipo_fuera" --revisada "$CR" GREEN)"
+if contiene "$S" "sin presupuesto declarado" && contiene "$S" "«otro», no está en la tabla" \
+    && ! printf '%s\n' "$S" | grep -qE 'Presupuesto del revisor: [0-9]'; then
+    caso 0 "un tipo que no está en la tabla lo dice y no sugiere nada"
+else
+    caso 1 "un tipo que no está en la tabla lo dice y no sugiere nada" \
+        "un tipo mal escrito se callaba, o sugería una cifra que no es de nadie"
+fi
+
+ronda_repo tipo_distinto 2 transversal
+S="$(rodaja "$TMP/tipo_distinto" --revisada "$CR" AMBER)"
+contiene "$S" "ronda 1 de 2." && contiene "$S" "transversal, da 4"; caso $? \
+    "en la ronda 1, un presupuesto distinto del de su tipo se dice" \
+    "un transversal declaraba 2 rondas y nadie lo decía hasta agotarlas"
+
+echo "arreglo" >> "$TMP/tipo_distinto/base.txt"
+S="$(rodaja "$TMP/tipo_distinto" --revisada "$CR" GREEN)"
+if contiene "$S" "ronda 2 de 2" && ! contiene "$S" "transversal"; then
+    caso 0 "la ronda 2 no lo repite"
+else
+    caso 1 "la ronda 2 no lo repite" "repetirlo en cada ronda es ruido: a partir de la 1 lo decide el owner"
+fi
 
 echo "▶ la ronda trae su informe"
 

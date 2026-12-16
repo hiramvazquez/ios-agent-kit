@@ -35,9 +35,13 @@ y escribe en `openspec/changes/proj-482-listado-no-recarga/`:
 
 | fichero | qué lleva |
 |---|---|
-| `proposal.md` | el porqué, el alcance, el **fuera de alcance** y los **criterios de aceptación** |
+| `proposal.md` | el porqué, el alcance, el **fuera de alcance**, los **criterios de aceptación** y el **tipo** |
 | `specs/<dominio>/spec.md` | el delta: qué se comporta distinto, en `SHALL` + escenarios `WHEN`/`THEN` |
 | `tasks.md` | la checklist ejecutable |
+
+El tipo va en una línea propia, `- Tipo: dominio`, con uno de los cuatro de
+[Cuántas rondas merece esto](#cuántas-rondas-merece-esto). De él sale cuántas rondas de revisor
+se pagan, así que lo apruebas con el resto: si no te cuadra, corrígelo aquí, no a mitad.
 
 Las reglas de tu `openspec/config.yaml` se le inyectan solas. Dos que importan:
 
@@ -435,31 +439,38 @@ cita. `grep` los encuentra siempre.
 ## Cuántas rondas merece esto
 
 La tabla de arriba decide qué artefactos escribes. Esta decide **cuántas vueltas de revisor
-pagas** —y de juez, si decides invocarlo—, que es donde de verdad se va el coste.
-Presupuéstalas antes de invocar a nadie, según lo que vayas a poner bajo juicio:
+pagas**, que es donde de verdad se va el coste. Decide por el **tipo del cambio**, que va en la
+línea `- Tipo:` de su `proposal.md`: la escribe quien propone y tú la apruebas con el resto del
+acuerdo, así que el presupuesto lo ves antes de aprobar.
 
-| lo que se pone bajo juicio | rondas a presupuestar |
-|---|---|
-| código con tests que pasan o fallan | **1–2** |
-| código sin tests, o cuyo efecto se ve leyendo | 2–3 |
-| prosa: un prompt, una spec, una norma | **2, y prepárate para parar** |
-| **las dos cosas** — código y una norma nueva | **manda la prosa**: presupuesta como si fuera solo eso |
+| tipo | rondas del revisor | qué toca |
+|---|---|---|
+| **transversal** | 4 | algo de lo que dependen todas las pantallas o todos los módulos —la navegación, la cáscara, el contenedor o la raíz de composición, la base común, las reglas de módulos, el build—, o rehace a la vez pantallas de varias features |
+| **interfaz** | 3 | lo que se ve o cómo se usa una pantalla o el design system, aunque traiga su lógica y sus datos |
+| **dominio** | 2 | reglas de negocio, datos, sincronización o servidor. Ninguna pantalla cambia de aspecto ni de navegación; un texto de error sí puede |
+| **prosa** | 2, y prepárate para parar | no toca código: reglas, `AGENTS.md`, docs, un prompt |
 
-La última fila no dispara porque el cambio *tenga* delta de spec —eso lo cumplen todos—.
-Dispara cuando la prosa es **lo que se juzga**: el cambio reescribe un prompt, una norma o una
-spec, y eso es el producto entregado. Ahí no hay tests que cierren nada, y cada arreglo
-reescribe la norma: por eso no converge sola. El tamaño del cambio mueve el coste de una
-ronda mucho menos que el número de rondas, así que **acotar las rondas rinde más que acotar
-el alcance**.
+- **Si encajan dos, manda el de más rondas.** Un cambio que rehace una pantalla y toca la
+  navegación de la base común es transversal: quien lo revisa tiene que mirar todas las
+  pantallas.
+- **El tamaño no cuenta.** Mueve el coste de una ronda mucho menos que el número de rondas, así
+  que **acotar las rondas rinde más que acotar el alcance**.
+- **Son rondas del revisor.** El tope del juez es otro eje y vive en `agents/aceptacion.md`.
+- **La prosa no converge sola**: no hay tests que cierren nada, y cada arreglo reescribe la norma.
+
+Límite: las cifras salen de un solo proyecto, ValetLavanderia, medido el 2026-12-09 sobre 55
+cambios. Son el percentil 75 de cada tipo, una cifra de partida: lo que la supere lo decides
+tú, como abajo.
 
 ### Qué hacer cuando se agote
 
 **Para y decide tú.** Puedes pagar otra vuelta, partir el cambio, o archivar con la deuda
 escrita en el acuerdo si lo que queda no es del producto (paso 7). Lo que no vale es seguir
 por inercia. El tope del juez es lo mismo por el otro lado: él lo detecta desde dentro —dos
-rondas sin cambiar lo que el código hace— y el presupuesto lo declaras tú antes, en el acuerdo,
-con la línea que dice `/kit-revisa`. El kit anota cada ronda del revisor al marcarla, avisa
-cuando una agota el presupuesto, y `/kit-estado` dice en cuál va cada cambio.
+rondas sin cambiar lo que el código hace— y el presupuesto se declara antes, en el acuerdo,
+con la cifra de su tipo y la línea que dice `/kit-revisa`. El kit anota cada ronda del revisor
+al marcarla, avisa cuando una agota el presupuesto, y `/kit-estado` dice en cuál va cada cambio
+y qué da su tipo.
 
 ## Los tres sitios donde decide un humano
 

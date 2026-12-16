@@ -88,15 +88,33 @@ principio_cambio() {
     if [ -n "$intro" ]; then SUELO="$(git rev-parse --verify --quiet "${intro}^" || echo "$intro")"; fi
 }
 
-# Las líneas de ronda y de presupuesto que se leen del acuerdo. Una sola expresión por tipo de
-# línea, aquí: la escribe `rodaja.sh --revisada` (la del revisor), quien invoca al juez (la
-# suya) y quien orquesta (el presupuesto), y las leen `rodaja.sh` y `estado.sh`. Una línea con
-# otro formato no se cuenta, y nadie avisa: es el límite declarado de `coste-del-juicio`.
-# La de `rodaja.sh --cierra` dice lo que se archiva sin revisar: no es una ronda.
+# Las líneas de ronda, de presupuesto y de tipo que se leen del acuerdo. Una sola expresión por
+# tipo de línea, aquí: la escribe `rodaja.sh --revisada` (la del revisor), quien invoca al juez (la
+# suya), quien orquesta (el presupuesto) y quien propone (el tipo, en `proposal.md`), y las leen
+# `rodaja.sh` y `estado.sh`. Una línea con otro formato no se cuenta, y nadie avisa: es el límite
+# declarado de `coste-del-juicio`. La de `rodaja.sh --cierra` dice lo que se archiva sin revisar.
 RE_RONDA_REVISOR='^- Ronda [0-9]+ del revisor: '
 RE_RONDA_JUEZ='^- Ronda [0-9]+ del juez: '
 RE_PRESUPUESTO='^- Presupuesto del revisor: [0-9]+ ronda'
 RE_SIN_REVISAR='^- Sin revisar al cerrar: '
+RE_TIPO='^- Tipo: '
+
+# rondas_del_tipo <tipo> — imprime las rondas del revisor que da a ese tipo la tabla de «Cuántas
+# rondas merece esto», en el `docs/FLUJO.md` del kit, o nada si no está. La norma vive allí: la fila
+# es la de primera celda `**<tipo>**`, comparada como texto, y la cifra abre la segunda.
+# LÍMITE DECLARADO: si la tabla cambia de forma, no da cifra y quien la lea dirá que el tipo no está en
+# la tabla, que es falso; `verifica-rodaja.sh` lee la real y se pone en rojo antes de publicar.
+rondas_del_tipo() {
+    [ -n "$1" ] || return 0
+    T="**$1**" awk -F'|' '
+        /^## / { dentro = ($0 == "## Cuántas rondas merece esto") }
+        dentro && NF > 3 {
+            c = $2; gsub(/^ +| +$/, "", c)
+            if (c == ENVIRON["T"] && match($3, /^ *[0-9]+/)) {
+                n = substr($3, 1, RLENGTH); gsub(/ /, "", n); print n; exit
+            }
+        }' "$DIR/../docs/FLUJO.md" 2>/dev/null
+}
 
 # fichero_rondas <cambio> — imprime dónde van las líneas de ronda: `tasks.md`, o su
 # `proposal.md` si el cambio no lleva lista. Es la regla que ya tenía el juez.
@@ -132,11 +150,17 @@ huella_acuerdo() {
 #     PRESUPUESTO  las rondas declaradas, o vacío si no hay línea
 #     JUEZ_N       cuántas rondas del juez hay anotadas
 #     JUEZ_ULTIMO  el veredicto de la última, o vacío
+#     TIPO              el de la línea `- Tipo:` de su `proposal.md`, o vacío
+#     PRESUPUESTO_TIPO  las rondas que da a ese tipo la tabla (`rondas_del_tipo`), o vacío
 #
 # Se llama SIN subshell. `|| true` por lo mismo que en `recuento_tareas`.
 rondas_cambio() {
     REV_N=0; REV_ULTIMO=""; REV_HUELLA1=""; PRESUPUESTO=""; JUEZ_N=0; JUEZ_ULTIMO=""
     local f rev juez
+    # shellcheck disable=SC2034
+    TIPO="$(grep -E "$RE_TIPO" "$1/proposal.md" 2>/dev/null | tail -1 | sed -E 's/^- Tipo: *//; s/[[:space:]]+$//')"
+    # shellcheck disable=SC2034
+    PRESUPUESTO_TIPO="$(rondas_del_tipo "$TIPO")"
     f="$(fichero_rondas "$1")"
     [ -f "$f" ] || return 0
     rev="$(grep -E "$RE_RONDA_REVISOR" "$f" 2>/dev/null || true)"

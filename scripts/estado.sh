@@ -10,7 +10,8 @@
 #     (`lib-kit.sh`), y las líneas abiertas de `openspec/pendientes-del-owner.md`;
 #   - el trabajo sin guardar, de `git status`;
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
-#   - sus rondas y si el juez está indicado, de `rondas_cambio` y `juez_indicado` (`lib-kit.sh`);
+#   - sus rondas, su tipo y si el juez está indicado, de `rondas_cambio` y `juez_indicado`
+#     (`lib-kit.sh`);
 #   - la firma, de `verifica.sh --comprueba`, que es el veredicto de la puerta de commit;
 #   - el tamaño de las reglas escritas, de `reglas_sobre_tope` (`lib-kit.sh`);
 #   - la lógica repetida, de `busca-duplicados.py`;
@@ -33,8 +34,8 @@
 #   - Su banco, `verifica-estado.sh`, mira lo del owner y la línea del juez. El resto de la salida
 #     no la comprueba nada salvo leerla; lo que decide cada línea sí vive en piezas con banco.
 #   - Una tarea del owner con otra forma cuenta como del agente, y no sale en su bloque.
-#   - Una línea de ronda o de presupuesto escrita a mano con otro formato no se cuenta, y aquí no
-#     se avisa de ella.
+#   - Una línea de ronda, de presupuesto o de tipo escrita a mano con otro formato no se cuenta, y
+#     aquí no se avisa de ella.
 #   - El `git diff HEAD` con el que `verifica.sh --comprueba` calcula la huella sí refresca la
 #     caché del índice (`.git/index`): `GIT_OPTIONAL_LOCKS` lo respeta `git status`, y `git
 #     diff` no. Lo stageado no cambia; evitarlo exigiría cambiar la huella.
@@ -153,6 +154,14 @@ else
                 REV="ronda $REV_N de $PRESUPUESTO, presupuesto agotado · última $REV_ULTIMO"
             else
                 REV="ronda $REV_N de $PRESUPUESTO · última $REV_ULTIMO"
+            fi
+            # La cifra del tipo, solo cuando dice algo: sin presupuesto, o con otro.
+            if [ -n "$TIPO" ] && [ -z "$PRESUPUESTO_TIPO" ]; then
+                REV="$REV · tipo $TIPO, que no está en la tabla"
+            elif [ -n "$TIPO" ] && [ "${PRESUPUESTO:-0}" -ne "$PRESUPUESTO_TIPO" ]; then
+                REV="$REV · tipo $TIPO, la tabla da $PRESUPUESTO_TIPO"
+            elif [ -n "$TIPO" ]; then
+                REV="$REV · tipo $TIPO"
             fi
             echo "      revisor: $REV"
             if [ "$JUEZ_N" -gt 0 ]; then

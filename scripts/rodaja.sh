@@ -232,13 +232,24 @@ if [ "$MODO" = revisada ]; then
         N=$((REV_N + 1))
         anota "$F" "- Ronda $N del revisor: $VEREDICTO · acuerdo $(huella_acuerdo "$ACT")$SUFIJO"
         echo "📝 ronda $N del revisor anotada en $F: $VEREDICTO"
-        if [ -z "$PRESUPUESTO" ]; then
+        # El tipo sugiere la cifra y no la supone: sin línea de presupuesto no se cuenta contra nada.
+        if [ -z "$PRESUPUESTO" ] && [ -n "$PRESUPUESTO_TIPO" ]; then
+            echo "   sin presupuesto declarado. Su tipo, $TIPO, da $PRESUPUESTO_TIPO en la tabla de rondas del kit:"
+            echo "   escríbelo en el acuerdo como «- Presupuesto del revisor: $PRESUPUESTO_TIPO rondas»."
+        elif [ -z "$PRESUPUESTO" ]; then
             echo "   sin presupuesto declarado: escríbelo en el acuerdo como «- Presupuesto del revisor: N rondas»."
+            [ -z "$TIPO" ] || echo "   su tipo, «${TIPO}», no está en la tabla de rondas del kit (docs/FLUJO.md)."
         elif [ "$N" -lt "$PRESUPUESTO" ]; then
             echo "   ronda $N de $PRESUPUESTO."
         else
             echo "⚠️  ronda $N de $PRESUPUESTO: presupuesto agotado. Para y decide el owner: otra ronda,"
             echo "   partir el cambio, o archivar con la deuda escrita en el acuerdo."
+        fi
+        # Solo en la 1: después, un presupuesto distinto suele ser decisión del owner.
+        if [ "$N" -eq 1 ] && [ -n "$PRESUPUESTO" ] && [ -n "$PRESUPUESTO_TIPO" ] \
+            && [ "$PRESUPUESTO" -ne "$PRESUPUESTO_TIPO" ]; then
+            echo "   su tipo, $TIPO, da $PRESUPUESTO_TIPO en la tabla de rondas del kit: si no lo decidió el owner,"
+            echo "   corrige la línea de presupuesto."
         fi
     fi
     # Con RED no se marca: lo que el revisor rechazó tiene que volver a entrar en la rodaja.

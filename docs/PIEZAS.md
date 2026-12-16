@@ -370,7 +370,19 @@ planificación y ficheros nuevos sin trackear incluidos, que es lo que necesita 
 `proposal.md` si no lo lleva—, dice en qué ronda va contra el presupuesto declarado y, salvo con
 RED, mueve la marca. La huella es la del acuerdo sin la lista de tareas ni las líneas de ronda
 y de presupuesto, y es lo que usa
-`/kit-estado` para saber si el acuerdo cambió después de la primera ronda.
+`/kit-estado` para saber si el acuerdo cambió después de la primera ronda. La línea `- Tipo:` sí
+cuenta: cambiar el tipo después de la ronda 1 es cambiar el acuerdo, y añadirlo también, aunque el
+alcance siga igual.
+
+Si el `proposal.md` lleva `- Tipo:`, `--revisada` lee la cifra de ese tipo de la tabla de
+[FLUJO.md](FLUJO.md#cuántas-rondas-merece-esto), sin copiarla (`rondas_del_tipo`, en `lib-kit.sh`),
+y la sugiere sin suponerla: sin línea de presupuesto sigue diciendo que no hay, y añade cuántas da
+su tipo y cómo escribirlo; un tipo que no está en la tabla lo dice, sin sugerir nada. En la ronda 1,
+si el presupuesto no es el de su tipo, lo dice; después no lo repite, porque suele ser decisión del
+owner. No bloquea nada. **Límite:** lee la tabla por su forma —primera celda en negrita con el tipo,
+la cifra abriendo la segunda—; si cambia, la sugerencia calla y dice, en falso, que el tipo no está
+en la tabla; su banco, que lee la tabla real, se pone en rojo antes de publicar. Y con presupuesto declarado, un tipo que no está en la tabla no se dice en la ronda
+1: solo lo dice `/kit-estado`.
 
 Si el proyecto declara `NORMAS`, `--revisada` pide además `--informe <fichero|->`, el mensaje del
 revisor tal cual, y no anota la ronda ni mueve la marca si su `VERDICT:` no es el que se le pasa, si
@@ -563,6 +575,11 @@ La línea del juez de un cambio empieza por «espera al owner» si alguna de esa
 contestada, y dice por qué: sin resultado, en otro dispositivo, con una falla que ningún cambio
 arregla, o con el resultado escrito y la casilla sin marcar. `/kit-acepta` no se lanza entonces; es
 una instrucción, y nada lo impide. Lo decide `tareas_del_owner`, en `lib-kit.sh`.
+
+La línea del revisor dice el tipo del cambio si su `proposal.md` lleva `- Tipo:` y, cuando no hay
+presupuesto o es otro, la cifra que le da la tabla de rondas, o que no está en ella. Lo lee con la
+misma función que `rodaja.sh --revisada`. **Límite:** una línea de tipo con otra forma no se
+reconoce, y no avisa.
 
 Su banco, `verifica-estado.sh`, cubre lo del owner y la línea del juez, no el resto de la pantalla.
 **Límites:** de cada tarea enseña solo su primera línea, y una escrita de otra forma no sale. De

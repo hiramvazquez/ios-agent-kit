@@ -9,9 +9,16 @@ de `proposal.md` si el cambio no lleva lista—, con esta línea exacta:
 - Presupuesto del revisor: 2 rondas
 ```
 
-Cuántas, lo dice la tabla de `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, bajo «rondas a
-presupuestar»: decide por lo que se pone bajo juicio, no por el tamaño. El kit anota cada ronda
-al marcarla y te dice cuándo se agota; `/kit-estado` enseña en cuál va cada cambio.
+Cuántas, las que da a su tipo la tabla de `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Cuántas
+rondas merece esto». El tipo es la línea `- Tipo:` del `proposal.md`, que el owner aprobó con el
+resto; otra cifra, solo si la decide él. **Si el `proposal.md` no la lleva**, decide el tipo con
+el criterio de esa tabla, escribe la línea en el `proposal.md` y díselo al owner antes de la
+primera ronda. No bloquea. Si ya hubo alguna, no la añadas por tu cuenta: el kit lee el
+`proposal.md` tocado después de la ronda 1 como un acuerdo que cambió, y da el juez por indicado.
+Díselo al owner.
+
+El kit anota cada ronda al marcarla, te dice cuándo se agota y, sin presupuesto, cuántas da su
+tipo; `/kit-estado` enseña en cuál va cada cambio y su tipo.
 
 Lanza el sub-agente `reviewer` sobre **la rodaja pendiente**: lo que ha cambiado desde la
 última revisión marcada, no el cambio completo.

@@ -47,8 +47,8 @@ el flujo de `openspec-propose` con la ruta del PRD.
   construye ese cambio, también las de «no aplica», y escribe un criterio de aceptación por cada
   pantalla y estado con maqueta, citándola por su ruta. Los PRDs de «esperan maqueta:» no los
   propongas: les falta lo que dice esa lista.
-- Después de escribir las tareas, sigue `/kit-telefono` sobre el cambio: su última sección es la
-  prueba en el teléfono.
+- Después de escribir las tareas, sigue `/ios-agent-kit:kit-telefono <cambio>`: su última sección es
+  la prueba en el teléfono.
 - No apruebes nada y no apliques nada.
 - Si debajo sale `⚠ el PRD repite secciones:`, no lo propongas: sus dos mitades pueden decir cosas
   distintas, y la propuesta escogería una sin que nadie lo decida. Enséñale al owner esos títulos,
@@ -125,9 +125,9 @@ estén arreglados. No hay nada más que hacer sin el owner; si estás en
 hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 
 **`espera-owner <cambio>…`.** A esos cambios solo les quedan pruebas o tareas del owner, y no hay
-otro paso. Enséñale lo que espera —`/kit-estado` lo da lo primero, y `ciclo.sh`, debajo, en
-«esperan al owner:»— y cómo se contesta, que está en `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Lo que
-espera del owner». Si alguna sale con «falla sin cambio», sigue `/kit-telefono` sobre ese cambio:
+otro paso. Enséñale lo que espera —`/kit-estado` lo da lo primero, y `ciclo.sh`, debajo, en «esperan
+al owner:»— y cómo se contesta, que está en `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Lo que espera
+del owner». Si alguna sale con «falla sin cambio», sigue `/ios-agent-kit:kit-telefono <ese cambio>`:
 propone el cambio ligado que la arregla y añade su `→` al resultado. El ligado espera la aprobación
 del owner, como cualquiera; la falla no se arregla dentro del cambio que falló. En lo demás, no
 archives nada: con su respuesta, `ciclo.sh` vuelve a dar el cambio como `aplica`. Si estás en

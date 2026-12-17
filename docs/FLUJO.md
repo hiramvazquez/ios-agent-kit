@@ -331,9 +331,10 @@ Una prueba en tu teléfono, un despliegue, unos datos: lo que solo puedes hacer 
 sección del `tasks.md`: una tarea por pantalla que el cambio construye o cambia y por teléfono de
 `TELEFONOS`, en Release, y una por criterio que solo se ve en el dispositivo. Sale del acuerdo, y
 sin `TELEFONOS` en `kit.conf` no se escribe. `/kit-ciclo` la pide al proponer; fuera del ciclo, se
-invoca sobre el cambio. Cuando le cuentes lo que viste, anota tus resultados, y por cada falla abre
-un cambio del mismo PRD, con `- Sale de la prueba: <cambio> · <tarea>`, que espera tu aprobación; tu
-resultado acaba en `→ <ese cambio>`. `/kit-estado` avisa de un cambio con maquetas que no tiene
+pide con `/ios-agent-kit:kit-telefono <cambio>`, entero: con el cambio detrás, el corto no existe.
+Cuando le cuentes lo que viste, anota tus resultados, y por cada falla abre un cambio del mismo PRD,
+con `- Sale de la prueba: <cambio> · <tarea>`, que espera tu aprobación; tu resultado acaba en
+`→ <ese cambio>`. `/kit-estado` avisa de un cambio con maquetas que no tiene
 ninguna prueba en un dispositivo.
 
 **Cuenta como contestada** si está marcada y su último resultado dice `bien` o `hecho`, sin ninguna

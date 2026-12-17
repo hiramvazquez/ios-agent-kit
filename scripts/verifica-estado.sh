@@ -134,7 +134,8 @@ nada_del_owner() { [ "$(antes_de_la_rama "$1")" = "▶ Espera del owner: nada" ]
 proyecto maqueta_sin_telefono ds-5 '- [ ] 6.3 Owner: despliega `sync-config`'
 maquetas maqueta_sin_telefono ds-5 '- Maqueta: Pedido · con datos · docs/prd/maquetas/pedido-con-datos.png' \
     '- Maqueta: Pedido · teclado · no aplica: no tiene campos de texto'
-contiene "$(antes_de_la_rama maqueta_sin_telefono)" "ds-5: cita 1 maqueta(s) y $AVISO"; caso $? \
+contiene "$(antes_de_la_rama maqueta_sin_telefono)" \
+    "ds-5: cita 1 maqueta(s) y $AVISO — la escribe /ios-agent-kit:kit-telefono ds-5"; caso $? \
     "un cambio que cita una maqueta con ruta y no tiene ninguna tarea «Owner, en …» se avisa, aunque tenga otras del owner"
 
 # El mismo cambio con su prueba, sin hacer y ya contestada.

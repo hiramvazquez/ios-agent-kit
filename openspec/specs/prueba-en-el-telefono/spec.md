@@ -11,7 +11,7 @@ fallo. Eso es del owner.
 
 ### Requirement: La lista sale del acuerdo
 
-`/kit-telefono <cambio>` SHALL escribir la última sección del `tasks.md`, «En el teléfono», con
+`/ios-agent-kit:kit-telefono <cambio>` SHALL escribir la última sección del `tasks.md`, «En el teléfono», con
 tareas del owner:
 - una por pantalla que el acuerdo construye o cambia y por teléfono de `TELEFONOS`;
 - una por criterio que solo se ve en el dispositivo.

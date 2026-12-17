@@ -73,10 +73,11 @@ while IFS= read -r c; do
         [ "$estado" = contestada ] && continue
         OWNER="${OWNER}  · ${c##*/} · ${num:-sin número}${disp:+, en $disp}: ${que} — ${estado//-/ }"$'\n'
     done < <(printf '%s' "$OWNER_TAREAS")
-    # Pantallas con maqueta y ninguna prueba en un dispositivo: se vieron solo en el simulador.
+    # Pantallas con maqueta y ninguna prueba en un dispositivo: se vieron solo en el simulador. El
+    # comando va entero: con argumentos, Claude Code no reconoce el nombre corto.
     maquetas_del_cambio "$c"
     if [ "$MAQUETAS_N" -gt 0 ] && [ -z "$CON_DISPOSITIVO" ]; then
-        OWNER="${OWNER}  ⚠️  ${c##*/}: cita $MAQUETAS_N maqueta(s) y no tiene ninguna prueba en el teléfono — la escribe /kit-telefono"$'\n'
+        OWNER="${OWNER}  ⚠️  ${c##*/}: cita $MAQUETAS_N maqueta(s) y no tiene ninguna prueba en el teléfono — la escribe /ios-agent-kit:kit-telefono ${c##*/}"$'\n'
     fi
 done < <(printf '%s' "$ACTIVOS")
 if [ -f "$PENDIENTES" ]; then

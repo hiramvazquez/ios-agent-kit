@@ -131,6 +131,28 @@ Si tu `kit.conf` declara `reglas()` —las reglas de texto de tu proyecto, de ca
 la verificación las corre como un paso más, «reglas del proyecto», y una rota lo pone en rojo con
 su `fichero:línea`. Para probarlas sin compilar, `scripts/reglas.sh` del kit.
 
+### Si toca una pantalla con maqueta: `/kit-compara`
+
+```
+/kit-compara
+```
+
+Entre verificar y revisar, en todo cambio para el que `capturas.sh` da algún par: el que crea una
+pantalla con maqueta y el que toca una aprobada, por su vista o por un componente que esa vista usa,
+aunque su acuerdo no la cite. Después de verificar, porque solo vale una captura de esa
+verificación; antes de revisar, porque arreglar la pantalla cambia el diff que se revisa.
+
+El revisor visual, un sub-agente con contexto fresco, mira cada par —la maqueta y la captura— de
+arriba abajo. **Bloquea** lo que cambia qué hay en la pantalla: falta algo, sobra algo, el orden o
+el texto son otros. **Avisa** de lo que cambia cómo se ve: color, tamaño o espacio. Con AVISA, ves
+los avisos y se sigue. Con BLOQUEA, se arregla la pantalla o aceptas la diferencia, con
+`- Diferencia aceptada: <pantalla> · <estado> · <qué>` en el `proposal.md`, y se verifica y compara
+otra vez: dos BLOQUEA seguidos como mucho, y si la segunda sigue en BLOQUEA, decides tú. Cada ronda
+queda anotada con el diff que miró, y lo que arregla el revisor lo cambia: tras su última ronda, y
+otra vez antes de cerrar, se compara de nuevo si `capturas.sh --sin-comparar` nombra pares. Y una
+diferencia aceptada pide al juez antes de archivar. Sin `CAPTURAS` en `kit.conf`, no hay nada que
+comparar.
+
 ## 5. El reviewer — *¿esto rompe algo?*
 
 ```
@@ -404,11 +426,13 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    `/kit-aprueba <cambio>…`, que escribe la línea y su entrada en la bitácora, o escribiendo tú
    `- Aprobado por el owner: AAAA-MM-DD` al final de su `proposal.md`. El agente no la escribe,
    aunque se lo pidas: te dirá que teclees el comando. El ciclo no aprueba nada solo.
-3. **Fase 2, de uno en uno.** Aplica los aprobados con el flujo de siempre: verificar, revisar
-   con presupuesto, juez si está indicado, archivar y commit por la puerta. Al empezar uno, el
-   ciclo escribe `- En curso:` en su acuerdo, y mientras no esté archivado ni aparcado no empieza
-   otro. Un PRD con `Depende de: <otro PRD>`, en una línea propia y sin negrita, espera a que el
-   otro esté archivado, y uno con pantallas espera además al del design system.
+3. **Fase 2, de uno en uno.** Aplica los aprobados con el flujo de siempre: verificar, comparar con
+   la maqueta si hay pares, revisar con presupuesto, juez si está indicado o hay una diferencia
+   aceptada, archivar y commit por la puerta. Dos rondas seguidas del revisor visual en BLOQUEA
+   aparcan el cambio. Al empezar uno, el ciclo escribe `- En curso:` en su acuerdo, y mientras no
+   esté archivado ni aparcado no empieza otro. Un PRD con `Depende de: <otro PRD>`, en una línea
+   propia y sin negrita, espera a que el otro esté archivado, y uno con pantallas espera además al
+   del design system.
 
    **Lo que espera de ti no se aplica en bucle.** Si a un cambio solo le quedan tus pruebas o tus
    tareas, escritas como en «Lo que espera del owner», el ciclo commitea su código sin archivarlo y
@@ -492,7 +516,9 @@ acuerdo, así que el presupuesto lo ves antes de aprobar.
   pantallas.
 - **El tamaño no cuenta.** Mueve el coste de una ronda mucho menos que el número de rondas, así
   que **acotar las rondas rinde más que acotar el alcance**.
-- **Son rondas del revisor.** El tope del juez es otro eje y vive en `agents/aceptacion.md`.
+- **Son rondas del revisor.** El tope del juez es otro eje y vive en `agents/aceptacion.md`. Las del
+  revisor visual tampoco cuentan aquí: van aparte, en `/kit-compara`, con su propio tope: dos
+  BLOQUEA seguidos.
 - **La prosa no converge sola**: no hay tests que cierren nada, y cada arreglo reescribe la norma.
 
 Límite: las cifras salen de un solo proyecto, ValetLavanderia, medido el 2026-12-09 sobre 55

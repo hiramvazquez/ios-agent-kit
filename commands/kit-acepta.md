@@ -23,7 +23,9 @@ final, con la cabeza fresca.
 - o cuando quien orquesta no es quien acordó.
 
 `/kit-estado` mide los dos primeros por cada cambio activo y dice «juez indicado» con su motivo;
-el tercero no se puede medir y lo sabes tú. Cuesta una ronda entera, así que la decisión de
+el tercero no se puede medir y lo sabes tú. Y lo manda `/kit-compara` en un cambio cuyo acuerdo
+lleva una `- Diferencia aceptada:`: si se aceptó antes de la primera ronda del revisor, la medida
+no la ve. Cuesta una ronda entera, así que la decisión de
 pagarla sigue siendo tuya, y conviene tomarla al empezar, con el presupuesto de rondas de
 `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md` delante.
 

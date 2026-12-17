@@ -143,15 +143,21 @@ hay nada más que hacer sin el owner; si estás en `/loop`, deja de programar vu
 **`aplica <cambio>`.** El flujo de siempre, con la ruta del cambio en cada pieza:
 0. Si aún no la lleva, añade `- En curso: AAAA-MM-DD` al final de su `tasks.md`, o de su
    `proposal.md` si no lleva lista, **antes de tocar nada**.
-1. Aplicar sus tareas (`openspec-apply-change`).
-2. `/kit-verifica`.
+1. Aplicar sus tareas (`openspec-apply-change`). Por cada pantalla con maqueta que implementa,
+   escribe su `- Vista: <pantalla> · <fichero>[, <fichero>…]` donde van las rondas.
+2. `/kit-verifica`. Después, si `capturas.sh` da algún par —también el de una pantalla aprobada que
+   el cambio toca sin citarla—, `/kit-compara`, antes de revisar. Sin `CAPTURAS` no se compara.
 3. Antes de la primera ronda, la línea de presupuesto que pide `/kit-revisa`.
-4. `/kit-revisa`, marcando cada ronda con su veredicto.
-5. `/kit-estado`: si dice «juez indicado», `/kit-acepta`.
-6. Cerrar con `rodaja.sh --cierra` como dice `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, en «Archivar»,
-   y archivar (`openspec-archive-change`, con su sincronización de specs). Después, la entrada de
-   la bitácora y el commit por la puerta: stageando por nombre, y en comandos separados de la
-   verificación.
+4. `/kit-revisa`, marcando cada ronda con su veredicto. Tras la última, si
+   `capturas.sh --sin-comparar` nombra pares, `/kit-compara` otra vez, como dice él en «Después de
+   revisar».
+5. `/kit-estado`: si dice «juez indicado», o si el acuerdo lleva una `- Diferencia aceptada:`,
+   `/kit-acepta`.
+6. Antes de cerrar, `capturas.sh --sin-comparar` otra vez y, si nombra pares, `/kit-compara`, como
+   dice él en «Después de revisar». Cerrar con `rodaja.sh --cierra` como dice
+   `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, en «Archivar», y archivar (`openspec-archive-change`, con
+   su sincronización de specs). Después, la entrada de la bitácora y el commit por la puerta:
+   stageando por nombre, y en comandos separados de la verificación.
 
 Si al acabar sus tareas `/kit-estado` dice «espera al owner» en ese cambio, haz del 2 al 4 y
 commitea el código por la puerta **sin archivar**, con la entrada
@@ -177,6 +183,8 @@ Se aparca justo donde el kit reserva la decisión al owner:
 - un RED del revisor que no se resuelve dentro del presupuesto;
 - un presupuesto agotado con un arreglo que cambia el código y nadie ha revisado;
 - un DEVUELTO del producto o un ACUERDO-ROTO del juez;
+- dos rondas seguidas de `/kit-compara` en BLOQUEA, sea cual sea su número, con
+  `- Aparcado: BLOQUEA del revisor visual`;
 - aplicar exige cambiar el alcance del acuerdo;
 - `/kit-verifica` avisa de un duplicado nuevo que toca el cambio.
 
@@ -217,8 +225,12 @@ Nunca reescribas las anteriores.
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
 - resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | esperando al owner: maqueta | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
+- visual: N rondas (veredictos) | sin pares | sin comparar: el proyecto no declara CAPTURAS
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```
+
+Con AVISA, la línea `visual:` lleva también los avisos, tal cual y separados por «;»: en el bucle
+nadie los ve en el chat, y tras archivar no hay de dónde volver a sacarlos.
 
 La cabecera no la escribas tú: es la salida de
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/ciclo.sh" --entrada <acción> "<prd> → <cambio>"`, pedida justo

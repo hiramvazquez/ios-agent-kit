@@ -25,3 +25,7 @@ mientras la lleve. Aparcan:
 - **WHEN** la segunda ronda del visual de un cambio da `BLOQUEA` dentro de `/kit-ciclo`
 - **THEN** el cambio queda con `- Aparcado: BLOQUEA del revisor visual`
 - **AND** `ciclo.sh` no lo vuelve a dar como `aplica`
+
+Decisión del owner (2026-12-17), tras el AMBER de la ronda 2 del revisor: «la segunda ronda» se lee
+como la segunda de dos seguidas en `BLOQUEA`, sea cual sea su número. Una vuelta a comparar tras un
+`COMO-LA-MAQUETA` o un `AVISA` empieza la cuenta de cero.

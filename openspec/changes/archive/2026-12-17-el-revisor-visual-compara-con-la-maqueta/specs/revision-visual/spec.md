@@ -40,13 +40,22 @@ la barra de estado del sistema y la familia de la letra. Sin bloqueos ni avisos 
 Una línea `- Diferencia aceptada: <pantalla> · <estado> · <qué>` en el acuerdo SHALL hacer que el
 agente liste esa diferencia como aceptada y no la cuente. La escribe el owner, o el agente si el
 owner se lo pide nombrando el cambio. Mueve la huella del acuerdo: aceptar una diferencia cambia lo
-acordado.
+acordado. Con una en el acuerdo, `/kit-compara` y `/kit-ciclo` SHALL mandar `/kit-acepta` antes de
+archivar.
 
 #### Scenario: El owner acepta una diferencia
 
 - **WHEN** falta el saldo en la captura de `Cliente` y el acuerdo lleva `- Diferencia aceptada:
   Cliente · con datos · sin saldo hasta el PRD 12`
 - **THEN** el agente la lista como aceptada y no da `BLOQUEA` por ella
+
+#### Scenario: Con una diferencia aceptada, el juez
+
+- **WHEN** el acuerdo lleva una `- Diferencia aceptada:` y `/kit-estado` no dice «juez indicado»
+- **THEN** `/kit-acepta` corre antes de archivar
+
+Decisión del owner (2026-12-17): la medida del juez compara con la huella de la primera ronda del
+revisor, y la diferencia se acepta antes; por eso lo manda el comando. Lo cazó el revisor, ronda 1.
 
 ### Requirement: `/kit-compara` corre en todo cambio con pares
 
@@ -67,6 +76,36 @@ a verificar y comparar: dos rondas como mucho.
 - **WHEN** la ronda 1 da `BLOQUEA`, se arregla la pantalla, se verifica y la ronda 2 da
   `COMO-LA-MAQUETA`
 - **THEN** el acuerdo lleva las dos rondas del visual, cada una con su diff
+
+#### Scenario: Se verificó después de comparar
+
+- **WHEN** la ronda del visual dio `COMO-LA-MAQUETA`, un arreglo del revisor obliga a verificar otra
+  vez y `capturas.sh --sin-comparar` nombra los pares del cambio
+- **THEN** `/kit-compara` corre otra vez antes de cerrar, y esa ronda no cuenta en las dos
+
+Decisión del owner (2026-12-17), tras el AMBER de la ronda 1 del revisor: la ronda va atada al diff
+de la firma, y sin volver a comparar casi todo cambio con pares cerraba «sin comparar».
+
+#### Scenario: Dos BLOQUEA seguidos, no dos rondas
+
+- **WHEN** la ronda 1 del visual da `BLOQUEA`, la 2 `COMO-LA-MAQUETA` y la 3, tras la última ronda
+  del revisor, `BLOQUEA`
+- **THEN** se arregla la pantalla y se compara otra vez, y decide el owner solo si esa también da
+  `BLOQUEA`
+
+Decisión del owner (2026-12-17), tras el AMBER de la ronda 2 del revisor: «dos rondas como mucho» se
+lee como dos `BLOQUEA` seguidos, sea cual sea su número. La vuelta a comparar va tras la última
+ronda del revisor y antes del juez, si `capturas.sh --sin-comparar` nombra pares, se haya verificado
+o no.
+
+#### Scenario: Algo cambia después del juez
+
+- **WHEN** tras el juez se arregla un test de captura y se verifica otra vez
+- **THEN** antes de `rodaja.sh --cierra`, `capturas.sh --sin-comparar` nombra los pares y
+  `/kit-compara` corre otra vez
+
+Decisión del owner (2026-12-17), tras el AMBER de la ronda 3 del revisor: el mismo `--sin-comparar`,
+justo antes de cerrar.
 
 #### Scenario: Un proyecto sin capturas
 

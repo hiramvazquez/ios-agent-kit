@@ -74,6 +74,21 @@ al agente si hay algún par y anota con `capturas.sh --comparada`. Como la ronda
 tras un arreglo hay que verificar otra vez antes de la ronda 2. Son dos rondas: una, y otra tras
 arreglar.
 
+Decisión del owner (2026-12-17): si se verificó después de la última ronda visual, `/kit-compara`
+otra vez antes de cerrar, y esa ronda no cuenta en las dos; si da BLOQUEA, es como una primera. Lo
+cazó el revisor, ronda 1: la ronda va atada al diff de la firma, así que sin ella casi todo cambio
+con pares cerraba «sin comparar» tras arreglar lo que dijera el revisor.
+
+Decisión del owner (2026-12-17), tras el AMBER de la ronda 2 del revisor: el tope son dos BLOQUEA
+seguidos, sea cual sea el número de la ronda, porque `capturas.sh` numera las rondas seguidas y la
+vuelta a comparar salía como «segunda». Y vuelve a compararse tras la última ronda del revisor y
+antes del juez, si `capturas.sh --sin-comparar` nombra pares, se haya verificado o no: un arreglo
+aún sin verificar también deja el cambio sin comparar, y el juez copia lo que quede.
+
+Decisión del owner (2026-12-17), tras el AMBER de la ronda 3 del revisor: y otra vez justo antes
+de `rodaja.sh --cierra`, con el mismo `--sin-comparar`, por si algo cambió después del juez —un
+arreglo de un test tras un DEVUELTO—.
+
 - Sin pares, dice que el cambio no toca ninguna pantalla con maqueta, y no lanza al agente.
 - Con `sin vista` en una pantalla del propio cambio, pide la línea antes de comparar.
 
@@ -83,6 +98,11 @@ arreglar.
 una aprobada que el cambio toca de paso. Mueve la huella: aceptar algo distinto de la maqueta cambia
 lo acordado, y la medida del juez lo tiene que ver. Si la diferencia ha de durar, lo que toca es
 redibujar la maqueta. La línea vale solo para este cambio.
+
+Decisión del owner (2026-12-17): la medida no lo ve. Compara con la huella de la primera ronda del
+revisor, y la diferencia se acepta antes, en las rondas visuales. Lo dice el comando: con una
+`- Diferencia aceptada:` en el acuerdo, `/kit-compara` y `/kit-ciclo` mandan `/kit-acepta` antes de
+archivar. Cambiar la medida tocaría scripts: sería otro cambio. Lo cazó el revisor, ronda 1.
 
 ### D5. Lo aprobado no se guarda
 

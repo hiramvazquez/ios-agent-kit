@@ -64,6 +64,7 @@ primera, el `kit.conf` está mal y se arregla ahí mismo.
 /openspec-propose "lo que quieras construir"   →  proposal + delta de spec + tareas. CERO código.
 /openspec-apply-change                          →  se implementa, marcando tareas
 /kit-verifica                                   →  build, tests y duplicados, firmado
+/kit-compara                                    →  ¿es su maqueta? si toca pantallas con maqueta
 /kit-revisa                                     →  ¿esto rompe algo? una tarea, no el cambio entero
 /kit-acepta                                     →  ¿es lo acordado? opcional; cuándo, lo dice él
 /openspec-archive-change                        →  el delta se funde en la spec viva
@@ -120,9 +121,10 @@ cada sesión; y la doc de `ARQUITECTURA`, con más de 50 KB, porque deja de cabe
 | `agents/aceptacion.md` | juez de aceptación |
 | `agents/reviewer.md` | revisor de corrección |
 | `agents/auditor.md` | auditor del repositorio entero |
+| `agents/visual.md` | revisor visual: cada pantalla contra su maqueta |
 | `skills/swift-swiftui/` | reglas de Swift/SwiftUI, adaptadas de [SwiftAgents](https://github.com/twostraws/SwiftAgents) de Paul Hudson, con las que exigen iOS 26 marcadas aparte, y una que no sale de él: el `accessibilityIdentifier` en lo que toca un test de interfaz |
 | `skills/kotlin-compose/` | reglas de Kotlin, KMP y Compose Multiplatform, resumidas de las guías oficiales y cada una con su enlace, el `testTag` en lo que toca un test de interfaz incluido, con las que dependen de Android marcadas aparte; y dos del kit, que citan el fallo real del que salen |
-| `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-revisa`, `/kit-acepta`, `/kit-audita`, `/kit-estado`, `/kit-ciclo`, `/kit-aprueba`, `/kit-telefono` |
+| `commands/` | `/kit-init`, `/kit-verifica`, `/kit-duplicados`, `/kit-doc`, `/kit-compara`, `/kit-revisa`, `/kit-acepta`, `/kit-audita`, `/kit-estado`, `/kit-ciclo`, `/kit-aprueba`, `/kit-telefono` |
 | `hooks/hooks.json` | cuatro hooks: el que inyecta el acuerdo en cada turno, el que lo reinyecta tras compactar, el que pasa las reglas de `kit.conf` a cada fichero que se escribe y el que impide al agente escribir la aprobación del owner. La puerta de commit no es un hook de Claude Code: es un hook `pre-commit` de git que instala `/kit-verifica` |
 | `scripts/` | lo que ejecutan los hooks y los comandos, dos libs compartidas, y los bancos de pruebas `verifica-*.sh` |
 
@@ -132,7 +134,8 @@ Qué hace cada pieza, cuándo se dispara y **qué no hace** está en [PIEZAS.md]
 
 ```bash
 bash scripts/verifica.sh               # ANTES de publicar: incluye el validador de Claude Code
-# si has tocado agents/reviewer.md o agents/auditor.md, además sus evals: están en docs/PIEZAS.md
+# si has tocado agents/reviewer.md, agents/auditor.md o agents/visual.md, además sus evals:
+# están en docs/PIEZAS.md
 # sube la versión en .claude-plugin/plugin.json, commit y push
 ```
 

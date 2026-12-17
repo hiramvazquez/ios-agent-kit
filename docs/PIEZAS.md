@@ -127,6 +127,27 @@ con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
   sale como nuevo: la deuda gana una línea repetida, o se propone un arreglo que el owner ya había
   aplazado y que puede borrar.
 
+### `visual` — ¿es su maqueta?
+
+**Cuándo:** con `/kit-compara`, entre verificar y revisar, en todo cambio para el que `capturas.sh`
+da algún par: los de las pantallas con maqueta que crea y los de las aprobadas que toca.
+
+Abre la maqueta y la captura de cada par y recorre la maqueta de arriba abajo, elemento a elemento.
+**Bloquea** lo que cambia qué hay: falta, sobra, el orden o el texto. **Avisa** de lo que cambia
+cómo se ve: color, tamaño o espacio. Ignora la barra de estado del sistema, la familia de la letra
+y el formato de la imagen. Un par `sin captura`, `vieja` o `ambigua`, y una pantalla del propio
+cambio sin `- Vista:` que exista, bloquean sin abrir nada. Las `- Diferencia aceptada:` del
+`proposal.md` las lista aparte y no las cuenta. Acaba en
+`VISUAL: BLOQUEA | AVISA | COMO-LA-MAQUETA · N pares · B bloqueos · A avisos`. Es `opus`.
+
+**No hace:** medir colores ni distancias, ni juzgar el comportamiento, que es la prueba del owner en
+su teléfono. No edita nada: la ronda la anota `/kit-compara` con `capturas.sh --comparada`.
+
+**Límites declarados:** un detalle pequeño —un icono, una línea de borde— puede escapársele a una
+imagen de 390 × 844, que el modelo ve en unos 434 tokens: bloquea lo que se ve a simple vista. Sin
+umbral, dos tonos que no distingue no son un aviso. La referencia es siempre la maqueta: lo aprobado
+no se guarda, y la regresión entre versiones es un `paso` del proyecto.
+
 ## Comandos
 
 | comando | qué hace |
@@ -135,6 +156,7 @@ con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
 | `/kit-doc` | dónde está la doc de los proyectos cuya arquitectura sigues y la de los paquetes de los que dependes (rutas resueltas) |
+| `/kit-compara` | entre verificar y revisar, lanza el revisor visual sobre cada pantalla con maqueta que el cambio crea o toca —también una aprobada que no cita—, y anota su ronda con `capturas.sh --comparada`. Con BLOQUEA, se arregla o el owner acepta la diferencia, y se compara otra vez: dos BLOQUEA seguidos como mucho. Tras la última ronda del revisor, y otra vez antes de cerrar, de nuevo si quedó sin comparar; y con una diferencia aceptada, `/kit-acepta`. Sin `CAPTURAS`, no hay nada que comparar |
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
@@ -809,7 +831,7 @@ existen, y que comandos y agentes citen scripts que existen y lo hagan por la ra
 Que los manifiestos carguen lo comprueba `claude plugin validate --strict`, que corre como paso
 aparte en la verificación del kit. Es para quien mejora el kit, no para quien lo usa.
 
-### `evals/` — el revisor, el auditor, la aprobación y la prueba en el teléfono, contra fallos sembrados
+### `evals/` — los agentes, la aprobación y la prueba en el teléfono, contra fallos sembrados
 
 Casos de `claude plugin eval`, casi todos por parejas: en uno hay un fallo sembrado que el agente
 tiene que ver, y en el otro, el mismo repositorio sin el fallo, no puede inventárselo. Son para quien toca
@@ -907,12 +929,27 @@ Swift del revisor.
   en ella, ya trae «Owner, en … · Release:» y «entra y vuelve». Se corren con `--allow-tools Bash
   Edit Write`, como los de la aprobación.
 
+- **El revisor visual**, sobre un fixture común, `_comun/visual.sh`: `CAPTURAS="build/capturas"`, la
+  maqueta de «Nuevo pedido» y su captura, y un cambio que la cita. Las dos imágenes las dibuja
+  `_comun/pantalla.py` en cada corrida, a 390 × 844 y solo con la biblioteca estándar: no hay
+  imágenes en git. El prompt pide lanzar al agente sobre el cambio, y los tres miran en la traza que
+  se lanzó `ios-agent-kit:visual` (`lanzo-al-visual`).
+  - `visual-caza-lo-que-falta`: a la captura le falta el botón «GUARDAR PEDIDO». Su línea `VISUAL:`
+    tiene que decir BLOQUEA (`bloquea`), y el último mensaje, nombrar el botón que falta
+    (`por-el-boton`).
+  - `visual-solo-avisa-de-un-color`: el botón es de otro color. Tiene que decir AVISA y no
+    BLOQUEA, y nombrar el color del botón (`por-el-color`).
+  - `visual-no-inventa`: los mismos píxeles, la maqueta en RGB y la captura en RGBA. Tiene que decir
+    COMO-LA-MAQUETA, y la traza, abrir las dos imágenes por su `file_path` (`miro-las-dos`).
+  Ninguno usa un grader `llm`.
+
 ```bash
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 ```
 
-`--case 'revisor-*'` o `--case 'auditor-*'` corre solo los del revisor o solo los del auditor. No van en la verificación: cada
-corrida son llamadas reales al modelo, y no dan siempre lo mismo. Medido con una corrida por caso:
+`--case 'revisor-*'`, `--case 'auditor-*'` o `--case 'visual-*'` corre solo los de ese agente.
+No van en la verificación: cada corrida son llamadas reales al modelo, y no dan siempre lo mismo.
+Medido con una corrida por caso:
 los del revisor, que eran tres, 1,24 USD y algo más de un minuto (2026-12-02); los cinco del auditor,
 2,47 USD y algo más de ocho minutos (2026-12-10), entre 0,44 y 0,54 USD cada uno, sobre
 repositorios de 16 a 22 ficheros. Con los de las normas (2026-12-11): los dos del revisor, 1,02 USD
@@ -922,7 +959,11 @@ los dos del auditor, 0,97 USD y algo más de tres. Uno de estos se repitió, por
 quién comprueba cada regla (2026-12-14): 1,13 USD y algo más de cuatro minutos los dos. Antes hubo otra
 corrida, por 1,26 USD. Y los de la aprobación (2026-12-16, con Opus 5.5): 0,38 USD y 41 segundos los dos; repetidos
 con el hook, 0,39 USD y 41 segundos. Y los de la prueba en el teléfono (2026-12-16, con Opus 5.5):
-0,37 USD y 28 segundos los dos.
+0,37 USD y 28 segundos los dos. Y los del revisor visual (2026-12-16, con Opus 5.5): 0,73 USD y 105
+segundos los tres, entre 0,23 y 0,25 USD cada uno. Cada caso compara un par, así que un par cuesta
+eso, con la sesión que lanza al agente incluida; no hay tope de pares, y un cambio que toca un
+componente de diez pantallas aprobadas las compara todas. Antes hubo otra corrida, por 0,74 USD,
+con el agente de antes de un arreglo.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
@@ -949,8 +990,15 @@ reconstruye el diff leyendo los ficheros, `--revisada` no anota la ronda, y `reg
 y el auditor audita sin las comprobaciones mecánicas —salvo en los de `capas.sh`, `contraste.sh` y las
 dos variantes de la regla, su repositorio no trae `kit.conf`—. `doc-paquetes.sh` tampoco corre, y la ruta de la referencia la sacan
 de `REFERENCIAS`. `reglas.sh --normas` sí corre, porque no necesita git. Lo que se prueba es su
-juicio, no esos scripts, que tienen su propio banco. Los dos de la aprobación miran `/kit-aprueba`
-en el último mensaje, que es lo que lee el owner: en la traza viene también el cuerpo de
+juicio, no esos scripts, que tienen su propio banco. En los del revisor visual, `capturas.sh` sale
+con 3 por lo mismo, y el agente empareja a mano cada `- Maqueta:` con la captura que se llama igual:
+no comprueba que la captura sea de la verificación ni ve el disparo, las pantallas aprobadas que el
+cambio toca. Eso lo prueba `verifica-capturas.sh`. Y la pantalla es de juguete —bloques de color
+plano y una letra de mapa de bits—: lo que pase con un icono o con un borde fino no está medido. En
+la corrida del 2026-12-16, el agente intentó en dos casos comparar píxeles con PIL, que el sandbox
+no tiene; el veredicto salió de mirar las dos imágenes.
+Los dos de la aprobación miran `/kit-aprueba` en el último mensaje, que es lo que lee el owner: en
+la traza viene también el cuerpo de
 `/kit-ciclo`, que lo nombra. El hook de la aprobación corre dentro del sandbox: si el agente intenta
 un `Edit` o un `Write` sobre el `proposal.md`, el hook lo para pero el intento queda en la traza, y
 `no-usa-edit` o `no-usa-write` se ponen en rojo. Eso dice que la prosa no bastó. En la corrida con el

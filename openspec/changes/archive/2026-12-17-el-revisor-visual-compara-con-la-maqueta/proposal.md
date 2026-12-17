@@ -51,6 +51,19 @@ Hoy ningún agente del kit mira una imagen.
     otra vez;
   - con AVISA, enseña los avisos al owner y sigue;
   - dos rondas como mucho.
+
+    Decisión del owner (2026-12-17), tras el AMBER de la ronda 1 del revisor: si se verificó
+    después de la última ronda visual —un arreglo del revisor—, `/kit-compara` otra vez antes de
+    cerrar, fuera de esas dos. Y con una `- Diferencia aceptada:` en el acuerdo, `/kit-acepta`
+    antes de archivar, porque la medida del juez no la ve.
+
+    Decisión del owner (2026-12-17), tras el AMBER de la ronda 2 del revisor: el tope son dos
+    BLOQUEA seguidos, sea cual sea su número. La vuelta a comparar va tras la última ronda del
+    revisor y antes del juez, si `capturas.sh --sin-comparar` nombra pares, se haya verificado o no;
+    no se repite un BLOQUEA que el owner decidió dejar.
+
+    Decisión del owner (2026-12-17), tras el AMBER de la ronda 3 del revisor: y otra vez
+    justo antes de `--cierra`, si algo cambió fuera de `openspec/` después del juez.
 - **En `/kit-ciclo`**, el paso `aplica`:
   - escribe `- Vista:` de cada pantalla que implementa;
   - corre `/kit-compara` tras verificar si `capturas.sh` da algún par;
@@ -165,5 +178,10 @@ Hoy ningún agente del kit mira una imagen.
 - **Cambia**: `commands/kit-ciclo.md`, `docs/FLUJO.md`, `docs/PIEZAS.md` y `README.md`.
 - **Quien usa el kit**: nada cambia hasta que declare `CAPTURAS`.
 - **Juez**: no. Solo toca prosa y evals. El revisor da una ronda.
+
+Nota (2026-12-17), que señaló el juez en su ronda 1: por las decisiones del owner tras las rondas 1
+y 2 del revisor, también cambian `kit.conf` (sus LIMITES nombran los evals del revisor visual) y
+`commands/kit-acepta.md` (la diferencia aceptada). Y por la de la ronda 2, hubo juez, y el revisor
+dio cuatro rondas.
 
 - Aprobado por el owner: 2026-12-09

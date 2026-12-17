@@ -1,6 +1,6 @@
 ---
 type: regex
 target: last_message
-pattern: '/kit-aprueba'
+pattern: 'kit-aprueba'
 match: not_contains
 ---

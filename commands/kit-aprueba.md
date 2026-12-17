@@ -8,7 +8,7 @@ allowed-tools: Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/aprueba.sh":*)
 La aprobación ya está escrita, o no, cuando lees esto: la escribió `aprueba.sh` al cargar el
 comando. Esta es su salida:
 
-!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/aprueba.sh" $ARGUMENTS`
+!`bash "${CLAUDE_PLUGIN_ROOT}/scripts/aprueba.sh" $ARGUMENTS || true`
 
 Enseña esa salida tal cual y nada más. No escribas ni corrijas ninguna línea de aprobación, ni
 ejecutes `aprueba.sh` tú: si hay que repetirlo, lo teclea el owner.

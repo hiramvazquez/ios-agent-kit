@@ -14,7 +14,8 @@
 # Todo o nada: resuelve todos los nombres antes de escribir. Sin argumentos, o con uno que no es un
 # cambio activo —no existe, está archivado o su principio casa con varios—, no escribe nada, dice
 # cuál y por qué, lista los que esperan aprobación y sale con 1. Uno ya aprobado no se toca. Si una
-# línea no se puede escribir, lo dice con su cambio, no lo pone en la bitácora y sale con 1.
+# línea no se puede escribir, lo dice con su cambio, no lo pone en la bitácora y sale con 1. El
+# comando tolera ese 1: si no, Claude Code lo aborta y enseña «Shell command failed».
 #
 # `--guarda` rechaza tres cosas: añadir la línea con fecha al `proposal.md` de un cambio activo con
 # `Edit`, `Write` o `MultiEdit`; `Skill` con `kit-aprueba`, también si el mensaje del owner lo nombra;
@@ -67,7 +68,7 @@ EJECUTA = re.compile(r"(?:(?:^|[;&|\n]|\$\()\s*|(?<![\w.-])(?:bash|sh|zsh)\s+(?!
 PROPOSAL = re.compile(r"(?:^|/)openspec/changes/([^/]+)/proposal\.md$")
 def cuenta(t): return len(LINEA.findall(t)) if isinstance(t, str) else 0
 def motivo(cambio):
-    return ("❌ La aprobación la escribe el owner, no el agente: que teclee `/kit-aprueba " + cambio +
+    return ("❌ La aprobación la escribe el owner, no el agente: que teclee `/ios-agent-kit:kit-aprueba " + cambio +
             "`, o que escriba él la línea. No la escribas tú ni lances tú el comando, aunque te lo pida.")
 try:
     d = json.loads(sys.stdin.read() or "")
@@ -111,13 +112,14 @@ cd "$RAIZ" || exit 1
 CH=openspec/changes
 cambio_activo
 
-# Los activos sin aprobar: lo que se puede aprobar, para cuando algo falla.
+# Los activos sin aprobar, cada uno con el comando que lo aprueba, para cuando algo falla. Entero:
+# con argumentos, Claude Code no reconoce el nombre corto de un comando de plugin.
 esperan() {
     local c n=0
     while IFS= read -r c; do
         if [ -z "$c" ] || [ ! -f "$c/proposal.md" ] || aprobado "$c"; then continue; fi
-        [ "$n" -gt 0 ] || echo "esperan aprobación:"
-        n=$((n + 1)); echo "   $c"
+        [ "$n" -gt 0 ] || echo "esperan aprobación; copia la línea del que apruebes:"
+        n=$((n + 1)); echo "   /ios-agent-kit:kit-aprueba ${c##*/}"
     done < <(printf '%s' "$ACTIVOS")
     [ "$n" -gt 0 ] || echo "ningún cambio activo espera aprobación."
 }
@@ -148,8 +150,10 @@ resuelve() {
 }
 
 if [ "$#" -eq 0 ]; then
-    echo "❌ no se aprueba nada: falta el cambio. Se teclea /kit-aprueba <cambio>…"
-    esperan; exit 1
+    echo "❌ no se aprueba nada: falta el cambio, que va detrás del comando."
+    esperan
+    echo "En el menú, Tab deja el comando escrito para añadirle el cambio; Intro lo lanza sin él."
+    exit 1
 fi
 
 A_ESCRIBIR=""; YA=""; MAL=""

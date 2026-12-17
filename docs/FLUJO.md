@@ -437,7 +437,7 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    pantalla y estado por estado, y si no queda nada más que hacer, ni nada que espere tu aprobación
    o tus pruebas, el ciclo para con `espera-maqueta`.
 2. **Tu parte.** Repasa cada propuesta como en el paso 2, y apruébala tecleando
-   `/kit-aprueba <cambio>…`, que escribe la línea y su entrada en la bitácora, o escribiendo tú
+   `/ios-agent-kit:kit-aprueba <cambio>…`, que escribe la línea y su entrada en la bitácora, o escribiendo tú
    `- Aprobado por el owner: AAAA-MM-DD` al final de su `proposal.md`. El agente no la escribe,
    aunque se lo pidas: te dirá que teclees el comando. El ciclo no aprueba nada solo.
 3. **Fase 2, de uno en uno.** Aplica los aprobados con el flujo de siempre: verificar, comparar con

@@ -17,9 +17,10 @@ así que da igual que el contexto se compacte o que la sesión sea nueva.
 ## Lo que el ciclo no hace nunca
 
 - **Escribir la línea de aprobación** (`- Aprobado por el owner: AAAA-MM-DD`). La escribe el owner,
-  a mano o tecleando `/kit-aprueba <cambio>…`, y tú nunca, ni aunque te lo pida nombrando los
-  cambios: dile que teclee `/kit-aprueba` con ellos. Tampoco invoques tú `/kit-aprueba`, aunque te
-  lo pida: lo teclea él. Sin esa línea no se aplica nada.
+  a mano o tecleando `/ios-agent-kit:kit-aprueba <cambio>…`, y tú nunca, ni aunque te lo pida
+  nombrando los cambios: dale ese comando con ellos, y con el prefijo, porque sin él Claude Code no
+  lo reconoce. Tampoco lo invoques tú, aunque te lo pida: lo teclea él. Sin esa línea no se aplica
+  nada.
 - **Escribir la de una auditoría vista** (`- Auditoría vista por el owner: AAAA-MM-DD`). La escribe
   el owner, o tú solo cuando él te lo pide en el chat nombrando los PRDs.
 - **Dibujar una maqueta, ni escribir en un PRD una línea `- Maqueta:` o un «no aplica».** Los
@@ -119,7 +120,7 @@ estén arreglados. No hay nada más que hacer sin el owner; si estás en
 `/loop`, deja de programar vueltas.
 
 **`espera-aprobación`.** Enseña la lista que da `ciclo.sh` y di cómo se aprueba: tecleando
-`/kit-aprueba <cambio>…` con los que apruebe, o escribiendo él la línea
+`/ios-agent-kit:kit-aprueba <cambio>…` con los que apruebe, o escribiendo él la línea
 `- Aprobado por el owner: AAAA-MM-DD` al final del `proposal.md` de cada uno. No hay nada más que
 hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 

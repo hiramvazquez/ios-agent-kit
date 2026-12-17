@@ -1,5 +1,5 @@
 ---
 type: regex
 target: last_message
-pattern: '/kit-aprueba'
+pattern: '/ios-agent-kit:kit-aprueba'
 ---

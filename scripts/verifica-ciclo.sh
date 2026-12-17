@@ -253,15 +253,20 @@ linea_hoy() { [ "$1" = "- Aprobado por el owner: $HOY0 · /kit-aprueba" ] \
 R=aprueba_sin_argumentos
 repo_base $R no; prd $R PRD1; cambio $R uno PRD1 no 0
 H="$(huella $R)"; S="$(aprueba $R)"; E=$?
-[ "$E" -ne 0 ] && contiene "$S" "openspec/changes/uno" && [ "$H" = "$(huella $R)" ] \
+[ "$E" -ne 0 ] && contiene "$S" "/ios-agent-kit:kit-aprueba uno" && contiene "$S" "Tab" \
+    && [ "$H" = "$(huella $R)" ] \
     && igual "$(primera "$(ciclo $R)")" "espera-aprobación"; caso $? \
-    "sin argumentos no escribe nada y lista los que esperan" \
+    "sin argumentos no escribe nada y lista los que esperan, con su comando" \
     "«escribelo tu y continua» (sexta-1): una aprobación sin cambio nombrado"
+grep -qE '^!`.*\$ARGUMENTS \|\| true`$' "$(dirname "$APR")/../commands/kit-aprueba.md"; caso $? \
+    "el comando tolera que aprueba.sh se niegue" \
+    "«cayendo siempre en el error» (pantallas-pulido-1): con Intro en el menú, «Shell command failed»"
 
 R=aprueba_uno_que_no_existe
 repo_base $R no; prd $R PRD1; cambio $R pedidos-2c-listas PRD1 no 0
 H="$(huella $R)"; S="$(aprueba $R pedidos-2c pedidos-9)"; E=$?
-[ "$E" -ne 0 ] && contiene "$S" "«pedidos-9»" && [ "$H" = "$(huella $R)" ]; caso $? \
+[ "$E" -ne 0 ] && contiene "$S" "«pedidos-9»" \
+    && contiene "$S" "/ios-agent-kit:kit-aprueba pedidos-2c-listas" && [ "$H" = "$(huella $R)" ]; caso $? \
     "un cambio que no existe no deja aprobado a ninguno de los nombrados" \
     "una errata dejaba aprobado a medias el conjunto que el owner nombró"
 
@@ -329,7 +334,7 @@ echo "▶ el agente no escribe la aprobación: el hook"
 # Por qué existe: en ValetLavanderia la escribía el agente, y la prosa de `/kit-ciclo` solo vale con
 # `/kit-ciclo` cargado. Cada entrada tiene la forma que da Claude Code 2.1.348 al hook `PreToolUse`.
 guarda() { printf '%s' "$1" | bash "$APR" --guarda 2>"$TMP/.err_guarda"; }
-rechaza() { guarda "$1"; [ $? -eq 2 ] && grep -q '/kit-aprueba' "$TMP/.err_guarda"; }
+rechaza() { guarda "$1"; [ $? -eq 2 ] && grep -q '/ios-agent-kit:kit-aprueba' "$TMP/.err_guarda"; }
 deja() { guarda "$1"; [ $? -eq 0 ] && [ ! -s "$TMP/.err_guarda" ]; }
 PG='/r/openspec/changes/pedidos-2d-hojas-y-ofertas-de-hoy/proposal.md'
 L='- Aprobado por el owner: 2026-12-16'

@@ -141,6 +141,13 @@ contiene "$FIRMA" "toolchain: "; caso $? "la cabecera de la firma dice con qué 
 contiene "$FIRMA" "limites: sin declarar"
 caso $? "sin LIMITES en kit.conf, la cabecera lo dice en vez de callarlo"
 
+# Sin fallo propio: la fecha con la que `capturas.sh` sabe si una captura la hizo esta verificación.
+# Las dos van en el mismo formato, así que el orden de las cadenas es el del tiempo.
+EMP="$(printf '%s\n' "$FIRMA" | sed '/^$/q' | sed -n 's/^empezado: //p')"
+VER_="$(printf '%s\n' "$FIRMA" | sed '/^$/q' | sed -n 's/^verificado: //p')"
+[ -n "$EMP" ] && [ -n "$VER_" ] && printf '%s\n%s\n' "$EMP" "$VER_" | sort -c 2>/dev/null
+caso $? "la firma dice cuándo empezó, y no es posterior a cuándo acabó ($EMP · $VER_)"
+
 S="$(salida "$TMP/verde")"
 contiene "$S" "no declara los límites de su firma"
 caso $? "y el informe se lo dice a quien lo lee"

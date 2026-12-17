@@ -490,6 +490,37 @@ grep -q -- '^- Sin revisar al cerrar: 1 líneas · base.txt' "$TMP/cierra_sin_ta
     && [ -n "$RH_ANTES" ] && igual "$RH_ANTES" "$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"; caso $? \
     "sin tasks.md, la línea va en proposal.md y tampoco mueve la huella del acuerdo"
 
+# Sin fallo propio: la regla de las demás líneas de ronda, para las tres del visual. Sin `tasks.md`
+# van al final de `proposal.md`, que sí entra en la huella.
+RH_ANTES="$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"
+printf -- '- Vista: Pedido · features/pedidos/NuevoPedidoView.kt\n- Ronda 1 del visual: AVISA · diff 1a2b3c4d\n- Sin comparar al cerrar: Pedido · con datos\n' \
+    >> "$TMP/cierra_sin_tareas/$CR/proposal.md"
+[ -n "$RH_ANTES" ] && igual "$RH_ANTES" "$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"; caso $? \
+    "ni la ronda del visual, ni «- Vista:», ni «- Sin comparar al cerrar:» mueven la huella ni cuentan como ronda del revisor"
+
+# visual_repo <nombre> — un cambio con una maqueta, `CAPTURAS` declarada y la firma en verde.
+visual_repo() {
+    ronda_repo "$1"
+    ( cd "$TMP/$1" || exit 1
+      printf '.agent-kit/\n' > .gitignore
+      printf 'FUENTES="."\nCAPTURAS="capturas"\nverificaciones() { :; }\n' > kit.conf
+      printf -- '- Maqueta: Pedido · con datos · docs/Pedido.png\n' >> "$CR/proposal.md"
+      printf -- '- Vista: Pedido · base.txt\n' >> "$CR/tasks.md"
+      git add -A && git commit -qm "kit.conf y la maqueta"
+      mkdir -p "$TMP/home" && HOME="$TMP/home" bash "$(dirname "$ROD")/verifica.sh" ) >/dev/null 2>&1
+}
+# Nace de `pedidos-2c`, que se commiteó con «Cliente nuevo» sin comparar, y su acuerdo no lo dice.
+visual_repo cierra_visual
+( cd "$TMP/cierra_visual" && HOME="$TMP/home" bash "$ROD" --cierra "$CR" ) >/dev/null 2>&1
+grep -qx -- '- Sin comparar al cerrar: Pedido · con datos' "$TMP/cierra_visual/$CR/tasks.md"; caso $? \
+    "--cierra escribe «- Sin comparar al cerrar:» con las pantallas que quedan"
+visual_repo cierra_comparado
+( cd "$TMP/cierra_comparado" && HOME="$TMP/home" bash "$(dirname "$ROD")/capturas.sh" --comparada "$CR" AVISA \
+  && HOME="$TMP/home" bash "$ROD" --cierra "$CR" ) >/dev/null 2>&1
+grep -q -- '^- Ronda 1 del visual: AVISA' "$TMP/cierra_comparado/$CR/tasks.md" \
+    && ! grep -q -- '^- Sin comparar al cerrar' "$TMP/cierra_comparado/$CR/tasks.md"; caso $? \
+    "comparado sobre el diff de la firma, --cierra no escribe la línea"
+
 ronda_repo cierra_openspec
 rodaja "$TMP/cierra_openspec" --revisada "$CR" GREEN >/dev/null
 printf -- '- nota escrita en el acuerdo tras la marca\n' >> "$TMP/cierra_openspec/$CR/tasks.md"

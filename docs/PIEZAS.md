@@ -163,7 +163,9 @@ las rutas: lo que hay al terminar no es lo que los pasos vieron. Un fichero que 
 genera siempre va en `.gitignore`.
 
 **El veredicto se lee de la cabecera de la firma**, que acaba en la primera línea en blanco.
-Debajo va el informe, que copia la salida de los pasos que fallan y no decide nada.
+Debajo va el informe, que copia la salida de los pasos que fallan y no decide nada. La cabecera
+empieza por `empezado:`, la hora en que arrancó la verificación: lo que los pasos dejan fuera del
+árbol, como una captura, y es anterior, no lo hizo esta verificación. Lo lee `capturas.sh`.
 
 **La firma dice su alcance.** La cabecera lleva `toolchain:` —el compilador del PATH, el Xcode
 seleccionado, y un aviso si el del PATH no es el de Xcode— y `limites:`, según si tu
@@ -402,6 +404,9 @@ nombra sin contarlo. Sin ninguna marca, cuenta desde el principio del cambio. Co
 cerrar: N líneas · <ficheros>` donde van las rondas y mueve la marca,
 para que el cambio siguiente no lo arrastre. No es una ronda, no mueve la huella y no decide si
 faltaba otra pasada: cuándo correrlo y qué significa está en [FLUJO.md](FLUJO.md#7-archivar).
+Con `CAPTURAS` en `kit.conf`, escribe además `- Sin comparar al cerrar:` si quedan pantallas sin
+comparar con su maqueta, aunque no haya nada sin revisar; lo calcula `sin_comparar`, como en
+`capturas.sh`.
 
 **Límites declarados:** un fichero sin trackear aparece entero en cada rodaja hasta que se
 stagee; se repite trabajo, no se pierde. Lo commiteado antes de que el cambio empezara no
@@ -590,9 +595,43 @@ presupuesto o es otro, la cifra que le da la tabla de rondas, o que no está en 
 misma función que `rodaja.sh --revisada`. **Límite:** una línea de tipo con otra forma no se
 reconoce, y no avisa.
 
-Su banco, `verifica-estado.sh`, cubre lo del owner y la línea del juez, no el resto de la pantalla.
+Con `CAPTURAS` en `kit.conf`, bajo cada cambio activo que tenga pares, una línea `visual:`:
+`comparado (ronda N, <VEREDICTO>)`, o la línea `- Sin comparar al cerrar:` con las pantallas
+aprobadas que trae y el fichero que trae cada una. Es la que calcula `sin_comparar`; si `--cierra`
+ya la escribió y no hay ronda del visual detrás, la escrita.
+
+Su banco, `verifica-estado.sh`, cubre lo del owner y la línea del juez; la línea `visual:`, el de
+`capturas.sh`. No el resto de la pantalla.
 **Límites:** de cada tarea enseña solo su primera línea, y una escrita de otra forma no sale. De
 las líneas `- [ ]` del fichero con otro formato sí se avisa; de una sin esa casilla, no.
+
+### `capturas.sh` — qué pantallas comparar con su maqueta
+
+Lista los pares de un cambio: cada `- Maqueta:` con ruta de su acuerdo, y cada pantalla **aprobada**
+que toca —la de un archivado con su `- Maqueta:` y su `- Vista:`, la del último si son varios—. La
+toca si entrega un fichero de su vista o uno de `COMPONENTES` que la vista usa: el que define, fuera
+de `private`, un símbolo que la vista nombra, y los que definen uno que esos nombran, hasta que no
+salgan más. De
+cada par busca en `CAPTURAS` la captura que se llama como su maqueta y es posterior al `empezado:`
+de la firma: `par`, `sin captura`, `vieja` o `ambigua`. Nombra también las pantallas del cambio sin
+`- Vista:`, las vistas que no existen y las aprobadas sin `- Vista:`. Solo lee.
+
+Sin firma válida para el árbol no da pares: sale con 1. Sin git o sin `CAPTURAS`, con 3.
+`--comparada <cambio> BLOQUEA|AVISA|COMO-LA-MAQUETA` anota `- Ronda N del visual: <VEREDICTO> ·
+diff <8>` con el diff de la firma, que también exige. Un cambio con pares está comparado si su
+última ronda del visual no es `BLOQUEA` y es de ese diff; si no, `--sin-comparar` imprime
+`- Sin comparar al cerrar: <pantalla · estado>, …`, la misma línea que `estado.sh` enseña,
+`rodaja.sh --cierra` escribe y el juez copia. No bloquea nada. Ni esa línea, ni las de `- Vista:`
+ni las rondas del visual mueven la huella del acuerdo o cuentan como ronda del revisor.
+
+**Límites declarados.** Qué usa una vista lo dice el texto: un símbolo citado en un comentario o en
+una cadena cuenta, y un nombre repetido en dos ficheros cuenta en los dos. Un fichero de la feature
+que la vista usa y no está en `- Vista:` no se sigue. Lo declarado dentro de un `object` o una
+`class` se alcanza por su contenedor, y un `(` sin cerrar dentro de una cadena, en la línea de la
+declaración, esconde su nombre. Empareja por nombre de fichero, con la precisión de un
+segundo, y no mira la imagen: `par` dice que hay qué comparar, no que se parezcan. Carga `kit.conf`,
+que ejecuta código del repositorio. Su banco, `verifica-capturas.sh`, cita en cada caso el fallo de
+ValetLavanderia del que sale.
 
 ### `ciclo.sh` — qué toca en la serie de PRDs
 

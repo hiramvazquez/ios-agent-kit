@@ -1,3 +1,5 @@
+# revision-visual Specification
+
 ## Purpose
 
 Que toda pantalla con maqueta se compare con ella en cada cambio que la toque: el que la crea y
@@ -7,7 +9,7 @@ y si se compararon; el juicio sobre cada par es del agente visual.
 Lo que **no** pretende: bloquear el archivado ni el commit, guardar imágenes de lo aprobado ni
 entender el código. Sabe qué fichero usa a otro leyendo texto, y lo declara.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: El proyecto declara dónde están las capturas y el design system
 
@@ -74,6 +76,10 @@ siguen otros ficheros de la feature.
 - **WHEN** la vista nombra `BottomActionBar`, definida en `Tarjetas.kt`, que nombra `ColorTokens`,
   definida en `Tokens.kt`, y el cambio entrega `Tokens.kt`
 - **THEN** `capturas.sh` lista los pares de esa pantalla
+
+Decisión del owner (2026-12-16): este escenario fija cómo se lee «los de `COMPONENTES` que nombran a
+esos» en el requisito: se siguen los ficheros que definen un símbolo que nombran los ya añadidos, de
+`Tarjetas.kt` a `Tokens.kt`.
 
 #### Scenario: Un fichero que la vista no usa
 

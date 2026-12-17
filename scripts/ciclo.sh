@@ -310,7 +310,6 @@ deps_pendientes() {
 # Las maquetas: las marcas `Pantallas:` y `- Maqueta:` del PRD (spec `ciclo-de-prds`). Los cinco
 # estados que toda pantalla dibuja, o dice por qué no; los nombres se comparan tal cual.
 ESTADOS=$'con datos\nvacío\ncargando\nerror\nteclado'
-US=$'\037'
 # Las pantallas de un PRD, una por línea, y ninguna con `Pantallas: ninguna`. Sale con 1 sin la línea,
 # o si no nombra nada: una línea vacía no dice que no haya pantallas.
 pantallas_de() {
@@ -321,17 +320,7 @@ pantallas_de() {
     printf '%s\n' "$l" | grep -vx 'ninguna'
     return 0
 }
-# Las líneas `- Maqueta: <pantalla> · <estado> · <ruta | no aplica: motivo>`, con sus tres campos
-# separados por US, que no es blanco: `read` no junta dos campos vacíos seguidos.
-maquetas_de() {
-    tr -d '\r' 2>/dev/null < "$1" | awk -F ' · ' -v OFS="$US" '
-        /^- Maqueta:/ {
-            sub(/^- Maqueta:[ \t]*/, "")
-            for (i = 1; i <= NF; i++) { sub(/^[ \t]+/, "", $i); sub(/[ \t]+$/, "", $i) }
-            v = $3; for (i = 4; i <= NF; i++) v = v " · " $i
-            print $1, ($2 == "vacio" ? "vacío" : $2), v
-        }'
-}
+# Las líneas `- Maqueta:` las lee `maquetas_de` (`lib-kit.sh`), con sus campos separados por `US`.
 # ruta_mala <ruta> — por qué no es una maqueta, o nada si es un PNG que existe, desde la raíz.
 ruta_mala() {
     local r

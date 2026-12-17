@@ -13,6 +13,8 @@
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
 #   - sus rondas, su tipo y si el juez está indicado, de `rondas_cambio` y `juez_indicado`
 #     (`lib-kit.sh`);
+#   - con `CAPTURAS` en `kit.conf`, si se comparó con la maqueta, de `sin_comparar` y
+#     `pares_del_cambio` (`lib-kit.sh`);
 #   - la firma, de `verifica.sh --comprueba`, que es el veredicto de la puerta de commit;
 #   - el tamaño de las reglas escritas, de `reglas_sobre_tope` (`lib-kit.sh`);
 #   - la lógica repetida, de `busca-duplicados.py`;
@@ -32,8 +34,9 @@
 #     cargarlo ejecuta código del repositorio.
 #   - Del detector de duplicados se queda con sus líneas de resumen, que reconoce por el emoji
 #     con el que empiezan. Si el detector cambia esos emojis, la línea desaparece sin avisar.
-#   - Su banco, `verifica-estado.sh`, mira lo del owner y la línea del juez. El resto de la salida
-#     no la comprueba nada salvo leerla; lo que decide cada línea sí vive en piezas con banco.
+#   - Su banco, `verifica-estado.sh`, mira lo del owner y la línea del juez, y `verifica-capturas.sh`,
+#     la del visual. El resto de la salida no la comprueba nada salvo leerla; lo que decide cada línea
+#     sí vive en piezas con banco.
 #   - Una tarea del owner con otra forma cuenta como del agente, y no sale en su bloque.
 #   - El aviso de las maquetas dice que un cambio no tiene ninguna prueba en un dispositivo, no que
 #     falte la de una pantalla o la de un teléfono.
@@ -145,6 +148,7 @@ else
         echo "▶ Cambios activos: ninguno"
     else
         echo "▶ Cambios activos: $ACTIVOS_N"
+        CAPTURAS_DECL="$(valor_kitconf CAPTURAS '')"
         # `printf '%s'` y no `<<<`: `ACTIVOS` ya acaba en salto de línea, y un here-string le
         # añadiría otro, que se leería como un cambio vacío.
         while IFS= read -r c; do
@@ -189,6 +193,22 @@ else
                 ESPERA="${ESPERA:+$ESPERA; }${num:-sin número}${disp:+, en $disp}: ${estado//-/ }"
             done < <(printf '%s' "$OWNER_TAREAS")
             echo "      juez: ${ESPERA:+espera al owner — $ESPERA · }$JUEZ"
+            # Lo que falta comparar con la maqueta lo cuenta `sin_comparar`; aquí se pinta. Si `--cierra`
+            # ya la escribió y no hay ronda del visual detrás, la escrita.
+            [ -n "$CAPTURAS_DECL" ] || continue
+            PARES="$(pares_del_cambio "$c" | grep "^par$US" || true)"
+            [ -n "$PARES" ] || continue
+            LINEA="$(sin_comparar_escrita "$c")"
+            [ -n "$LINEA" ] || LINEA="$(sin_comparar "$c")"
+            if [ -z "$LINEA" ]; then
+                ronda_visual "$c"
+                echo "      visual: comparado (ronda $VIS_N, $VIS_ULTIMO)"
+            else
+                echo "      visual: $LINEA"
+                TRAE="$(printf '%s\n' "$PARES" | awk -F"$US" '$5 != "" && !v[$2]++ { o = $5; sub(/^.*, la trae /, "", o)
+                        printf "%s%s por %s", (n++ ? "; " : ""), $2, o } END { if (n) print "" }')"
+                [ -z "$TRAE" ] || echo "              ($TRAE)"
+            fi
         done < <(printf '%s' "$ACTIVOS")
     fi
 fi

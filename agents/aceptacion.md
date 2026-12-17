@@ -23,6 +23,7 @@ cat openspec/changes/<nombre>/specs/*/spec.md  # el delta: qué se comporta dist
 cat openspec/changes/<nombre>/tasks.md         # qué se dijo que se iba a hacer
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --entregado openspec/changes/<nombre>
 bash "${CLAUDE_PLUGIN_ROOT}/scripts/verifica.sh" --informe    # build, tests y duplicados
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/capturas.sh" --sin-comparar openspec/changes/<nombre>   # lo que falta comparar con la maqueta
 ```
 
 Si el informe lleva una línea `externos:` que no dice «verde, sobre este árbol» —nunca
@@ -154,6 +155,11 @@ VERDICT: ACEPTADO | DEVUELTO | ACUERDO-ROTO
 - **DEVUELTO**: hay algún NO CUMPLIDO. Di cuáles y para.
 - **ACUERDO-ROTO**: hay criterios NO VERIFICABLES, o el diff hace cosas que no responden a
   ningún criterio. El problema está en el acuerdo; hay que reescribirlo antes de aprobar.
+
+Si `capturas.sh --sin-comparar` imprimió una línea `- Sin comparar al cerrar: …`, cópiala tal cual
+debajo de la tabla, fuera de ella. No cambia tu veredicto: no comparar con la maqueta no incumple
+un criterio, salvo que el acuerdo lo pida. Sin esa línea —tampoco si avisa de que el proyecto no
+declara `CAPTURAS`—, no digas nada de ello.
 
 No arreglas nada. No commiteas. No editas el proposal para que encaje con lo entregado —
 eso es exactamente el fraude que este agente existe para impedir.

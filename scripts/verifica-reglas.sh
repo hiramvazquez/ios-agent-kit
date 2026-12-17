@@ -303,6 +303,11 @@ S="$( cd "$TMP/dobles" && bash -c "paso() { shift; \"\$@\"; }; . '$TMP/dobles.co
 igual "$( CI=true JAVA_HOME=/opt/jdk-ci bash -c "paso() { :; }; . '$TMP/kmp.conf'; printf '%s' \"\$JAVA_HOME\"" 2>/dev/null )" /opt/jdk-ci; caso $? \
     "con CI=true, el bloque KMP deja el JAVA_HOME que ya había"
 
+# Las capturas: el bloque KMP las enseña con el patrón de su test, y descomentarlo no las activa.
+grep -q '^## CAPTURAS=' "$PL" && grep -q '^## COMPONENTES=' "$PL" && grep -q 'runDesktopComposeUiTest' "$PL" \
+    && igual "$( bash -c "paso() { :; }; . '$TMP/kmp.conf'; printf '%s|%s' \"\${CAPTURAS-}\" \"\${COMPONENTES-}\"" 2>/dev/null )" "|"; caso $? \
+    "el bloque KMP trae CAPTURAS y COMPONENTES comentadas, con el patrón del test, y descomentado no las define"
+
 echo "▶ lo que cazó la ronda 2"
 
 # Un error de sintaxis en kit.conf: `.` deja de leer ahí, y lo de detrás no existiría.

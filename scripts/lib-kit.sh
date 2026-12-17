@@ -98,6 +98,11 @@ RE_RONDA_JUEZ='^- Ronda [0-9]+ del juez: '
 RE_PRESUPUESTO='^- Presupuesto del revisor: [0-9]+ ronda'
 RE_SIN_REVISAR='^- Sin revisar al cerrar: '
 RE_TIPO='^- Tipo: '
+# Las del visual: qué ficheros implementan una pantalla, cada comparación con su diff y lo que quedó
+# sin comparar al cerrar. Van donde las rondas, fuera de la huella, y ninguna es ronda del revisor.
+RE_VISTA='^- Vista: '
+RE_RONDA_VISUAL='^- Ronda [0-9]+ del visual: '
+RE_SIN_COMPARAR='^- Sin comparar al cerrar: '
 
 # rondas_del_tipo <tipo> — imprime las rondas del revisor que da a ese tipo la tabla de «Cuántas
 # rondas merece esto», en el `docs/FLUJO.md` del kit, o nada si no está. La norma vive allí: la fila
@@ -146,7 +151,7 @@ fichero_rondas() {
 # huella_acuerdo <cambio> — 8 caracteres del sha256 del acuerdo SIN su lista de tareas:
 # `design.md`, `proposal.md` y `specs/**/*.md`, en orden de ruta, cada uno con su ruta delante.
 # Anotar tareas y rondas no mueve el alcance: fuera `tasks.md`, y fuera las líneas de ronda, de
-# presupuesto y de cierre, que sin lista de tareas van al final de `proposal.md`. Cada fichero pasa por
+# presupuesto, de cierre y del visual, que sin lista de tareas van al final de `proposal.md`. Cada fichero pasa por
 # `grep`, que además iguala el salto de línea final que añade quien anota. La lee la medida del
 # juez: si difiere de la anotada en la ronda 1, el acuerdo cambió después de empezar a revisarse.
 #
@@ -159,7 +164,7 @@ huella_acuerdo() {
           find specs -type f -name '*.md' 2>/dev/null; } | LC_ALL=C sort \
         | while IFS= read -r f; do
               printf '%s\n' "$f"
-              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO|$RE_SIN_REVISAR" "$f" || true
+              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO|$RE_SIN_REVISAR|$RE_VISTA|$RE_RONDA_VISUAL|$RE_SIN_COMPARAR" "$f" || true
           done
     ) | shasum -a 256 | cut -c1-8
 }
@@ -334,16 +339,238 @@ _mismo_dispositivo() {
 # lados igual.
 _palabras() { printf ' %s ' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cs '[:alnum:]' ' '; }
 
+# ── Las pantallas y sus maquetas ───────────────────────────────────────────────────────────────
+# Los campos van separados por US, que no es blanco: `read` no junta dos campos vacíos seguidos.
+US=$'\037'
+# maquetas_de <fichero> — las líneas `- Maqueta: <pantalla> · <estado> · <ruta | no aplica: motivo>`,
+# una por línea y con sus tres campos separados por US. Única lectura de esa línea: la usan `ciclo.sh`
+# en el PRD y el visual en la propuesta.
+maquetas_de() {
+    tr -d '\r' 2>/dev/null < "$1" | awk -F ' · ' -v OFS="$US" '
+        /^- Maqueta:/ {
+            sub(/^- Maqueta:[ \t]*/, "")
+            for (i = 1; i <= NF; i++) { sub(/^[ \t]+/, "", $i); sub(/[ \t]+$/, "", $i) }
+            v = $3; for (i = 4; i <= NF; i++) v = v " · " $i
+            print $1, ($2 == "vacio" ? "vacío" : $2), v
+        }'
+}
+
+# maquetas_rutas <fichero> — como `maquetas_de`, con la ruta como la compara el ciclo (`limpia_ruta`): un
+# enlace markdown o una ruta entre comillas valen igual. Las de «no aplica» y las vacías, tal cual.
+maquetas_rutas() {
+    local p e r
+    maquetas_de "$1" | while IFS="$US" read -r p e r; do
+        case "$r" in ""|[Nn]o\ aplica*) ;; *) r="$(printf '%s\n' "$r" | limpia_ruta)" ;; esac
+        printf '%s%s%s%s%s\n' "$p" "$US" "$e" "$US" "$r"
+    done
+}
+
 # maquetas_del_cambio <cambio> — deja en MAQUETAS_N cuántas `- Maqueta: <pantalla> · <estado> · <ruta>`
 # cita su `proposal.md` con ruta: las de «no aplica», o sin ruta, no cuentan. Se llama SIN subshell.
 # LÍMITE DECLARADO: no mira si la ruta existe; eso lo mira `ciclo.sh` en el PRD, al proponer.
 maquetas_del_cambio() {
     # shellcheck disable=SC2034
-    MAQUETAS_N="$(tr -d '\r' 2>/dev/null < "$1/proposal.md" | awk -F ' · ' '
-        /^- Maqueta:/ { v = $3; for (i = 4; i <= NF; i++) v = v " · " $i
-                        sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
-                        if (v != "" && v !~ /^[Nn]o aplica/) n++ }
-        END { print n + 0 }')"
+    MAQUETAS_N="$(maquetas_de "$1/proposal.md" | awk -F"$US" '$3 != "" && $3 !~ /^[Nn]o aplica/ { n++ } END { print n + 0 }')"
+}
+
+# vistas_de <fichero> — las líneas `- Vista: <pantalla> · <fichero>[, <fichero>…]`, la última de cada
+# pantalla: `<pantalla> US <fichero> US …`, sin acentos graves ni `./` delante.
+vistas_de() {
+    tr -d '\r' 2>/dev/null < "$1" | awk -v US="$US" '
+        /^- Vista:/ {
+            l = $0; sub(/^- Vista:[ \t]*/, "", l)
+            i = index(l, " · "); if (!i) next
+            p = substr(l, 1, i - 1); gsub(/^[ \t]+|[ \t]+$/, "", p)
+            n = split(substr(l, i + 3), fs, ","); r = p
+            for (j = 1; j <= n; j++) {
+                f = fs[j]; gsub(/^[ \t`]+|[ \t`]+$/, "", f); sub(/^\.\//, "", f)
+                if (f != "") r = r US f
+            }
+            if (!(p in v)) o[++k] = p
+            v[p] = r
+        }
+        END { for (j = 1; j <= k; j++) print v[o[j]] }'
+}
+
+# pantallas_aprobadas — desde la raíz, las de los cambios archivados, una por pantalla y estado:
+# `<pantalla> US <estado> US <maqueta> US <archivado> [US <fichero de su vista>…]`. Es la de una
+# `- Maqueta:` con ruta en el `proposal.md` de un archivado; si la citan varios, la del último por el
+# orden de sus directorios. Sin ficheros detrás, ese archivado no lleva su `- Vista:`.
+pantallas_aprobadas() {
+    local a
+    find openspec/changes/archive -mindepth 1 -maxdepth 1 -type d 2>/dev/null | LC_ALL=C sort \
+    | while IFS= read -r a; do
+        { vistas_de "$(fichero_rondas "$a")" | sed "s/^/V$US/"
+          maquetas_rutas "$a/proposal.md" | sed "s/^/M$US/"; } \
+        | awk -F"$US" -v OFS="$US" -v US="$US" -v a="${a##*/}" '
+            $1 == "V" { v[$2] = substr($0, length($2) + 4); next }
+            $1 == "M" { m = $4; if (m == "" || m ~ /^[Nn]o aplica/) next
+                        print $2, $3, m, a (v[$2] != "" ? US v[$2] : "") }'
+      done | awk -F"$US" '{ k = $1 SUBSEP $2; if (!(k in r)) o[++n] = k; r[k] = $0 }
+                          END { for (i = 1; i <= n; i++) print r[o[i]] }'
+}
+
+# pantallas_tocadas <cambio> — desde la raíz, las aprobadas que toca el cambio:
+# `toca US <pantalla> US <estado> US <maqueta> US <archivado> US <fichero que la trae>`, y las que no
+# llevan `- Vista:`: `sin-vista US <pantalla> US <estado> US <maqueta> US <archivado>`.
+# La toca si entrega un fichero de su vista o uno de `COMPONENTES` que la vista usa: el que define un
+# símbolo que la vista nombra, y los que definen un símbolo que esos nombran, hasta que no salgan más. Un símbolo es el nombre
+# de una declaración sin sangría y fuera de `private` (`fun`, `class`, `object`, `interface`, `val`,
+# `var`, `typealias`, tras sus anotaciones y modificadores); en una de extensión, el nombre tras el
+# punto. Nombrarlo es tenerlo como palabra. Trae el primero que encuentra: la vista, o lo más cercano.
+# LÍMITES DECLARADOS: es texto. Un símbolo en un comentario o en una cadena cuenta, un nombre repetido
+# en dos ficheros cuenta en los dos, y un identificador con letras que no son ASCII se corta en la
+# primera. Lo declarado dentro de una clase llega por ella. Antes del nombre se quitan los paréntesis
+# emparejados, así que un `(` sin cerrar en una cadena de la misma línea lo esconde. De `COMPONENTES`
+# solo se leen los `.kt`, y un fichero de la feature que no está en `- Vista:` no se sigue.
+pantallas_tocadas() {
+    local aprob d
+    aprob="$(pantallas_aprobadas)"
+    [ -n "$aprob" ] || return 0
+    { ficheros_entregados "$1" | sed "s/^/E$US/"
+      # shellcheck disable=SC2046  # varias rutas, y con comodines, como `FUENTES`
+      for d in $(valor_kitconf COMPONENTES ''); do
+          d="$(printf '%s\n' "${d%/}" | limpia_ruta)"
+          [ -d "$d" ] && find "$d" -type f -name '*.kt'
+      # Desde la raíz y sin `./`, como las rutas entregadas: con `COMPONENTES="."` no casaría ninguna.
+      done | sed -e 's|^\./||' -e ':a' -e 's|/\./|/|' -e 'ta' -e 's|//*|/|g' | LC_ALL=C sort -u | sed "s/^/C$US/"
+      printf '%s\n' "$aprob" | sed "s/^/A$US/"
+    } | LC_ALL=C awk -F"$US" -v OFS="$US" -v US="$US" '
+        function simbolos(f,    l, n, p, pt) {
+            while ((getline l < f) > 0) {
+                if (l == "" || l ~ /^[ \t]/) continue
+                while (gsub(/\([^()]*\)/, "", l)) ;
+                while (match(l, /^@[A-Za-z_][A-Za-z0-9_.:]*[ \t]*/)) l = substr(l, RLENGTH + 1)
+                p = 0
+                while (match(l, /^(public|internal|private|protected|inline|data|sealed|enum|abstract|open|final|expect|actual|suspend|operator|infix|tailrec|const|lateinit|value|annotation|inner|external|override)[ \t]+/)) {
+                    if (substr(l, 1, 7) == "private") p = 1
+                    l = substr(l, RLENGTH + 1)
+                }
+                if (p || !match(l, /^(fun|class|object|interface|val|var|typealias)[ \t]+/)) continue
+                l = substr(l, RLENGTH + 1)
+                if (match(l, /^interface[ \t]+/)) l = substr(l, RLENGTH + 1)
+                while (gsub(/<[^<>]*>/, "", l)) ;
+                sub(/^[ \t]+/, "", l)
+                if (!match(l, /^[A-Za-z_][A-Za-z0-9_]*(\??\.[A-Za-z_][A-Za-z0-9_]*)*/)) continue
+                n = split(substr(l, 1, RLENGTH), pt, ".")
+                def[pt[n]] = def[pt[n]] US f
+            }
+            close(f)
+        }
+        function usos(f,    l, n, w, i, j, k, ds) {
+            leido[f] = 1
+            while ((getline l < f) > 0) {
+                gsub(/[^A-Za-z0-9_]+/, " ", l); n = split(l, w, " ")
+                for (i = 1; i <= n; i++) {
+                    if (!(w[i] in def) || ((f, w[i]) in visto)) continue
+                    visto[f, w[i]] = 1
+                    k = split(substr(def[w[i]], 2), ds, US)
+                    for (j = 1; j <= k; j++)
+                        if (ds[j] != f && !((f, ds[j]) in arista)) { arista[f, ds[j]] = 1; usa[f] = usa[f] US ds[j] }
+                }
+            }
+            close(f)
+        }
+        $1 == "E" { entregado[$2] = 1; next }
+        $1 == "C" { comp[++nc] = $2; next }
+        $1 == "A" { ap[++na] = $0; next }
+        END {
+            for (i = 1; i <= nc; i++) simbolos(comp[i])
+            for (a = 1; a <= na; a++) {
+                n = split(ap[a], c, US)
+                if (n < 6) { print "sin-vista", c[2], c[3], c[4], c[5]; continue }
+                trae = ""; nq = 0; cab = 1; split("", vis)
+                for (j = 6; j <= n; j++) { q[++nq] = c[j]; vis[c[j]] = 1; if (trae == "" && (c[j] in entregado)) trae = c[j] }
+                while (trae == "" && cab <= nq) {
+                    f = q[cab++]; if (!(f in leido)) usos(f)
+                    k = split(substr(usa[f], 2), ds, US)
+                    for (m = 1; m <= k && trae == ""; m++) {
+                        if (ds[m] in vis) continue
+                        vis[ds[m]] = 1; q[++nq] = ds[m]
+                        if (ds[m] in entregado) trae = ds[m]
+                    }
+                }
+                if (trae != "") print "toca", c[2], c[3], c[4], c[5], trae
+            }
+        }'
+}
+
+# pares_del_cambio <cambio> — desde la raíz, lo que el cambio tiene que comparar, una línea por cosa:
+#   par US <pantalla> US <estado> US <maqueta> US <de dónde>   vacío si es del cambio, o
+#                                     `aprobada en <archivado>, la trae <fichero>`
+#   no-aplica US <pantalla> US <estado> US <motivo>
+#   falta-vista US <pantalla>          del cambio, con maqueta y sin `- Vista:`
+#   vista-rota US <pantalla> US <fichero>   de su `- Vista:`, y no existe
+#   sin-vista US <pantalla> US <archivado>  aprobada sin `- Vista:`: no se sabe si la toca
+# Primero las del cambio, en su orden; una suya tapa la aprobada con la misma pantalla.
+pares_del_cambio() {
+    local propias tocadas vistas p f
+    propias="$(maquetas_rutas "$1/proposal.md")"
+    vistas="$(vistas_de "$(fichero_rondas "$1")")"
+    tocadas="$(pantallas_tocadas "$1")"
+    printf '%s\n' "$propias" | awk -F"$US" -v OFS="$US" '
+        $3 ~ /^[Nn]o aplica/ { m = $3; sub(/^[Nn]o aplica:?[ \t]*/, "", m); print "no-aplica", $1, $2, m; next }
+        $3 != "" { print "par", $1, $2, $3, "" }'
+    printf '%s\n' "$propias" | awk -F"$US" '$3 != "" && $3 !~ /^[Nn]o aplica/ && !v[$1]++ { print $1 }' \
+    | while IFS= read -r p; do
+        f="$(printf '%s\n' "$vistas" | awk -F"$US" -v p="$p" '$1 == p')"
+        if [ -z "$f" ]; then printf 'falta-vista%s%s\n' "$US" "$p"; continue; fi
+        printf '%s\n' "$f" | tr "$US" '\n' | sed 1d | while IFS= read -r f; do
+            [ -e "$f" ] || printf 'vista-rota%s%s%s%s\n' "$US" "$p" "$US" "$f"
+        done
+      done
+    [ -n "$tocadas" ] || return 0
+    { printf '%s\n' "$propias" | sed "s/^/P$US/"; printf '%s\n' "$tocadas"; } | awk -F"$US" -v OFS="$US" '
+        $1 == "P" { propia[$2] = 1; propia[$2, $3] = 1; next }
+        $1 == "toca" && !(($2, $3) in propia) {
+            n = split($6, r, "/"); print "par", $2, $3, $4, "aprobada en " $5 ", la trae " r[n] }
+        $1 == "sin-vista" && !($2 in propia) && !v[$2]++ { print "sin-vista", $2, $5 }'
+}
+
+# ronda_visual <cambio> — deja puestas, de la última `- Ronda N del visual: <VEREDICTO> · diff <huella>`
+# de `fichero_rondas`: VIS_N (cuántas hay), VIS_ULTIMO y VIS_DIFF, vacíos sin ninguna. Sin subshell.
+ronda_visual() {
+    local r
+    r="$(grep -E "$RE_RONDA_VISUAL" "$(fichero_rondas "$1")" 2>/dev/null || true)"
+    # shellcheck disable=SC2034
+    VIS_N="$(printf '%s' "$r" | grep -c . || true)"
+    # shellcheck disable=SC2034
+    VIS_ULTIMO="$(printf '%s\n' "$r" | tail -1 | sed -nE 's/^- Ronda [0-9]+ del visual: ([A-Z-]+).*/\1/p')"
+    # shellcheck disable=SC2034
+    VIS_DIFF="$(printf '%s\n' "$r" | tail -1 | sed -nE 's/.* · diff ([0-9a-f]{8}).*/\1/p')"
+}
+
+# firma_vigente — desde la raíz, deja puestas FIRMA8, los 8 primeros de la huella de la firma, y
+# FIRMA_EMPEZADO, su `empezado:`; las dos vacías si `verifica.sh --comprueba` no la da por válida, que es
+# la única definición de válida. Se mira una vez por proceso. Sin subshell.
+firma_vigente() {
+    [ -n "${_FIRMA_MIRADA:-}" ] && return 0
+    _FIRMA_MIRADA=si; FIRMA8=""; FIRMA_EMPEZADO=""
+    bash "$DIR/verifica.sh" --comprueba >/dev/null 2>&1 || return 0
+    FIRMA8="$(sed '/^$/q' .agent-kit/verificacion.txt 2>/dev/null | sed -n 's/^diff: //p' | cut -c1-8)"
+    # shellcheck disable=SC2034
+    FIRMA_EMPEZADO="$(sed '/^$/q' .agent-kit/verificacion.txt 2>/dev/null | sed -n 's/^empezado: //p')"
+}
+
+# sin_comparar_escrita <cambio> — la última `- Sin comparar al cerrar:` del acuerdo, o nada si no hay o
+# si detrás hay una ronda del visual. La leen `estado.sh` y `rodaja.sh --cierra`, que no la repite.
+sin_comparar_escrita() {
+    awk -v a="$RE_SIN_COMPARAR" -v r="$RE_RONDA_VISUAL" '$0 ~ a { l = $0 } $0 ~ r { l = "" } END { print l }' \
+        "$(fichero_rondas "$1")" 2>/dev/null
+}
+
+# sin_comparar <cambio> — desde la raíz, imprime `- Sin comparar al cerrar: <pantalla · estado>, …` con
+# los pares del cambio, o nada si no los tiene o si su última ronda del visual no es BLOQUEA y es del
+# diff de la firma vigente. Sale con 3, sin imprimir, si el proyecto no declara `CAPTURAS`. Es la
+# única cuenta: la imprimen `capturas.sh --sin-comparar` y `estado.sh`, y la escribe `rodaja.sh --cierra`.
+sin_comparar() {
+    [ -n "$(valor_kitconf CAPTURAS '')" ] || return 3
+    local pares
+    pares="$(pares_del_cambio "$1" | awk -F"$US" '$1 == "par" { printf "%s%s · %s", (n++ ? ", " : ""), $2, $3 } END { if (n) print "" }')"
+    [ -n "$pares" ] || return 0
+    ronda_visual "$1"; firma_vigente
+    [ -n "$FIRMA8" ] && [ "$VIS_DIFF" = "$FIRMA8" ] && [ -n "$VIS_ULTIMO" ] && [ "$VIS_ULTIMO" != BLOQUEA ] && return 0
+    printf -- '- Sin comparar al cerrar: %s\n' "$pares"
 }
 
 # MARCA_PUERTA — la línea que identifica un `pre-commit` como del kit. La escribe `verifica.sh`

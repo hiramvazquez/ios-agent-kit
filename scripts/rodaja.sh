@@ -41,8 +41,9 @@
 # ruta no se reconoce, y la ronda no se anota. Y para leer `NORMAS` carga `kit.conf`, que ejecuta
 # código del repositorio.
 #
-# `--cierra` cuenta lo mismo que esa rodaja y lo deja escrito en el acuerdo. No decide si hacía
-# falta otra pasada: eso lo sabe quien arregló, según si su arreglo cambió lo que hace el código.
+# `--cierra` cuenta lo mismo que esa rodaja y lo deja escrito en el acuerdo, y con `CAPTURAS` en
+# `kit.conf`, lo que queda sin comparar con la maqueta (`sin_comparar`, `lib-kit.sh`). No decide si
+# hacía falta otra pasada: eso lo sabe quien arregló, según si su arreglo cambió lo que hace el código.
 # Con un fichero nuevo sin stagear se niega: la marca no lo guardaría.
 #
 # `--entregado` es para el juez de aceptación: juzga el cambio entero contra el acuerdo, así
@@ -448,15 +449,25 @@ if [ "$MODO" = cierra ]; then
         echo "   No se ha escrito nada."
         exit 1
     fi
+    F="$(fichero_rondas "$ACT")"
+    # La misma cuenta que enseñaron el juez y `estado.sh`, hecha ahora: si alguien comparó en medio,
+    # la escrita es la de este momento.
+    # Si ya está escrita y nada la ha comparado después, no se repite.
+    SC="$(sin_comparar "$ACT")"
+    [ -n "$SC" ] && [ "$SC" = "$(sin_comparar_escrita "$ACT")" ] && SC=""
     if [ -z "$D" ]; then
-        echo "✅ nada sin revisar $ORIGEN: no se escribe nada en el acuerdo."
+        [ -n "$SC" ] || { echo "✅ nada sin revisar $ORIGEN: no se escribe nada en el acuerdo."; exit 0; }
+        echo "✅ nada sin revisar $ORIGEN."
+        anota "$F" "$SC"
+        echo "📝 anotado en $F: $SC"
         exit 0
     fi
     FICHEROS="$(git diff --name-only "${DESDE:-HEAD}" -- "${PRODUCTO[@]}" | LC_ALL=C sort -u | paste -sd, - | sed 's/,/, /g')"
-    F="$(fichero_rondas "$ACT")"
     anota "$F" "- Sin revisar al cerrar: $N líneas · $FICHEROS"
+    [ -z "$SC" ] || anota "$F" "$SC"
     marca_aqui "$ACT"
     echo "📝 anotado en $F: $N líneas sin revisar ($ORIGEN) · $FICHEROS"
+    [ -z "$SC" ] || echo "📝 anotado en $F: $SC"
     echo "   La marca queda en este punto: el cambio siguiente no las arrastra, y una rodaja ahora sale"
     echo "   vacía. Por eso la pasada de un arreglo que cambió lo que hace el código va ANTES de cerrar."
     exit 0

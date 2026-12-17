@@ -184,6 +184,9 @@ fi
 
 # La foto se toma dos veces, antes y después de los pasos: si difieren, lo que hay al
 # terminar no es lo que los pasos vieron, y firmarlo sería firmar un árbol que nadie probó.
+# `empezado:` va antes de la primera: lo que los pasos dejen fuera del árbol, como una captura,
+# y sea más antiguo, no lo hizo esta verificación. Lo lee `capturas.sh`.
+EMPEZADO="$(date -u +%FT%TZ)"
 ANTES="$(arbol_foto)" || ANTES=""
 
 verificaciones
@@ -371,6 +374,7 @@ if [ "$_KIT_EXTERNOS" -gt 0 ]; then
 fi
 
 {
+    echo "empezado: $EMPEZADO"
     echo "verificado: $(date -u +%FT%TZ)"
     echo "diff: $HUELLA"
     echo "rama: $(git rev-parse --abbrev-ref HEAD)"

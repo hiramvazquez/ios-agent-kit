@@ -97,6 +97,14 @@ delante otra vez, corto. Dos reglas que ese recordatorio repite:
 - **Si descubres que el acuerdo estaba mal, se corrige el acuerdo por escrito.** Lo
   prohibido es seguir en silencio porque «es obvio que hace falta».
 
+**Una pantalla con maqueta dice qué ficheros la implementan.** Al implementarla, añade donde van
+las rondas —al final de `tasks.md`, o del `proposal.md` si no lleva lista—
+`- Vista: <pantalla> · <fichero>[, <fichero>…]`, con rutas desde la raíz. Al archivarse, la pantalla
+queda **aprobada**: un archivado cita su `- Maqueta:` con ruta y lleva su `- Vista:`; si la citan
+varios, vale el último. Desde entonces, con `CAPTURAS` y `COMPONENTES` en `kit.conf`, un cambio que
+entregue un fichero de su vista, o un componente que esa vista usa, la trae para compararla con su
+maqueta aunque no la nombre. Sin `- Vista:` la pantalla no se vigila, y `capturas.sh` lo dice.
+
 ## 4. Verificar
 
 ```

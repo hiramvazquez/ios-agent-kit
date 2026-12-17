@@ -146,7 +146,26 @@ verificaciones() {
 #     paso "lint"                 ./gradlew lint
 ##    paso_externo "servidor · tests" ./scripts/tests-servidor.sh   ← con red o credenciales: ver arriba
 ##    paso_externo "interfaz · maestro" bash -c './scripts/instala-app.sh && maestro test .maestro/'   ← con dispositivo: ver arriba
+##    paso "capturas" ./gradlew :features:pedidos:jvmTest --rerun   ← con CAPTURAS: ver abajo
 # }
+##
+## Las capturas, para comparar cada pantalla con su maqueta (capturas.sh). Opcionales: siguen
+## comentadas al descomentar el bloque, y se les quita el ## cuando un test las deja. CAPTURAS son
+## las carpetas donde las deja, y COMPONENTES, las del código del design system: varias rutas,
+## separadas por espacios y con comodines.
+## CAPTURAS="features/*/build/capturas"
+## COMPONENTES="platform/designsystem/src/commonMain"
+##
+## El test, en el jvmTest del módulo y con ui-test-desktop: runDesktopComposeUiTest(width = 390,
+## height = 844), la pantalla con los datos de ejemplo de su maqueta, y onRoot().captureToImage()
+## con toAwtImage() e ImageIO.write en build/capturas/, con el nombre del fichero de la maqueta. Sin
+## runCatching: si no se guarda, que el test falle.
+## Una captura anterior a la verificación es vieja, así que el test corre aunque Gradle lo dé por
+## al día: con --rerun. Medido el 2026-12-16 con Gradle 9.6.1 en ValetLavanderia: jvmTest --rerun
+## volvió a correr el jvmTest de sus 17 módulos con tests, que sin --rerun daba 16 por al día. Basta
+## la tarea del módulo que captura, como en el paso de arriba.
+## Compararlas con una referencia guardada, contra regresiones, es otro paso y opcional: Roborazzi,
+## por ejemplo. El kit no instala librerías.
 #<<< KMP
 
 #>>> REGLAS: las reglas de texto del proyecto, opcionales. Fuera del bloque KMP a propósito: su sed

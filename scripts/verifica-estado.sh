@@ -108,6 +108,20 @@ S="$(juez contestada)"
 contiene "$S" "juez: no indicado" && ! contiene "$S" "espera al owner"; caso $? \
     "con «bien» en el dispositivo que se pidió, no espera"
 
+echo "▶ lo que pidió el owner a mitad, sin su cambio"
+
+# Nace de Valet, `clientes-2` (2026-12-03): lo que el owner renegoció en su prueba entró en el
+# cambio, y costó dos rondas del revisor por encima del presupuesto.
+proyecto peticiones clientes-2 '- Para el siguiente: 2026-12-03 · buscar la dirección de un enlace sin coordenadas
+- Para el siguiente: 2026-12-03 · Pegar enlace de mapas
+- Para el siguiente: 2026-12-03 · el mapa a pantalla completa → clientes-4-mapa'
+mkdir -p "$TMP/peticiones/openspec/changes/clientes-4-mapa"
+echo '# P' > "$TMP/peticiones/openspec/changes/clientes-4-mapa/proposal.md"
+contiene "$(estado peticiones)" "para el siguiente: 2 sin proponer"; caso $? \
+    "cuenta las que no llevan flecha a un cambio que existe"
+! contiene "$(estado contestada)" "para el siguiente"; caso $? \
+    "sin ninguna, no dice nada de ellas"
+
 echo "▶ un cambio con maquetas pide su prueba en el teléfono"
 
 # maquetas <repo> <cambio> <línea>… — añade esas líneas `- Maqueta:` a su `proposal.md`.

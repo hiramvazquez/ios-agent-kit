@@ -62,3 +62,6 @@
 
 ## 2026-12-16 09:57 · aprueba · sin PRD → openspec/changes/un-hook-guarda-la-aprobacion
 - resultado: aprobado por el owner con /kit-aprueba
+
+## 2026-12-17 10:22 · aprueba · sin PRD → openspec/changes/lo-que-se-pide-a-mitad-va-al-siguiente, openspec/changes/el-ciclo-recomienda-el-modelo
+- resultado: aprobado por el owner con /kit-aprueba

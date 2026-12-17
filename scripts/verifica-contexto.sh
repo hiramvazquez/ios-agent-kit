@@ -164,6 +164,10 @@ contiene "$D" "Reglas que ningún linter puede comprobar por ti"; caso $? \
 contiene "$D" "Un hallazgo se arregla en su causa"; caso $? \
     "entre ellas, qué hacer con un hallazgo de revisión" \
     "la cláusula la afirmaba el acuerdo y no la medía nada: borrar la línea dejaba el banco verde"
+# Nace de Valet, `clientes-2` (2026-12-03): lo que el owner renegoció en su prueba entró en el
+# cambio, y costó dos rondas del revisor por encima del presupuesto.
+contiene "$D" "Para el siguiente:" && contiene "$D" "nombre para este cambio"; caso $? \
+    "y que lo que pide el owner a mitad va al siguiente, salvo que lo nombre para este cambio"
 contiene "$D" "Cambio activo: mi-cambio" && ! contiene "$D" "Cambios activos:"; caso $? \
     "con UN cambio activo, lo nombra como el de la sesión" \
     "con un solo cambio pasaba a la forma de varios: nombres sin tareas ni fuera de alcance"

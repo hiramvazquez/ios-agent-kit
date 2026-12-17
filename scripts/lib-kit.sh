@@ -103,6 +103,9 @@ RE_TIPO='^- Tipo: '
 RE_VISTA='^- Vista: '
 RE_RONDA_VISUAL='^- Ronda [0-9]+ del visual: '
 RE_SIN_COMPARAR='^- Sin comparar al cerrar: '
+# Lo que pidió el owner a mitad y va a su propio cambio: va donde las rondas, fuera de la huella, y
+# `--cierra` no cierra mientras alguna no lleve flecha a un cambio que existe.
+RE_PARA_SIGUIENTE='^- Para el siguiente: '
 
 # rondas_del_tipo <tipo> — imprime las rondas del revisor que da a ese tipo la tabla de «Cuántas
 # rondas merece esto», en el `docs/FLUJO.md` del kit, o nada si no está. La norma vive allí: la fila
@@ -151,9 +154,10 @@ fichero_rondas() {
 # huella_acuerdo <cambio> — 8 caracteres del sha256 del acuerdo SIN su lista de tareas:
 # `design.md`, `proposal.md` y `specs/**/*.md`, en orden de ruta, cada uno con su ruta delante.
 # Anotar tareas y rondas no mueve el alcance: fuera `tasks.md`, y fuera las líneas de ronda, de
-# presupuesto, de cierre y del visual, que sin lista de tareas van al final de `proposal.md`. Cada fichero pasa por
-# `grep`, que además iguala el salto de línea final que añade quien anota. La lee la medida del
-# juez: si difiere de la anotada en la ronda 1, el acuerdo cambió después de empezar a revisarse.
+# presupuesto, de cierre, del visual y de lo que va al siguiente, que sin lista de tareas van al
+# final de `proposal.md`. Cada fichero pasa por `grep`, que además iguala el salto de línea final
+# que añade quien anota. La lee la medida del juez: si difiere de la anotada en la ronda 1, el
+# acuerdo cambió después de empezar a revisarse.
 #
 # LÍMITE DECLARADO: es una huella de bytes. Reformatear un párrafo la mueve igual que cambiar
 # lo que dice.
@@ -164,7 +168,7 @@ huella_acuerdo() {
           find specs -type f -name '*.md' 2>/dev/null; } | LC_ALL=C sort \
         | while IFS= read -r f; do
               printf '%s\n' "$f"
-              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO|$RE_SIN_REVISAR|$RE_VISTA|$RE_RONDA_VISUAL|$RE_SIN_COMPARAR" "$f" || true
+              grep -vE "$RE_RONDA_REVISOR|$RE_RONDA_JUEZ|$RE_PRESUPUESTO|$RE_SIN_REVISAR|$RE_VISTA|$RE_RONDA_VISUAL|$RE_SIN_COMPARAR|$RE_PARA_SIGUIENTE" "$f" || true
           done
     ) | shasum -a 256 | cut -c1-8
 }
@@ -300,7 +304,7 @@ tareas_del_owner() {
 # mirar la casilla. El resultado es `AAAA-MM-DD · <dispositivo> · <veredicto>`, y el veredicto empieza
 # en el primer trozo con `bien`, `hecho` o `falla`. Si alguno de los suyos es una falla, es una falla.
 _estado_owner() {
-    local resto="$2" hecho="" c d
+    local resto="$2" hecho=""
     [[ $resto =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}" · " ]] || { echo sin-resultado; return; }
     resto="${resto#* · }"
     while :; do
@@ -312,15 +316,38 @@ _estado_owner() {
     done
     if [ -n "$1" ] && ! _mismo_dispositivo "$1" "$hecho"; then echo otro-dispositivo; return; fi
     case "$resto" in falla*|*" · falla"*) ;; *) echo contestada; return ;; esac
-    # Detrás de la última flecha, el cambio que lo arregla: activo, o archivado con su fecha delante.
-    # Nunca el propio: una falla se arregla en otro cambio, ligado, que abre `/kit-telefono`.
-    c="${resto##*→}"; c="${c//\`/}"; c="${c# }"; c="${c% }"
-    if [[ $resto == *→* && $c =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $c != archive && $c != "$3" ]]; then
-        for d in "openspec/changes/$c" openspec/changes/archive/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-"$c"; do
-            [ -d "$d" ] && { echo contestada; return; }
-        done
-    fi
-    echo falla-sin-cambio
+    # Una falla se arregla en otro cambio, ligado, que abre `/kit-telefono`.
+    if cambio_ligado "$resto" "$3"; then echo contestada; else echo falla-sin-cambio; fi
+}
+
+# cambio_ligado <texto> <cambio propio> — vale si detrás de la última flecha del texto está el
+# nombre de un cambio que existe, activo o archivado con su fecha delante, y no es el propio. Lo usan la
+# falla de una prueba del owner y lo que va al siguiente. Se llama desde la raíz del repositorio.
+cambio_ligado() {
+    local c d
+    [[ $1 == *→* ]] || return 1
+    c="${1##*→}"; c="${c//\`/}"; c="${c# }"; c="${c% }"
+    [[ $c =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $c != archive && $c != "$2" ]] || return 1
+    for d in "openspec/changes/$c" openspec/changes/archive/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-"$c"; do
+        [ -d "$d" ] && return 0
+    done
+    return 1
+}
+
+# peticiones_sin_proponer <cambio> — imprime, una por línea, cada `- Para el siguiente:` de su
+# `proposal.md` o su `tasks.md` que no lleva flecha a un cambio que existe (`cambio_ligado`). Los
+# dos, y no solo donde van las rondas: una escrita en el otro se archivaría sin que nadie la viera.
+#
+# LÍMITE DECLARADO: una petición en otro fichero, o con otra forma, no la ve.
+peticiones_sin_proponer() {
+    local f l
+    for f in "$1/proposal.md" "$1/tasks.md"; do
+        [ -f "$f" ] || continue
+        while IFS= read -r l || [ -n "$l" ]; do
+            [[ $l =~ $RE_PARA_SIGUIENTE ]] || continue
+            cambio_ligado "$l" "${1##*/}" || printf '%s\n' "$l"
+        done < "$f"
+    done
 }
 
 # _mismo_dispositivo <pedido> <hecho> — cada palabra del pedido tiene que estar en el hecho, sin

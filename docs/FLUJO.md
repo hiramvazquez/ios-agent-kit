@@ -97,6 +97,14 @@ delante otra vez, corto. Dos reglas que ese recordatorio repite:
 - **Si descubres que el acuerdo estaba mal, se corrige el acuerdo por escrito.** Lo
   prohibido es seguir en silencio porque «es obvio que hace falta».
 
+**Lo que pide el owner a mitad va al siguiente, salvo un fallo.** Un fallo es lo que el acuerdo ya
+pedía y no hace, o lo que el cambio rompió: se arregla dentro. Lo demás —una pantalla más, un botón
+que no estaba— no entra: se anota donde van las rondas,
+`- Para el siguiente: AAAA-MM-DD · <lo que pidió, con sus palabras>`, y se sigue con lo acordado.
+En la duda, se le pregunta con las dos salidas. Si lo nombra para este cambio, entra con la enmienda
+por escrito y `- Decisión del owner (AAAA-MM-DD): …`: el acuerdo cambia, y eso ya pide al juez.
+Antes de cerrar, cada una se propone como cambio propio; «Archivar» dice cómo.
+
 **Una pantalla con maqueta dice qué ficheros la implementan.** Al implementarla, añade donde van
 las rondas —al final de `tasks.md`, o del `proposal.md` si no lleva lista—
 `- Vista: <pantalla> · <fichero>[, <fichero>…]`, con rutas desde la raíz. Al archivarse, la pantalla
@@ -269,6 +277,11 @@ Cuenta lo que ha cambiado fuera de `openspec/` desde la última marca: lo que ar
 la última ronda. Si hay algo, lo anota en el acuerdo —`- Sin revisar al cerrar: N líneas ·
 <ficheros>`— y pone la marca ahí, así que se archiva escrito y el cambio siguiente no lo arrastra.
 Con un fichero nuevo sin stagear se niega, porque la marca no lo guardaría: stagea y vuelve a cerrar.
+Y se niega mientras quede una `- Para el siguiente:` sin su cambio, porque archivada nadie la
+volvería a leer: propón cada una como cambio nuevo, con `- Pedido a mitad de: <cambio> · <fecha>` y
+la `- PRD:` del actual si la lleva, que espera tu aprobación; un cambio puede juntar varias si tocan
+lo mismo, diciéndolo. Después, deja en cada línea `→ <cambio nuevo>`, un cambio que exista, activo
+o archivado, y vuelve a cerrar.
 Lo que no hace es decidir si esas líneas necesitaban otra pasada: eso lo sabe quien arregló, según
 si su arreglo cambió lo que hace el código, y nada lo comprueba. El kit ha decidido no poner un
 hook en el archivado. Si nadie cierra y el cambio siguiente aún no ha commiteado su propuesta, su
@@ -490,7 +503,7 @@ deje de usar esto:
 |---|---|---|
 | menos de ~5 ficheros, alcance claro | **proposal + delta**. Salta `tasks.md` | no suele aportar: el revisor llega |
 | varios ficheros, o toca varias capas | proposal + delta + tasks | sí, aquí es donde paga |
-| el alcance creció a mitad | lo que ya tuvieras, **más la enmienda por escrito** | sí, y por eso mismo |
+| el alcance creció a mitad | lo que ya tuvieras, **más la enmienda por escrito**; si es algo nuevo que pide el owner, va al siguiente salvo que lo nombre (paso 3) | sí, y por eso mismo |
 
 Ninguna fila obliga: la columna dice cuándo aporta, no qué hay que hacer. Lo que **nunca** se
 salta es el **«Fuera de alcance»** y el **delta de spec**, aunque el cambio sea de una línea.

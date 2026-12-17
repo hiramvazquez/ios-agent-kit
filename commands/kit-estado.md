@@ -30,6 +30,9 @@ Reglas al leerla:
   por qué, medido como dice `/kit-acepta`. Si la del juez empieza por «espera al owner», no se lanza
   hasta que esas tareas estén contestadas. Lo lee del acuerdo: una línea de ronda o de
   presupuesto escrita a mano con otro formato no se cuenta.
+- **«para el siguiente: N sin proponer»** son peticiones del owner anotadas a mitad, sin un `→` a un
+  cambio que existe. Cada una se propone antes de cerrar, como dice
+  `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, «Archivar»; hasta entonces, `rodaja.sh --cierra` no cierra.
 - **La línea de la firma dice su alcance**: con qué toolchain se verificó y si el proyecto
   declara límites. Sale incluso cuando la firma ya no vale, que es cuando se pregunta.
 - **Lo que sí toca, dicho:** carga el `kit.conf` del proyecto para saber dónde buscar duplicados y

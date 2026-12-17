@@ -44,7 +44,8 @@
 # `--cierra` cuenta lo mismo que esa rodaja y lo deja escrito en el acuerdo, y con `CAPTURAS` en
 # `kit.conf`, lo que queda sin comparar con la maqueta (`sin_comparar`, `lib-kit.sh`). No decide si
 # hacía falta otra pasada: eso lo sabe quien arregló, según si su arreglo cambió lo que hace el código.
-# Con un fichero nuevo sin stagear se niega: la marca no lo guardaría.
+# Con un fichero nuevo sin stagear se niega: la marca no lo guardaría. Y con una `- Para el
+# siguiente:` sin su cambio (`peticiones_sin_proponer`): archivado, nadie la volvería a leer.
 #
 # `--entregado` es para el juez de aceptación: juzga el cambio entero contra el acuerdo, así
 # que la marca no le sirve, y no puede usar `git diff main...HEAD`, que está VACÍO cuando se
@@ -446,6 +447,16 @@ if [ "$MODO" = cierra ]; then
         echo "❌ hay ficheros nuevos sin stagear: ${NUEVOS_F% }."
         echo "   La marca no guarda lo que no está en el índice. Si son del cambio, stagéalos —como"
         echo "   pide /kit-verifica antes de firmar—; si no, apártalos. Después, vuelve a cerrar."
+        echo "   No se ha escrito nada."
+        exit 1
+    fi
+    PETICIONES="$(peticiones_sin_proponer "$ACT")"
+    if [ -n "$PETICIONES" ]; then
+        echo "❌ lo que pidió el owner a mitad no tiene todavía su cambio:"
+        printf '%s\n' "$PETICIONES" | sed 's/^/     /'
+        echo "   Propón cada una como cambio nuevo, con «- Pedido a mitad de: ${ACT##*/} · <fecha>»,"
+        echo "   y deja en su línea «→ <cambio nuevo>», un cambio que exista, activo o archivado."
+        echo "   Después, vuelve a cerrar."
         echo "   No se ha escrito nada."
         exit 1
     fi

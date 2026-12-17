@@ -55,6 +55,8 @@ add "    - El acuerdo manda: si el código y openspec/ discrepan, se corrige el 
 add "      renegocia el acuerdo POR ESCRITO. Nunca se reescribe el acuerdo para que encaje."
 add "    - Antes de escribir una función, busca si ya existe: /kit-duplicados."
 add "    - Fuera de alcance es fuera de alcance, incluso si 'ya que estamos'."
+add "    - Lo que pide el owner a mitad sin ser un fallo va a «- Para el siguiente:», salvo que lo"
+add "      nombre para este cambio."
 add "    - Un hallazgo se arregla en su causa y restando: no es motivo para un fichero nuevo."
 
 # Tres situaciones, no dos: un repositorio sin `openspec/` no puede seguir la orden de abrir

@@ -154,7 +154,8 @@ hay nada más que hacer sin el owner; si estás en `/loop`, deja de programar vu
 5. `/kit-estado`: si dice «juez indicado», o si el acuerdo lleva una `- Diferencia aceptada:`,
    `/kit-acepta`.
 6. Antes de cerrar, `capturas.sh --sin-comparar` otra vez y, si nombra pares, `/kit-compara`, como
-   dice él en «Después de revisar». Cerrar con `rodaja.sh --cierra` como dice
+   dice él en «Después de revisar»; y cada `- Para el siguiente:` sin flecha, propuesta como cambio
+   nuevo (`openspec-propose`), sin aplicarlo. Cerrar con `rodaja.sh --cierra` como dice
    `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, en «Archivar», y archivar (`openspec-archive-change`, con
    su sincronización de specs). Después, la entrada de la bitácora y el commit por la puerta:
    stageando por nombre, y en comandos separados de la verificación.
@@ -185,7 +186,10 @@ Se aparca justo donde el kit reserva la decisión al owner:
 - un DEVUELTO del producto o un ACUERDO-ROTO del juez;
 - dos rondas seguidas de `/kit-compara` en BLOQUEA, sea cual sea su número, con
   `- Aparcado: BLOQUEA del revisor visual`;
-- aplicar exige cambiar el alcance del acuerdo;
+- aplicar exige cambiar el alcance del acuerdo. Lo que pide el owner a mitad no aparca: un fallo del
+  cambio se arregla dentro; lo demás va a `- Para el siguiente:`, y si él lo nombra para este cambio,
+  entra con su `- Decisión del owner`, como dice `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`, en
+  «Implementar»;
 - `/kit-verifica` avisa de un duplicado nuevo que toca el cambio.
 
 Lo que arreglas dentro del presupuesto no se aparca: un AMBER de prosa o de pruebas, o una
@@ -226,6 +230,7 @@ Nunca reescribas las anteriores.
 - resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | esperando al owner: maqueta | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - visual: N rondas (veredictos) | sin pares | sin comparar: el proyecto no declara CAPTURAS
+- siguiente: <cambio>, …      ← solo si el cambio cerrado lleva alguna `- Para el siguiente:`
 - nota: lo que el siguiente paso necesite saber, en una línea
 ```
 

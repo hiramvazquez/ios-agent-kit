@@ -163,7 +163,7 @@ no se guarda, y la regresión entre versiones es un `paso` del proyecto.
 | `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Se encadena con `/loop` |
 | `/kit-aprueba` | aprueba los cambios que nombras: escribe la línea en su `proposal.md` y, en un ciclo, su entrada en la bitácora. Lo tecleas tú, no el agente: ver sus límites |
 | `/kit-telefono` | la prueba en tu teléfono de un cambio: escribe qué mirar, en Release y sacado del acuerdo, como última sección de su `tasks.md`; con lo que viste, anota tus resultados y abre un cambio ligado por cada falla. Necesita `TELEFONOS` en `kit.conf` |
-| `/kit-estado` | cómo estamos: lo que espera de ti, lo primero; lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
+| `/kit-estado` | cómo estamos: lo que espera de ti, lo primero; lo que queda sin guardar, los cambios activos con sus rondas, si toca juez y lo que pidió el owner a mitad sin su cambio, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
 
@@ -395,8 +395,8 @@ planificación y ficheros nuevos sin trackear incluidos, que es lo que necesita 
 `--revisada <cambio> <VEREDICTO>` cierra una ronda: exige el veredicto del revisor, anota
 `- Ronda N del revisor: <VEREDICTO> · acuerdo <huella>` en el `tasks.md` del cambio —o en su
 `proposal.md` si no lo lleva—, dice en qué ronda va contra el presupuesto declarado y, salvo con
-RED, mueve la marca. La huella es la del acuerdo sin la lista de tareas ni las líneas de ronda
-y de presupuesto, y es lo que usa
+RED, mueve la marca. La huella es la del acuerdo sin la lista de tareas ni las líneas que anota el
+kit o quien orquesta —rondas, presupuesto, cierre, visual y `- Para el siguiente:`—, y es lo que usa
 `/kit-estado` para saber si el acuerdo cambió después de la primera ronda. La línea `- Tipo:` sí
 cuenta: cambiar el tipo después de la ronda 1 es cambiar el acuerdo, y añadirlo también, aunque el
 alcance siga igual.
@@ -422,7 +422,9 @@ leer `NORMAS` carga `kit.conf`, que ejecuta código del repositorio.
 
 `--cierra <cambio>`, antes de archivar, cuenta lo mismo que esa rodaja, con `git diff --numstat`.
 Sin nada, lo dice; con un fichero nuevo sin stagear, se niega, y uno sin trackear en `.claude/` lo
-nombra sin contarlo. Sin ninguna marca, cuenta desde el principio del cambio. Con algo, anota `- Sin revisar al
+nombra sin contarlo. También se niega, sin escribir, con una `- Para el siguiente:` sin flecha a un
+cambio que existe, activo o archivado (`peticiones_sin_proponer`, en `lib-kit.sh`).
+Sin ninguna marca, cuenta desde el principio del cambio. Con algo, anota `- Sin revisar al
 cerrar: N líneas · <ficheros>` donde van las rondas y mueve la marca,
 para que el cambio siguiente no lo arrastre. No es una ronda, no mueve la huella y no decide si
 faltaba otra pasada: cuándo correrlo y qué significa está en [FLUJO.md](FLUJO.md#7-archivar).
@@ -617,12 +619,16 @@ presupuesto o es otro, la cifra que le da la tabla de rondas, o que no está en 
 misma función que `rodaja.sh --revisada`. **Límite:** una línea de tipo con otra forma no se
 reconoce, y no avisa.
 
+Bajo cada cambio activo con alguna `- Para el siguiente:` sin flecha a un cambio que existe,
+`para el siguiente: N sin proponer`, de `peticiones_sin_proponer`, la misma que mira `--cierra`.
+
 Con `CAPTURAS` en `kit.conf`, bajo cada cambio activo que tenga pares, una línea `visual:`:
 `comparado (ronda N, <VEREDICTO>)`, o la línea `- Sin comparar al cerrar:` con las pantallas
 aprobadas que trae y el fichero que trae cada una. Es la que calcula `sin_comparar`; si `--cierra`
 ya la escribió y no hay ronda del visual detrás, la escrita.
 
-Su banco, `verifica-estado.sh`, cubre lo del owner y la línea del juez; la línea `visual:`, el de
+Su banco, `verifica-estado.sh`, cubre lo del owner, la línea del juez y la de lo que va al
+siguiente; la línea `visual:`, el de
 `capturas.sh`. No el resto de la pantalla.
 **Límites:** de cada tarea enseña solo su primera línea, y una escrita de otra forma no sale. De
 las líneas `- [ ]` del fichero con otro formato sí se avisa; de una sin esa casilla, no.

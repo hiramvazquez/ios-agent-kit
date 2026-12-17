@@ -497,6 +497,10 @@ printf -- '- Vista: Pedido · features/pedidos/NuevoPedidoView.kt\n- Ronda 1 del
     >> "$TMP/cierra_sin_tareas/$CR/proposal.md"
 [ -n "$RH_ANTES" ] && igual "$RH_ANTES" "$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"; caso $? \
     "ni la ronda del visual, ni «- Vista:», ni «- Sin comparar al cerrar:» mueven la huella ni cuentan como ronda del revisor"
+RH_ANTES="$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"
+printf -- '- Para el siguiente: 2026-12-03 · Pegar enlace de mapas\n' >> "$TMP/cierra_sin_tareas/$CR/proposal.md"
+[ -n "$RH_ANTES" ] && igual "$RH_ANTES" "$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"; caso $? \
+    "«- Para el siguiente:» tampoco mueve la huella ni cuenta como ronda del revisor"
 
 # visual_repo <nombre> — un cambio con una maqueta, `CAPTURAS` declarada y la firma en verde.
 visual_repo() {
@@ -555,6 +559,46 @@ S="$(rodaja "$TMP/cierra_sin_stagear" --cierra "$CR")"; COD=$?
     && ! grep -q -- '^- Sin revisar al cerrar' "$TMP/cierra_sin_stagear/$CR/tasks.md" \
     && igual "$MARCA_ANTES" "$(cat "$TMP/cierra_sin_stagear/.agent-kit/.ultima-revision")"; caso $? \
     "con un fichero nuevo sin stagear, --cierra lo nombra y no escribe ni marca"
+
+# Nace de Valet, `clientes-2` (2026-12-03): lo que el owner renegoció en su prueba entró en el
+# cambio. Lo que va al siguiente no se archiva sin su cambio: archivado, nadie lo volvería a leer.
+# peticion <repo> [flecha] — deja una sola `- Para el siguiente:` al final de su tasks.md.
+peticion() {
+    local t="$TMP/$1/$CR/tasks.md"
+    grep -v '^- Para el siguiente: ' "$t" > "$t.n"; mv "$t.n" "$t"
+    printf -- '- Para el siguiente: 2026-12-03 · Pegar enlace de mapas%s\n' "${2:-}" >> "$t"
+}
+ronda_repo cierra_peticion
+rodaja "$TMP/cierra_peticion" --revisada "$CR" GREEN >/dev/null
+peticion cierra_peticion
+ANTES="$(shasum "$TMP/cierra_peticion/$CR/tasks.md")"
+S="$(rodaja "$TMP/cierra_peticion" --cierra "$CR")"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "Pegar enlace de mapas" \
+    && igual "$ANTES" "$(shasum "$TMP/cierra_peticion/$CR/tasks.md")"; caso $? \
+    "con una «- Para el siguiente:» sin flecha, --cierra la nombra, sale con error y no escribe"
+peticion cierra_peticion " → clientes-4-pegar-enlace"
+S="$(rodaja "$TMP/cierra_peticion" --cierra "$CR")"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "clientes-4-pegar-enlace"; caso $? \
+    "con la flecha a un cambio que no existe, tampoco cierra"
+# Lo cazó el revisor, ronda 1: solo se miraba donde van las rondas, y una escrita en el proposal.md
+# de un cambio con tasks.md se archivaba sin que nadie la viera.
+peticion cierra_peticion " → clientes-4-pegar-enlace"
+printf -- '- Para el siguiente: 2026-12-03 · buscar la dirección de un enlace\n' >> "$TMP/cierra_peticion/$CR/proposal.md"
+S="$(rodaja "$TMP/cierra_peticion" --cierra "$CR")"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "buscar la dirección"; caso $? \
+    "una escrita en el proposal.md de un cambio con tasks.md tampoco deja cerrar"
+grep -v '^- Para el siguiente: ' "$TMP/cierra_peticion/$CR/proposal.md" > "$TMP/p.n"
+mv "$TMP/p.n" "$TMP/cierra_peticion/$CR/proposal.md"
+mkdir -p "$TMP/cierra_peticion/openspec/changes/archive/2026-12-04-clientes-4-pegar-enlace"
+S="$(rodaja "$TMP/cierra_peticion" --cierra "$CR")"; COD=$?
+[ "$COD" -eq 0 ] && ! contiene "$S" "Pegar enlace"; caso $? \
+    "con la flecha a un cambio archivado, cierra como siempre"
+mv "$TMP/cierra_peticion/openspec/changes/archive" "$TMP/cierra_peticion_archivo_aparte"
+mkdir -p "$TMP/cierra_peticion/openspec/changes/clientes-4-pegar-enlace"
+echo '# P' > "$TMP/cierra_peticion/openspec/changes/clientes-4-pegar-enlace/proposal.md"
+S="$(rodaja "$TMP/cierra_peticion" --cierra "$CR")"; COD=$?
+[ "$COD" -eq 0 ] && ! contiene "$S" "Pegar enlace"; caso $? \
+    "y con la flecha a uno activo, también"
 
 # Sin ninguna marca y con el código commiteado: todo el cambio está sin revisar. Llegó en la ronda
 # 2 de este arreglo: contaba desde HEAD, y `--cierra` daba «nada» sobre código que nadie vio.

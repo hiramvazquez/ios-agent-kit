@@ -12,7 +12,7 @@
 #   - el trabajo sin guardar, de `git status`;
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
 #   - sus rondas, su tipo y si el juez está indicado, de `rondas_cambio` y `juez_indicado`
-#     (`lib-kit.sh`);
+#     (`lib-kit.sh`), y lo que va al siguiente sin su cambio, de `peticiones_sin_proponer`;
 #   - con `CAPTURAS` en `kit.conf`, si se comparó con la maqueta, de `sin_comparar` y
 #     `pares_del_cambio` (`lib-kit.sh`);
 #   - la firma, de `verifica.sh --comprueba`, que es el veredicto de la puerta de commit;
@@ -193,6 +193,9 @@ else
                 ESPERA="${ESPERA:+$ESPERA; }${num:-sin número}${disp:+, en $disp}: ${estado//-/ }"
             done < <(printf '%s' "$OWNER_TAREAS")
             echo "      juez: ${ESPERA:+espera al owner — $ESPERA · }$JUEZ"
+            # Lo que pidió el owner a mitad y aún no tiene su cambio; sin nada, no se dice.
+            PS_N="$(peticiones_sin_proponer "$c" | grep -c . || true)"
+            [ "$PS_N" -eq 0 ] || echo "      para el siguiente: $PS_N sin proponer"
             # Lo que falta comparar con la maqueta lo cuenta `sin_comparar`; aquí se pinta. Si `--cierra`
             # ya la escribió y no hay ronda del visual detrás, la escrita.
             [ -n "$CAPTURAS_DECL" ] || continue

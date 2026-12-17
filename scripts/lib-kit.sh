@@ -308,7 +308,7 @@ _estado_owner() {
     if [ -n "$1" ] && ! _mismo_dispositivo "$1" "$hecho"; then echo otro-dispositivo; return; fi
     case "$resto" in falla*|*" · falla"*) ;; *) echo contestada; return ;; esac
     # Detrás de la última flecha, el cambio que lo arregla: activo, o archivado con su fecha delante.
-    # Nunca el propio: lo que se arregla en el mismo cambio se vuelve a probar, y se anota debajo.
+    # Nunca el propio: una falla se arregla en otro cambio, ligado, que abre `/kit-telefono`.
     c="${resto##*→}"; c="${c//\`/}"; c="${c# }"; c="${c% }"
     if [[ $resto == *→* && $c =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $c != archive && $c != "$3" ]]; then
         for d in "openspec/changes/$c" openspec/changes/archive/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-"$c"; do
@@ -333,6 +333,18 @@ _mismo_dispositivo() {
 # En minúsculas y separadas por un espacio. Por bytes, así que una tilde parte la palabra: en los dos
 # lados igual.
 _palabras() { printf ' %s ' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C tr -cs '[:alnum:]' ' '; }
+
+# maquetas_del_cambio <cambio> — deja en MAQUETAS_N cuántas `- Maqueta: <pantalla> · <estado> · <ruta>`
+# cita su `proposal.md` con ruta: las de «no aplica», o sin ruta, no cuentan. Se llama SIN subshell.
+# LÍMITE DECLARADO: no mira si la ruta existe; eso lo mira `ciclo.sh` en el PRD, al proponer.
+maquetas_del_cambio() {
+    # shellcheck disable=SC2034
+    MAQUETAS_N="$(tr -d '\r' 2>/dev/null < "$1/proposal.md" | awk -F ' · ' '
+        /^- Maqueta:/ { v = $3; for (i = 4; i <= NF; i++) v = v " · " $i
+                        sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+                        if (v != "" && v !~ /^[Nn]o aplica/) n++ }
+        END { print n + 0 }')"
+}
 
 # MARCA_PUERTA — la línea que identifica un `pre-commit` como del kit. La escribe `verifica.sh`
 # al generarlo y la leen `verifica.sh` (¿es mío el que hay?) y `estado.sh` (¿está instalada?).

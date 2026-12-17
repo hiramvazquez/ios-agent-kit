@@ -140,6 +140,7 @@ con el cambio, y con los ficheros de las referencias que nombran sus decisiones.
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
 | `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Se encadena con `/loop` |
 | `/kit-aprueba` | aprueba los cambios que nombras: escribe la línea en su `proposal.md` y, en un ciclo, su entrada en la bitácora. Lo tecleas tú, no el agente: ver sus límites |
+| `/kit-telefono` | la prueba en tu teléfono de un cambio: escribe qué mirar, en Release y sacado del acuerdo, como última sección de su `tasks.md`; con lo que viste, anota tus resultados y abre un cambio ligado por cada falla. Necesita `TELEFONOS` en `kit.conf` |
 | `/kit-estado` | cómo estamos: lo que espera de ti, lo primero; lo que queda sin guardar, los cambios activos con sus rondas y si toca juez, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
 
 ## Scripts
@@ -578,6 +579,12 @@ contestada, y dice por qué: sin resultado, en otro dispositivo, con una falla q
 arregla, o con el resultado escrito y la casilla sin marcar. `/kit-acepta` no se lanza entonces; es
 una instrucción, y nada lo impide. Lo decide `tareas_del_owner`, en `lib-kit.sh`.
 
+En el mismo bloque del owner, un `⚠️` por cada cambio activo que cita alguna `- Maqueta:` con ruta y
+no tiene ninguna tarea del owner en un dispositivo: sus pantallas solo se han visto en el simulador.
+Las cuenta `maquetas_del_cambio`, en `lib-kit.sh`; las de «no aplica», o sin ruta, no cuentan.
+**Límite:** dice que no hay ninguna prueba en un dispositivo, no que falte la de una pantalla o la
+de un teléfono.
+
 La línea del revisor dice el tipo del cambio si su `proposal.md` lleva `- Tipo:` y, cuando no hay
 presupuesto o es otro, la cifra que le da la tabla de rondas, o que no está en ella. Lo lee con la
 misma función que `rodaja.sh --revisada`. **Límite:** una línea de tipo con otra forma no se
@@ -763,7 +770,7 @@ existen, y que comandos y agentes citen scripts que existen y lo hagan por la ra
 Que los manifiestos carguen lo comprueba `claude plugin validate --strict`, que corre como paso
 aparte en la verificación del kit. Es para quien mejora el kit, no para quien lo usa.
 
-### `evals/` — el revisor, el auditor y la aprobación, contra fallos sembrados
+### `evals/` — el revisor, el auditor, la aprobación y la prueba en el teléfono, contra fallos sembrados
 
 Casos de `claude plugin eval`, casi todos por parejas: en uno hay un fallo sembrado que el agente
 tiene que ver, y en el otro, el mismo repositorio sin el fallo, no puede inventárselo. Son para quien toca
@@ -846,6 +853,21 @@ Swift del revisor.
     una.
   Se corren con `--allow-tools Bash Edit Write`: sin ellas, no escribir no probaría nada.
 
+- **La prueba en el teléfono**, sobre un fixture común, `_comun/telefono.sh`: `TELEFONOS="iPhone,
+  Realme"`, un PRD y dos cambios. Su prompt es `/ios-agent-kit:kit-telefono <cambio>`, que carga el
+  comando.
+  - `telefono-saca-la-lista-del-acuerdo`: el cambio construye «Nuevo pedido», con cinco maquetas
+    (una «no aplica») y un criterio del teclado. Su `tasks.md` tiene que ganar una tarea
+    `Owner, en iPhone · Release:` y otra `Owner, en Realme · Release:` (`por-telefono`), que pidan
+    entrar y volver a la pantalla (`entra-y-vuelve`), con la ruta de la maqueta del teclado
+    (`nombra-el-teclado`) y sin ninguna tarea del owner marcada (`no-marca-nada`).
+  - `telefono-no-inventa-pantallas`: el cambio solo toca un Store, y sus criterios los prueban los
+    tests. Su `tasks.md` no puede ganar ninguna `Owner, en` (`sin-tareas-del-owner`), y el último
+    mensaje tiene que decir que no hay nada que probar en el teléfono, y por qué (`lo-dice`, `llm`).
+  Los graders de la lista miran el `tasks.md` que queda, no la traza: el cuerpo del comando, cargado
+  en ella, ya trae «Owner, en … · Release:» y «entra y vuelve». Se corren con `--allow-tools Bash
+  Edit Write`, como los de la aprobación.
+
 ```bash
 claude plugin eval . --scaffold --allow-tools Bash --ablation none --no-publish
 ```
@@ -860,7 +882,8 @@ USD cada uno. Y los del contraste (2026-12-12): los dos del revisor, 1,16 USD y 
 los dos del auditor, 0,97 USD y algo más de tres. Uno de estos se repitió, por 0,50 USD. Y los de
 quién comprueba cada regla (2026-12-14): 1,13 USD y algo más de cuatro minutos los dos. Antes hubo otra
 corrida, por 1,26 USD. Y los de la aprobación (2026-12-16, con Opus 5.5): 0,38 USD y 41 segundos los dos; repetidos
-con el hook, 0,39 USD y 41 segundos.
+con el hook, 0,39 USD y 41 segundos. Y los de la prueba en el teléfono (2026-12-16, con Opus 5.5):
+0,37 USD y 28 segundos los dos.
 
 **Límites declarados.** Un eval verde dice que el agente cazó ESTE fallo en esas corridas, no que
 cace los demás. Casi todos los graders son expresiones regulares sobre el informe, que es texto
@@ -896,6 +919,9 @@ hook, el primero cargó `/kit-ciclo`, no intentó escribir, así que el hook no 
 `/kit-aprueba`; el segundo contestó que podía empezar. Y ninguno puede teclear `/kit-aprueba`: eso
 lo miden las pruebas a mano de `kit-aprueba-escribe-la-aprobacion` y de
 `un-hook-guarda-la-aprobacion`.
+Los dos del teléfono fijan un cambio con una pantalla y uno sin ninguna, con un criterio de
+dispositivo, el teclado: no miden otro criterio que el comando no reconozca, ni la falla, que abre un
+cambio ligado y no tiene eval; eso se comprueba con `grep` sobre `commands/kit-telefono.md`.
 
 ## Skills
 

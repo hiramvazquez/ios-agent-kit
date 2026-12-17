@@ -283,12 +283,21 @@ Una prueba en tu teléfono, un despliegue, unos datos: lo que solo puedes hacer 
   repite la prueba, otra línea debajo: manda la última.
 - La tarea se marca `[x]` solo con su resultado. Pedirte la prueba no la cierra.
 
+**La prueba en el teléfono la escribe [`/kit-telefono`](../commands/kit-telefono.md)**, como última
+sección del `tasks.md`: una tarea por pantalla que el cambio construye o cambia y por teléfono de
+`TELEFONOS`, en Release, y una por criterio que solo se ve en el dispositivo. Sale del acuerdo, y
+sin `TELEFONOS` en `kit.conf` no se escribe. `/kit-ciclo` la pide al proponer; fuera del ciclo, se
+invoca sobre el cambio. Cuando le cuentes lo que viste, anota tus resultados, y por cada falla abre
+un cambio del mismo PRD, con `- Sale de la prueba: <cambio> · <tarea>`, que espera tu aprobación; tu
+resultado acaba en `→ <ese cambio>`. `/kit-estado` avisa de un cambio con maquetas que no tiene
+ninguna prueba en un dispositivo.
+
 **Cuenta como contestada** si está marcada y su último resultado dice `bien` o `hecho`, sin ninguna
 falla detrás, o `falla` con otro cambio que existe, activo o archivado, escrito con el nombre entero
-de su carpeta, sin la fecha si está archivado. Lo que se arregla en el mismo cambio se vuelve a
-probar. Cada palabra del dispositivo pedido tiene que estar en el del resultado, y un simulador o un
-emulador solo vale si la tarea lo nombra. Mientras falte alguna, la línea del juez de ese cambio
-dice «espera al owner».
+de su carpeta, sin la fecha si está archivado. Una flecha al propio cambio no cuenta: la falla se
+arregla en otro, ligado, que abre `/kit-telefono`. Cada palabra del dispositivo pedido tiene que
+estar en el del resultado, y un simulador o un emulador solo vale si la tarea lo nombra. Mientras
+falte alguna, la línea del juez de ese cambio dice «espera al owner».
 
 **Si no es de ningún cambio, va en `openspec/pendientes-del-owner.md`**, una línea por pendiente, y
 `[x]` cuando se haga. Lo de un cambio no se copia ahí:
@@ -397,10 +406,9 @@ Como el estado está en disco, da igual que el contexto se compacte o que retome
    tareas, escritas como en «Lo que espera del owner», el ciclo commitea su código sin archivarlo y
    no empieza otro cambio mientras espera: sigue proponiendo y auditando, y si no queda nada de eso
    ni nada que aprobar, para con `espera-owner` y la lista de lo que espera. Cuando contestas, el
-   cambio vuelve a salir para cerrarlo y archivarlo. Si contestas con una falla que se arregla en el
-   mismo cambio, el agente le añade una tarea con la fecha de tu resultado, la aplica y espera a que
-   lo vuelvas a probar. Una prueba escrita de
-   otra forma no cuenta: el cambio sigue en curso, y la serie se queda esperando con él.
+   cambio vuelve a salir para cerrarlo y archivarlo. Si contestas con una falla, `/kit-telefono` abre
+   el cambio ligado que la arregla, que espera tu aprobación. Una prueba escrita de otra forma no
+   cuenta: el cambio sigue en curso, y la serie se queda esperando con él.
 4. **Al resolver un PRD, una auditoría.** Con su último cambio archivado, y antes de proponer o
    aplicar nada más, el ciclo lanza `/kit-audita` —una vez para todos los PRDs que la piden— y
    apunta en cada uno su ronda:

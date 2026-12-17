@@ -108,4 +108,45 @@ S="$(juez contestada)"
 contiene "$S" "juez: no indicado" && ! contiene "$S" "espera al owner"; caso $? \
     "con «bien» en el dispositivo que se pidió, no espera"
 
+echo "▶ un cambio con maquetas pide su prueba en el teléfono"
+
+# maquetas <repo> <cambio> <línea>… — añade esas líneas `- Maqueta:` a su `proposal.md`.
+maquetas() { local r="$1" c="$2"; shift 2; printf '%s\n' "$@" >> "$TMP/$r/openspec/changes/$c/proposal.md"; }
+AVISO="no tiene ninguna prueba en el teléfono"
+nada_del_owner() { [ "$(antes_de_la_rama "$1")" = "▶ Espera del owner: nada" ]; }
+
+# Nace de `ds-5`: rehízo nueve pantallas con su tablero, vistas solo en el simulador de iOS, y en el
+# Realme solo la sección 1. Lo de «no aplica» no cuenta, ni una tarea del owner sin dispositivo.
+proyecto maqueta_sin_telefono ds-5 '- [ ] 6.3 Owner: despliega `sync-config`'
+maquetas maqueta_sin_telefono ds-5 '- Maqueta: Pedido · con datos · docs/prd/maquetas/pedido-con-datos.png' \
+    '- Maqueta: Pedido · teclado · no aplica: no tiene campos de texto'
+contiene "$(antes_de_la_rama maqueta_sin_telefono)" "ds-5: cita 1 maqueta(s) y $AVISO"; caso $? \
+    "un cambio que cita una maqueta con ruta y no tiene ninguna tarea «Owner, en …» se avisa, aunque tenga otras del owner"
+
+# El mismo cambio con su prueba, sin hacer y ya contestada.
+proyecto maqueta_con_telefono ds-5 '- [ ] 6.1 Owner, en iPhone · Release: entra y vuelve a «Pedido» tres veces'
+maquetas maqueta_con_telefono ds-5 '- Maqueta: Pedido · con datos · docs/prd/maquetas/pedido-con-datos.png'
+proyecto maqueta_contestada ds-5 '- [x] 6.1 Owner, en iPhone · Release: entra y vuelve a «Pedido» tres veces
+      - Resultado: 2026-12-10 · iPhone 15 Pro · Release · bien'
+maquetas maqueta_contestada ds-5 '- Maqueta: Pedido · con datos · docs/prd/maquetas/pedido-con-datos.png'
+! contiene "$(antes_de_la_rama maqueta_con_telefono)" "$AVISO" \
+    && nada_del_owner maqueta_contestada; caso $? \
+    "con una tarea «Owner, en iPhone · Release:», sin hacer o contestada, no se avisa"
+
+# Nace de `calculo-del-pedido` («una función pura… sin pantallas») y `datos-2`: avisarles sería
+# ruido. Tampoco a uno cuyas maquetas son «no aplica» o no tienen ruta.
+proyecto sin_maqueta_no_avisa calculo-del-pedido ''
+proyecto solo_no_aplica datos-2 ''
+maquetas solo_no_aplica datos-2 '- Maqueta: Ajustes · teclado · no aplica: no tiene campos de texto' \
+    '- Maqueta: Ajustes · vacío · '
+nada_del_owner sin_maqueta_no_avisa && nada_del_owner solo_no_aplica; caso $? \
+    "sin maquetas, o solo con «no aplica» o sin ruta, no se avisa"
+
+# Nace de `navegacion-1`: la compilación de depuración en el teléfono no enseña lo que ve quien usa
+# la app, y la prueba se pide en Release.
+proyecto release_en_depuracion navegacion-1 '- [x] 5.1 Owner, en iPhone · Release: entra y vuelve tres veces
+      - Resultado: 2026-12-08 · iPhone 15 Pro · depuración · bien'
+contiene "$(juez release_en_depuracion)" "juez: espera al owner — 5.1, en iPhone · Release: otro dispositivo"; caso $? \
+    "probada en depuración cuando se pidió en Release, espera"
+
 resumen "estado.sh" "lo-que-espera-del-owner-en-un-sitio"

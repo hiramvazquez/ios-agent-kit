@@ -7,7 +7,8 @@
 #
 # NO DECIDE NADA. Cada línea la decide otra pieza, y aquí solo se junta:
 #   - lo que espera del owner, lo primero: sus tareas sin contestar, de `tareas_del_owner`
-#     (`lib-kit.sh`), y las líneas abiertas de `openspec/pendientes-del-owner.md`;
+#     (`lib-kit.sh`), las líneas abiertas de `openspec/pendientes-del-owner.md` y los cambios con
+#     maquetas sin ninguna prueba en un dispositivo, de `maquetas_del_cambio` (`lib-kit.sh`);
 #   - el trabajo sin guardar, de `git status`;
 #   - los cambios activos y sus tareas, de `cambio_activo` y `recuento_tareas` (`lib-kit.sh`);
 #   - sus rondas, su tipo y si el juez está indicado, de `rondas_cambio` y `juez_indicado`
@@ -34,6 +35,8 @@
 #   - Su banco, `verifica-estado.sh`, mira lo del owner y la línea del juez. El resto de la salida
 #     no la comprueba nada salvo leerla; lo que decide cada línea sí vive en piezas con banco.
 #   - Una tarea del owner con otra forma cuenta como del agente, y no sale en su bloque.
+#   - El aviso de las maquetas dice que un cambio no tiene ninguna prueba en un dispositivo, no que
+#     falte la de una pantalla o la de un teléfono.
 #   - Una línea de ronda, de presupuesto o de tipo escrita a mano con otro formato no se cuenta, y
 #     aquí no se avisa de ella.
 #   - El `git diff HEAD` con el que `verifica.sh --comprueba` calcula la huella sí refresca la
@@ -61,10 +64,17 @@ OWNER=""; MAL_ESCRITAS=0
 cambio_activo
 while IFS= read -r c; do
     tareas_del_owner "$c"
+    CON_DISPOSITIVO=""
     while IFS='|' read -r estado num disp que; do
+        [ -n "$disp" ] && CON_DISPOSITIVO=si
         [ "$estado" = contestada ] && continue
         OWNER="${OWNER}  · ${c##*/} · ${num:-sin número}${disp:+, en $disp}: ${que} — ${estado//-/ }"$'\n'
     done < <(printf '%s' "$OWNER_TAREAS")
+    # Pantallas con maqueta y ninguna prueba en un dispositivo: se vieron solo en el simulador.
+    maquetas_del_cambio "$c"
+    if [ "$MAQUETAS_N" -gt 0 ] && [ -z "$CON_DISPOSITIVO" ]; then
+        OWNER="${OWNER}  ⚠️  ${c##*/}: cita $MAQUETAS_N maqueta(s) y no tiene ninguna prueba en el teléfono — la escribe /kit-telefono"$'\n'
+    fi
 done < <(printf '%s' "$ACTIVOS")
 if [ -f "$PENDIENTES" ]; then
     while IFS= read -r l || [ -n "$l" ]; do

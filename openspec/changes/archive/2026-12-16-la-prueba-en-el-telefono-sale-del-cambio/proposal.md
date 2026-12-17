@@ -162,6 +162,17 @@ Decisión del owner (2026-12-09): sí a cada una de las propuestas de abajo, tal
    Lo que falla lo arregla el ligado, que no se archiva sin la prueba repetida. Así lo hizo el owner
    con `navegacion-2`, archivado con la franja blanca que arregla `pedidos-2e`.
 
+Decisión del owner (2026-12-16), tras la ronda 2 del revisor: una falla sin cambio tiene un solo
+camino, el de `/kit-telefono`. `commands/kit-ciclo.md`, en `espera-owner`, deja de arreglarla dentro
+del cambio que falló y la lleva a `/kit-telefono`, y `docs/FLUJO.md` lo dice igual. Los dos comandos
+dicen «a otro cambio que existe», como FLUJO y la spec `pendientes-del-owner`.
+
+Decisión del owner (2026-12-16), tras la ronda 3 del revisor: `pendientes-del-owner` también se
+modifica. Su escenario «Una falla que apunta a su propio cambio» decía que se vuelve a probar en el
+mismo cambio, que es el camino que se quita: ahora, la falla se arregla en otro cambio, ligado. Y
+`/kit-telefono` no propone un segundo ligado para una falla que ya tiene uno con su
+`- Sale de la prueba:`.
+
 ## Impact
 
 - **Nuevo**: `commands/kit-telefono.md`, `evals/telefono-saca-la-lista-del-acuerdo/`,

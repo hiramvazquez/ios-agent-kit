@@ -18,6 +18,12 @@ PRDS="docs/prd"
 #
 # DESIGN_SYSTEM="docs/prd/03-design-system.md"
 
+# Tus teléfonos, separados por comas, escritos como los escribes al contar lo que viste: el
+# resultado de una prueba tiene que repetir cada palabra. OPCIONAL. Con ellos, `/kit-telefono`
+# escribe en cada cambio la prueba en el teléfono; sin ellos, no la escribe y te dice que faltan.
+#
+# TELEFONOS="iPhone, Realme"
+
 # Las normas numeradas del proyecto, de las que el revisor responde una por una. OPCIONAL. Una
 # sección por línea, `fichero#Título`, con el título exacto de su encabezado; la sección acaba en el
 # siguiente encabezado de su nivel o de uno mayor. Cada viñeta de primer nivel y cada fila de una

@@ -16,7 +16,11 @@ Reglas al leerla:
   primera línea de su texto y por qué no cuentan, y las líneas abiertas de
   `openspec/pendientes-del-owner.md`. Los formatos están en `${CLAUDE_PLUGIN_ROOT}/docs/FLUJO.md`,
   «Lo que espera del owner»: lo escrito de otra forma no sale. Si el owner te da un resultado en el
-  chat, anótalo debajo de su tarea, con sus palabras.
+  chat, anótalo debajo de su tarea, con sus palabras; si es una falla sin un `→` a otro cambio
+  que existe, `/kit-telefono` abre el cambio que la arregla.
+- **Un `⚠️` de maquetas** es un cambio que cita alguna `- Maqueta:` con ruta y no tiene ninguna tarea
+  del owner en un dispositivo: sus pantallas solo se han visto en el simulador. `/kit-telefono`
+  escribe esa prueba. Dice que no hay ninguna, no cuál falta.
 - **No es una puerta.** Sale con 0 aunque algo esté en rojo. Cada línea en rojo se arregla con su
   comando: la firma con `/kit-verifica`, los duplicados con `/kit-duplicados`.
 - **«Sin empujar» y «sin traer» son respecto al último `fetch`.** Si importa, haz `git fetch`

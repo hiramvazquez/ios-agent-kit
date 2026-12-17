@@ -1,4 +1,4 @@
-# Spec Delta
+# prueba-en-el-telefono Specification
 
 ## Purpose
 
@@ -7,7 +7,7 @@ cosa que falle allí se convierta en un cambio ligado al que falló, con lo que 
 pretende: compilar, instalar ni medir nada en el teléfono, ni decidir si lo que el owner vio es un
 fallo. Eso es del owner.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: La lista sale del acuerdo
 
@@ -77,6 +77,12 @@ aprobación.
   `- Sale de la prueba: pedidos-2c · 6.2`
 - **AND** su última tarea es la 6.2, en el mismo teléfono
 - **AND** el resultado de la 6.2 termina en `→ <cambio nuevo>`
+
+#### Scenario: El ligado ya está propuesto
+
+- **WHEN** hay un cambio activo con `- Sale de la prueba: pedidos-2c · 6.2` y el resultado de la 6.2
+  aún no lleva su `→`, porque la vuelta que lo propuso se cortó
+- **THEN** no se propone otro: el resultado de la 6.2 termina en `→ <ese cambio>`
 
 #### Scenario: Todo bien
 

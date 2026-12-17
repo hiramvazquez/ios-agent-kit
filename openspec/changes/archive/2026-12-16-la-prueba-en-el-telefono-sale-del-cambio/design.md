@@ -111,6 +111,9 @@ La lista es juicio: qué criterio solo se ve en el dispositivo, qué pantalla ca
 pareja fija lo que tiene que salir y lo que no puede inventar. Los graders son expresiones sobre
 la traza, porque lo que escribe el comando pasa por `Write` o `Edit`. Hay uno `llm` para «lo dice».
 
+Decisión del owner (2026-12-16), al aplicar: el comando cargado en la traza ya contiene las palabras
+que buscan los graders, así que los de la lista miran el `tasks.md` que queda, y no la traza.
+
 El repositorio de juguete lleva `kit.conf` con `TELEFONOS`, un `- PRD:`, un PRD y el cambio. No
 lleva código: el comando no lo lee.
 

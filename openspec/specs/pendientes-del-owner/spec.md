@@ -71,7 +71,8 @@ nombre.
 #### Scenario: Una falla que apunta a su propio cambio
 
 - **WHEN** el resultado de una tarea de `pedidos-2b` es `falla: la lista sale en blanco → pedidos-2b`
-- **THEN** no cuenta como contestada: se vuelve a probar, y el resultado nuevo se anota debajo
+- **THEN** no cuenta como contestada: la falla se arregla en otro cambio, ligado, que abre
+  `/kit-telefono`
 
 #### Scenario: Una falla suelta
 

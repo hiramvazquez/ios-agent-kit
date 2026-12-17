@@ -37,6 +37,8 @@ el flujo de `openspec-propose` con la ruta del PRD.
 - El `proposal.md` lleva la línea `- PRD: <ruta del PRD>`, que es lo que lo une a la serie, y
   junto a ella `- Tipo: <tipo>`, con el que le dé el criterio de «Cuántas rondas merece esto», en
   el mismo `FLUJO.md`. De él sale el presupuesto del revisor, y el owner lo aprueba con el resto.
+  Si el cambio toca seguridad o dinero, también `- Toca: seguridad`, `- Toca: dinero` o las dos,
+  como dice esa sección: piden Opus para aplicarlo.
 - Si el PRD es largo, propón por trozos, **todos en este mismo paso**, cada uno con la misma
   línea `- PRD:`, y dilo en la bitácora. Un PRD con algún cambio ya no se vuelve a proponer, y
   cuenta como resuelto cuando sus cambios están archivados: un trozo sin proponer se perdería.
@@ -77,7 +79,8 @@ ahora se arregla antes de construir encima, y una sola auditoría los cubre a to
    2. **`openspec/deuda.md`**, como dice `/kit-audita`.
    3. **Los arreglos**, propuestos sin aprobar ni aplicar. Cada uno lleva `- PRD: <prd>` y
       `- Corrige: ronda <n>`, con la `n` que dio `ciclo.sh`; detrás del número cabe texto
-      (`- Corrige: ronda 2 · auditoría del AAAA-MM-DD`). Nunca un PRD de corrección.
+      (`- Corrige: ronda 2 · auditoría del AAAA-MM-DD`). Nunca un PRD de corrección. Y, como en
+      `propone`, su `- Tipo:` y, si arregla algo de seguridad o de dinero, su `- Toca:`.
    4. **`- Auditado:`** al final de cada PRD que nombra `ciclo.sh`, en una línea propia:
       `- Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas`, con las cifras de
       la línea `AUDITORÍA:`. Si hay arreglos, el PRD de los arreglos va el último: un corte a mitad
@@ -100,7 +103,8 @@ y sin su `- Auditado:`; debajo, `ronda <n> de <prd>`. No la repitas, que duplica
 ciérrala con la última entrada `audita` de la bitácora, que se escribió la primera.
 1. Si no está, o no trae las cuatro cifras, no escribas nada: dilo al owner y para; si estás en
    `/loop`, deja de programar vueltas.
-2. Propón los arreglos de su nota que todavía no estén, con `- PRD:` y `- Corrige: ronda <n>`.
+2. Propón los arreglos de su nota que todavía no estén, con `- PRD:` y `- Corrige: ronda <n>`, y
+   `- Tipo:` y `- Toca:` como en `audita`.
 3. Escribe `- Auditado:` con sus cifras al final de cada PRD que nombra su cabecera, no solo de
    los que da `ciclo.sh`, y el de los arreglos el último. Sáltate el que ya tenga como última la
    línea de esta auditoría, con su fecha y sus cifras: la dejó escrita el corte.
@@ -140,7 +144,11 @@ por estado, y di cómo se completa:
 La plantilla es `${CLAUDE_PLUGIN_ROOT}/plantillas/prd.md.ejemplo`. No escribas tú nada de eso. No
 hay nada más que hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 
-**`aplica <cambio>`.** El flujo de siempre, con la ruta del cambio en cada pieza:
+**`aplica <cambio>`.** Si `ciclo.sh` da debajo `modelo recomendado: <modelo> (<motivo>)`, enséñaselo
+al owner antes de empezar, junto con el modelo con el que corre esta sesión. Solo se recomienda: no
+cambies el modelo ni esperes a que lo cambie; para seguirla, él abre con ese modelo la sesión que
+aplica. En `/loop` la sesión no cambia de modelo entre vueltas, así que sirve para la siguiente.
+El flujo de siempre, con la ruta del cambio en cada pieza:
 0. Si aún no la lleva, añade `- En curso: AAAA-MM-DD` al final de su `tasks.md`, o de su
    `proposal.md` si no lleva lista, **antes de tocar nada**.
 1. Aplicar sus tareas (`openspec-apply-change`). Por cada pantalla con maqueta que implementa,
@@ -229,6 +237,7 @@ Nunca reescribas las anteriores.
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
 - resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | esperando al owner: maqueta | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
+- modelo: recomendado <modelo> (<motivo>) · la sesión, <modelo>   ← solo en `aplica` con recomendación
 - visual: N rondas (veredictos) | sin pares | sin comparar: el proyecto no declara CAPTURAS
 - siguiente: <cambio>, …      ← solo si el cambio cerrado lleva alguna `- Para el siguiente:`
 - nota: lo que el siguiente paso necesite saber, en una línea
@@ -236,6 +245,9 @@ Nunca reescribas las anteriores.
 
 Con AVISA, la línea `visual:` lleva también los avisos, tal cual y separados por «;»: en el bucle
 nadie los ve en el chat, y tras archivar no hay de dónde volver a sacarlos.
+
+En `modelo:`, lo recomendado es lo que dio `ciclo.sh`, tal cual, y el de la sesión lo dices tú, que
+sabes con qué modelo corres; si no lo sabes, `la sesión, no lo sé`.
 
 La cabecera no la escribas tú: es la salida de
 `bash "${CLAUDE_PLUGIN_ROOT}/scripts/ciclo.sh" --entrada <acción> "<prd> → <cambio>"`, pedida justo

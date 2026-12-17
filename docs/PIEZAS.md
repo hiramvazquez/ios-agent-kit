@@ -152,7 +152,7 @@ no se guarda, y la regresión entre versiones es un `paso` del proyecto.
 
 | comando | qué hace |
 |---|---|
-| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Escribe cada una de esas dos cosas solo con tu sí. Al proponer cada regla de texto cita la frase de tus docs que comprueba, sin editarlas, y propone `ARQUITECTURA` si nombran una doc así. Y pregunta qué proyectos sigue este: con lo que confirmes escribe `REFERENCIAS` en `kit.conf`, y la regla `design` de `openspec/config.yaml` pide la línea `Contraste:` (ver `doc-paquetes.sh`) |
+| `/kit-init` | prepara el proyecto, Swift o Gradle: OpenSpec, `kit.conf` (en Gradle, desde el bloque KMP de la plantilla, con `JAVA_HOME` fijado, y con sus reglas de texto propuestas y probadas), reglas, y en `.gitignore` lo que el build genera y todavía no está cubierto. En Gradle propone además Konsist, para lo que una regla de texto no ve. Y propone el CI que corre la misma verificación: lee con `gh`, solo leyendo, si la rama puede exigir su check, y dice qué camino toca (ver «La puerta de commit»). Y propone un `Explore` en Haiku, `plantillas/Explore.md.ejemplo`, que en el proyecto sustituye al de serie de Claude Code en las búsquedas. Escribe cada una de esas tres cosas solo con tu sí. Al proponer cada regla de texto cita la frase de tus docs que comprueba, sin editarlas, y propone `ARQUITECTURA` si nombran una doc así. Y pregunta qué proyectos sigue este: con lo que confirmes escribe `REFERENCIAS` en `kit.conf`, y la regla `design` de `openspec/config.yaml` pide la línea `Contraste:` (ver `doc-paquetes.sh`) |
 | `/kit-verifica` | build, tests y duplicados, firmado contra el árbol que se verificó, con el toolchain que lo corrió y los límites que declare el proyecto |
 | `/kit-duplicados` | busca lógica repetida, a demanda — **todos** los grupos, también los preexistentes |
 | `/kit-doc` | dónde está la doc de los proyectos cuya arquitectura sigues y la de los paquetes de los que dependes (rutas resueltas) |
@@ -160,7 +160,7 @@ no se guarda, y la regresión entre versiones es un `paso` del proyecto.
 | `/kit-revisa` | lanza el revisor sobre la **rodaja** pendiente, no sobre el cambio entero |
 | `/kit-acepta` | lanza el juez de aceptación, y dice cuándo merece la pena |
 | `/kit-audita` | lanza el auditor sobre el repositorio entero, y dice lo que cuesta. Informa; no bloquea |
-| `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Se encadena con `/loop` |
+| `/kit-ciclo` | da el siguiente paso de una serie de PRDs —proponer, esperar tu aprobación, aplicar uno o auditar lo resuelto— y lo anota en la bitácora. Al aplicar, recomienda el modelo de la sesión según el tipo del cambio, sin cambiarlo. Se encadena con `/loop` |
 | `/kit-aprueba` | aprueba los cambios que nombras: escribe la línea en su `proposal.md` y, en un ciclo, su entrada en la bitácora. Lo tecleas tú, no el agente: ver sus límites |
 | `/kit-telefono` | la prueba en tu teléfono de un cambio: escribe qué mirar, en Release y sacado del acuerdo, como última sección de su `tasks.md`; con lo que viste, anota tus resultados y abre un cambio ligado por cada falla. Necesita `TELEFONOS` en `kit.conf` |
 | `/kit-estado` | cómo estamos: lo que espera de ti, lo primero; lo que queda sin guardar, los cambios activos con sus rondas, si toca juez y lo que pidió el owner a mitad sin su cambio, la firma, el tamaño de las reglas escritas, los duplicados y la versión del kit. Al instante y sin compilar |
@@ -683,7 +683,11 @@ uno de fuera de `PRDS` está hecho si es un fichero que existe. Un cambio empeza
 alguna sin contestar (`tareas_del_owner`), no es el en curso: sale en «esperan al owner:» con
 ellas, y mientras espera no se empieza otro cambio, que sale en «bloqueados:»; proponer y auditar,
 sí. Sin otro paso, `espera-owner`, nunca `terminado`. Un `aplica`
-sobre un cambio con todas sus tareas hechas lo dice debajo: queda cerrar y archivar. Un PRD
+sobre un cambio con todas sus tareas hechas lo dice debajo: queda cerrar y archivar. Y con
+`- Tipo:`, debajo, `modelo recomendado: <modelo> (<motivo>)` para la sesión que lo aplica
+(`modelo_recomendado`, en `lib-kit.sh`): el de su tipo en la tabla de
+[FLUJO.md](FLUJO.md#cuántas-rondas-merece-esto), u Opus con `- Toca: seguridad` o `- Toca: dinero`.
+Solo lo dice; el modelo lo elige el owner, y lo de abajo, en «Coste». Un PRD
 resuelto se audita antes de proponer o aplicar nada más, y cada auditoría es una ronda de su PRD:
 una línea `- Auditado: AAAA-MM-DD · N hallazgos, A altos, M medias, E etiquetadas`. Lo que una
 ronda abre son cambios del mismo PRD con `- Corrige: ronda <n>` —qué abre, lo dice `/kit-audita`—,
@@ -1074,3 +1078,12 @@ el tamaño del cambio la mueve mucho menos que el número de rondas: por eso
 [FLUJO.md](FLUJO.md#cuántas-rondas-merece-esto) te pide presupuestarlas antes de empezar. No
 hay cifra aquí porque la que hubo no se podía recomprobar; mide la tuya en las notificaciones
 del sub-agente.
+
+**Lo que cuesta la sesión que aplica** es lo que más pesa. En las transcripciones locales de Claude
+Code, medidas el 2026-12-17, las sesiones principales se llevan el 78,2 % de los tokens, y el
+`Explore` de serie, el 0,64 %. Por eso `ciclo.sh` recomienda el modelo de cada cambio, y `/kit-init`
+propone un `Explore` en Haiku. Medido en un cambio de dominio de ValetLavanderia, aplicado una vez
+con cada modelo y el revisor en Opus: en Sonnet, 2,39 USD y 8,5 minutos, con un RED de seguridad que
+cazó el revisor; en Opus, 4,28 USD y 11 minutos, en verde a la primera. Un solo cambio y una corrida
+por brazo, sin varianza; el `Explore` en Haiku no se midió. El detalle, en la propuesta archivada
+`el-ciclo-recomienda-el-modelo`.

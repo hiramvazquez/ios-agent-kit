@@ -183,6 +183,66 @@ S="$(ciclo uno_aprobado)"
 igual "$(primera "$S")" "aplica openspec/changes/dos"; caso $? \
     "con uno aprobado, se aplica ese, aunque otro anterior espere"
 
+echo "▶ al aplicar, recomienda el modelo de la sesión"
+
+# Nacen de Valet, `cuarta-1-sin-sesion-no-sube-y-peso-maximo` (2026-12-17): aplicado en Sonnet costó
+# un 44 % menos que en Opus, con un RED de seguridad de más; con `- Toca: seguridad`, habría sido Opus.
+# modelo <repo> <tipo o vacío> [toca] — un PRD con un cambio aprobado de ese tipo, y el paso.
+modelo() {
+    repo_base "$1" no; prd "$1" PRD1; cambio "$1" cuarta-1 PRD1 si 0
+    [ -n "$2" ] && printf -- '- Tipo: %s\n' "$2" >> "$TMP/$1/openspec/changes/cuarta-1/proposal.md"
+    [ -n "${3:-}" ] && printf -- '- Toca: %s\n' "$3" >> "$TMP/$1/openspec/changes/cuarta-1/proposal.md"
+    return 0
+}
+recomendado() { printf '%s\n' "$1" | grep '^   modelo recomendado: ' || true; }
+modelo dominio dominio
+S="$(ciclo dominio)"
+igual "$(primera "$S")" "aplica openspec/changes/cuarta-1" \
+    && igual "$(recomendado "$S")" "   modelo recomendado: sonnet (dominio)"; caso $? \
+    "un cambio de dominio: Sonnet, y nombra el tipo"
+modelo transversal transversal
+igual "$(recomendado "$(ciclo transversal)")" "   modelo recomendado: opus (transversal)"; caso $? \
+    "uno transversal: Opus"
+modelo toca_seguridad dominio "seguridad"
+igual "$(recomendado "$(ciclo toca_seguridad)")" "   modelo recomendado: opus (seguridad)"; caso $? \
+    "de dominio, con «- Toca: seguridad»: Opus, y nombra «seguridad»"
+modelo toca_las_dos interfaz "Seguridad, dinero"
+igual "$(recomendado "$(ciclo toca_las_dos)")" "   modelo recomendado: opus (seguridad, dinero)"; caso $? \
+    "con las dos en «- Toca:», Opus y las dos nombradas"
+modelo sin_tipo "" "dinero"
+S="$(ciclo sin_tipo)"
+igual "$(primera "$S")" "aplica openspec/changes/cuarta-1" && igual "$(recomendado "$S")" ""; caso $? \
+    "sin «- Tipo:», aplica y no recomienda nada, aunque lleve «- Toca:»"
+modelo tipo_fuera otro
+igual "$(recomendado "$(ciclo tipo_fuera)")" ""; caso $? \
+    "con un tipo que no está en la tabla, tampoco"
+
+# Lo cazó el revisor, ronda 1: solo se probaba el primer aprobado, no el que ya está en curso.
+modelo en_curso dominio "dinero"
+printf -- '- [x] 1.0 hecha\n' >> "$TMP/en_curso/openspec/changes/cuarta-1/tasks.md"
+S="$(ciclo en_curso)"
+contiene "$S" "(en curso:" && igual "$(recomendado "$S")" "   modelo recomendado: opus (dinero)"; caso $? \
+    "el cambio en curso también lleva su recomendación"
+modelo modelo_sin_aprobar dominio
+sed '/^- Aprobado por el owner:/d' "$TMP/modelo_sin_aprobar/openspec/changes/cuarta-1/proposal.md" > "$TMP/p.n"
+mv "$TMP/p.n" "$TMP/modelo_sin_aprobar/openspec/changes/cuarta-1/proposal.md"
+S="$(ciclo modelo_sin_aprobar)"
+igual "$(primera "$S")" "espera-aprobación" && igual "$(recomendado "$S")" ""; caso $? \
+    "otra acción que no es aplica no recomienda modelo"
+
+# La tabla de `docs/FLUJO.md` es el único sitio: una copia del kit con otro modelo para `interfaz`,
+# uno que la tabla real no usa, para que el caso no dependa de lo que diga hoy.
+K="$TMP/kit_tabla"; mkdir -p "$K/scripts" "$K/docs"
+cp "$(dirname "$CIC")"/*.sh "$K/scripts/"
+sed 's/^\(| \*\*interfaz\*\* | [^|]*| \)[^|]*|/\1haiku |/' "$(dirname "$CIC")/../docs/FLUJO.md" \
+    > "$K/docs/FLUJO.md"
+modelo tabla_cambiada interfaz
+REAL="$(recomendado "$(ciclo tabla_cambiada)")"
+[ -n "$REAL" ] && ! igual "$REAL" "   modelo recomendado: haiku (interfaz)" \
+    && igual "$(recomendado "$( cd "$TMP/tabla_cambiada" && bash "$K/scripts/ciclo.sh" 2>&1 )")" \
+        "   modelo recomendado: haiku (interfaz)"; caso $? \
+    "cambiar el modelo en la tabla cambia lo que recomienda, sin tocar ningún script"
+
 echo "▶ la aprobación la escribe /kit-aprueba"
 # Por qué existe: en ValetLavanderia, medido el 2026-12-09, 53 de 58 aprobaciones las escribió el agente, y 12
 # salieron de frases que no nombraban el cambio («aprobado, continua»). `aprueba.sh` lo hace el owner.

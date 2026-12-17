@@ -3,7 +3,7 @@ description: Prepara este proyecto para el kit — kit.conf, OpenSpec y las regl
 allowed-tools: Bash, Read, Write, Edit, Glob, Grep
 ---
 
-Prepara ESTE proyecto. Son cinco pasos y ninguno se hace a ciegas: mira el repo antes de
+Prepara ESTE proyecto. Son seis pasos y ninguno se hace a ciegas: mira el repo antes de
 escribir nada.
 
 ## 1. OpenSpec
@@ -210,6 +210,19 @@ salta con `git commit --no-verify` y no existe en una máquina donde no se ha co
 Si no sabes cuál toca, describe los dos y no des ninguno por hecho. **Nunca** protejas la rama ni
 escribas nada en GitHub: es configuración del repositorio, pide ser administrador y la decide el
 owner.
+
+## 6. Las búsquedas, en Haiku
+
+El `Explore` de serie de Claude Code corre en el modelo de la sesión, aunque solo busque. Un agente
+llamado `Explore` en `.claude/agents/` del proyecto lo sustituye con su propio modelo; uno del
+plugin no puede, porque va con su prefijo. **Propón** copiar
+`${CLAUDE_PLUGIN_ROOT}/plantillas/Explore.md.ejemplo` tal cual a `.claude/agents/Explore.md`: solo
+lee, corre en Haiku y no ejecuta comandos. Dilo con esas tres cosas, y que se quita borrando el
+fichero. **Solo con el sí del owner** se escribe.
+
+Si el proyecto ya tiene un agente llamado `Explore` —`.claude/agents/Explore.md`, u otro fichero de
+esa carpeta con `name: Explore`—, no lo propongas ni lo toques: di que ya tiene uno y con qué
+`model:`.
 
 ## Al terminar
 

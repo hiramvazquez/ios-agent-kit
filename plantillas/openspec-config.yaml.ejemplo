@@ -17,7 +17,9 @@ rules:
     - 'Incluye siempre una sección "Fuera de alcance" con lo que NO se va a tocar.'
     - 'Lleva, en una línea propia, `- Tipo: <tipo>` con uno de los tipos de la tabla
        «Cuántas rondas merece esto» del kit (`/kit-revisa` dice dónde está). De él sale el
-       presupuesto del revisor, y el owner lo aprueba con el resto de la propuesta.'
+       presupuesto del revisor y el modelo recomendado para aplicarlo, y el owner lo aprueba con
+       el resto de la propuesta. Si toca seguridad o dinero, también `- Toca: seguridad`,
+       `- Toca: dinero` o las dos, en otra línea: piden Opus sea cual sea el tipo.'
     - 'Incluye siempre "Criterios de aceptación" como lista de casillas, y cada criterio
        tiene que poder comprobarse mirando el resultado. "La carga es más fluida" no es un
        criterio; "UploadsView pasa el flag en false y hay un test que lo fija" sí lo es.'

@@ -23,7 +23,9 @@
 #   espera-owner <cambio>…  solo quedan cambios que esperan al owner: una prueba o una tarea suya
 #   espera-maqueta <prd>…  solo quedan PRDs sin cambio a los que les falta su maqueta (abajo)
 #   aplica <cambio>      el cambio en curso o, si no hay, el primer aprobado que se pueda aplicar.
-#                        Con todas sus tareas hechas, debajo lo dice: queda cerrar y archivar
+#                        Con todas sus tareas hechas, debajo lo dice: queda cerrar y archivar. Y
+#                        con `- Tipo:`, `modelo recomendado: <modelo> (<motivo>)` para la sesión
+#                        que lo aplica (`modelo_recomendado`): solo lo recomienda, no lo cambia
 #   terminado            no queda nada que hacer sin el owner
 # Debajo, el contexto: los que esperan aprobación, los que esperan al owner con sus tareas, los
 # que esperan su maqueta con lo que les falta, los aparcados y por qué, los bloqueados —por una
@@ -493,9 +495,17 @@ while IFS= read -r prd; do
     done < <(cambios_de "$prd" activo)
 done < <(printf '%s\n' "$LISTA_PRDS")
 
+# recomienda_modelo <cambio> — la línea del modelo para la sesión que lo aplica, si hay recomendación.
+recomienda_modelo() {
+    local m
+    m="$(modelo_recomendado "$1")"
+    [ -z "$m" ] || echo "   modelo recomendado: $m"
+}
+
 if [ -n "$EN_CURSO" ]; then
     echo "aplica $EN_CURSO"
     echo "   (en curso: ya empezado; se termina antes de empezar otro)"
+    recomienda_modelo "$EN_CURSO"
     recuento_tareas "$EN_CURSO"
     if [ "${TAREAS_TOTAL:-0}" -gt 0 ] && [ "$TAREAS_HECHAS" -eq "$TAREAS_TOTAL" ]; then
         echo "   todas sus tareas hechas: queda cerrar y archivar"
@@ -526,6 +536,7 @@ elif [ -n "$PRIMER_SIN_CAMBIO" ]; then
     fi
 elif [ -n "$PRIMER_APLICABLE" ]; then
     echo "aplica $PRIMER_APLICABLE"
+    recomienda_modelo "$PRIMER_APLICABLE"
 elif [ -n "$ESPERAN" ]; then
     echo "espera-aprobación"
 elif [ -n "$EN_ESPERA" ]; then

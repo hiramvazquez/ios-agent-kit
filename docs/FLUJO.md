@@ -41,7 +41,8 @@ y escribe en `openspec/changes/proj-482-listado-no-recarga/`:
 
 El tipo va en una línea propia, `- Tipo: dominio`, con uno de los cuatro de
 [Cuántas rondas merece esto](#cuántas-rondas-merece-esto). De él sale cuántas rondas de revisor
-se pagan, así que lo apruebas con el resto: si no te cuadra, corrígelo aquí, no a mitad.
+se pagan y en qué modelo conviene aplicarlo, así que lo apruebas con el resto: si no te cuadra,
+corrígelo aquí, no a mitad. Si toca seguridad o dinero, `- Toca:` también, como dice esa sección.
 
 Las reglas de tu `openspec/config.yaml` se le inyectan solas. Dos que importan:
 
@@ -517,12 +518,12 @@ pagas**, que es donde de verdad se va el coste. Decide por el **tipo del cambio*
 línea `- Tipo:` de su `proposal.md`: la escribe quien propone y tú la apruebas con el resto del
 acuerdo, así que el presupuesto lo ves antes de aprobar.
 
-| tipo | rondas del revisor | qué toca |
-|---|---|---|
-| **transversal** | 4 | algo de lo que dependen todas las pantallas o todos los módulos —la navegación, la cáscara, el contenedor o la raíz de composición, la base común, las reglas de módulos, el build—, o rehace a la vez pantallas de varias features |
-| **interfaz** | 3 | lo que se ve o cómo se usa una pantalla o el design system, aunque traiga su lógica y sus datos |
-| **dominio** | 2 | reglas de negocio, datos, sincronización o servidor. Ninguna pantalla cambia de aspecto ni de navegación; un texto de error sí puede |
-| **prosa** | 2, y prepárate para parar | no toca código: reglas, `AGENTS.md`, docs, un prompt |
+| tipo | rondas del revisor | modelo | qué toca |
+|---|---|---|---|
+| **transversal** | 4 | opus | algo de lo que dependen todas las pantallas o todos los módulos —la navegación, la cáscara, el contenedor o la raíz de composición, la base común, las reglas de módulos, el build—, o rehace a la vez pantallas de varias features |
+| **interfaz** | 3 | sonnet | lo que se ve o cómo se usa una pantalla o el design system, aunque traiga su lógica y sus datos |
+| **dominio** | 2 | sonnet | reglas de negocio, datos, sincronización o servidor. Ninguna pantalla cambia de aspecto ni de navegación; un texto de error sí puede |
+| **prosa** | 2, y prepárate para parar | sonnet | no toca código: reglas, `AGENTS.md`, docs, un prompt |
 
 - **Si encajan dos, manda el de más rondas.** Un cambio que rehace una pantalla y toca la
   navegación de la base común es transversal: quien lo revisa tiene que mirar todas las
@@ -533,10 +534,19 @@ acuerdo, así que el presupuesto lo ves antes de aprobar.
   revisor visual tampoco cuentan aquí: van aparte, en `/kit-compara`, con su propio tope: dos
   BLOQUEA seguidos.
 - **La prosa no converge sola**: no hay tests que cierren nada, y cada arreglo reescribe la norma.
+- **El modelo es el de la sesión que aplica, y solo se recomienda.** `ciclo.sh` lo dice en `aplica`
+  y `/kit-ciclo` lo anota en la bitácora; lo eliges tú al abrir esa sesión. En `/loop`, la sesión no
+  cambia de modelo entre vueltas: la recomendación sirve para abrir la siguiente. Los agentes del
+  kit —revisor, juez, auditor y visual— van siempre en Opus.
+- **Seguridad y dinero no son tipos: piden Opus sea cual sea el tipo.** Quien propone lo dice en una
+  línea propia del `proposal.md`, `- Toca: seguridad`, `- Toca: dinero` o las dos separadas por
+  coma, y lo apruebas con el resto. No mueve las rondas. Sin ella, un cambio de seguridad se
+  recomienda en Sonnet: un fallo así lo cazó el revisor, con una ronda más.
 
 Límite: las cifras salen de un solo proyecto, ValetLavanderia, medido el 2026-12-09 sobre 55
 cambios. Son el percentil 75 de cada tipo, una cifra de partida: lo que la supere lo decides
-tú, como abajo.
+tú, como abajo. El modelo se midió en un solo cambio de dominio, una vez con cada uno: Sonnet costó
+un 44 % menos, con una ronda más del revisor.
 
 ### Qué hacer cuando se agote
 

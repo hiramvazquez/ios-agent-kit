@@ -98,6 +98,9 @@ RE_RONDA_JUEZ='^- Ronda [0-9]+ del juez: '
 RE_PRESUPUESTO='^- Presupuesto del revisor: [0-9]+ ronda'
 RE_SIN_REVISAR='^- Sin revisar al cerrar: '
 RE_TIPO='^- Tipo: '
+# Lo que toca un cambio y pide Opus sea cual sea su tipo: `- Toca: seguridad`, `- Toca: dinero` o
+# las dos, en su `proposal.md`. No mueve el presupuesto de rondas.
+RE_TOCA='^- Toca: '
 # Las del visual: qué ficheros implementan una pantalla, cada comparación con su diff y lo que quedó
 # sin comparar al cerrar. Van donde las rondas, fuera de la huella, y ninguna es ronda del revisor.
 RE_VISTA='^- Vista: '
@@ -107,21 +110,49 @@ RE_SIN_COMPARAR='^- Sin comparar al cerrar: '
 # `--cierra` no cierra mientras alguna no lleve flecha a un cambio que existe.
 RE_PARA_SIGUIENTE='^- Para el siguiente: '
 
-# rondas_del_tipo <tipo> — imprime las rondas del revisor que da a ese tipo la tabla de «Cuántas
-# rondas merece esto», en el `docs/FLUJO.md` del kit, o nada si no está. La norma vive allí: la fila
-# es la de primera celda `**<tipo>**`, comparada como texto, y la cifra abre la segunda.
-# LÍMITE DECLARADO: si la tabla cambia de forma, no da cifra y quien la lea dirá que el tipo no está en
-# la tabla, que es falso; `verifica-rodaja.sh` lee la real y se pone en rojo antes de publicar.
-rondas_del_tipo() {
+# celda_del_tipo <tipo> <columna> — imprime, sin espacios a los lados, la celda de esa columna en
+# la fila del tipo de la tabla «Cuántas rondas merece esto», en el `docs/FLUJO.md` del kit, o nada
+# si no está. La columna 1 es el tipo, la 2 las rondas y la 3 el modelo. La norma vive allí: la fila
+# es la de primera celda `**<tipo>**`, comparada como texto.
+# LÍMITE DECLARADO: si la tabla cambia de forma, no da celda y quien la lea dirá que el tipo no está
+# en la tabla, que es falso; `verifica-rodaja.sh` lee la real y se pone en rojo antes de publicar.
+celda_del_tipo() {
     [ -n "$1" ] || return 0
-    T="**$1**" awk -F'|' '
+    T="**$1**" N="$2" awk -F'|' '
         /^## / { dentro = ($0 == "## Cuántas rondas merece esto") }
         dentro && NF > 3 {
             c = $2; gsub(/^ +| +$/, "", c)
-            if (c == ENVIRON["T"] && match($3, /^ *[0-9]+/)) {
-                n = substr($3, 1, RLENGTH); gsub(/ /, "", n); print n; exit
-            }
+            if (c == ENVIRON["T"]) { v = $(ENVIRON["N"] + 1); gsub(/^ +| +$/, "", v); print v; exit }
         }' "$DIR/../docs/FLUJO.md" 2>/dev/null
+}
+
+# rondas_del_tipo <tipo> — las rondas del revisor que da la tabla a ese tipo: la cifra que abre su
+# celda (`celda_del_tipo`), o nada.
+rondas_del_tipo() {
+    local c
+    c="$(celda_del_tipo "$1" 2)"
+    if [[ $c =~ ^[0-9]+ ]]; then printf '%s\n' "${BASH_REMATCH[0]}"; fi
+}
+
+# tipo_del_cambio <cambio> — el de la última línea `- Tipo:` de su `proposal.md`, o nada.
+tipo_del_cambio() {
+    grep -E "$RE_TIPO" "$1/proposal.md" 2>/dev/null | tail -1 | sed -E 's/^- Tipo: *//; s/[[:space:]]+$//'
+}
+
+# modelo_recomendado <cambio> — imprime el modelo para la sesión que lo aplica y por qué:
+# `opus (seguridad)` si su `proposal.md` lleva `- Toca:` con seguridad o dinero, y si no, el de su
+# tipo en la tabla, `sonnet (dominio)`. Sin `- Tipo:`, o con un tipo que no está en la tabla, nada.
+# Solo recomienda: el modelo lo elige el owner al abrir la sesión.
+# LÍMITE DECLARADO: un `- Toca:` olvidado recomienda el modelo del tipo; nada lo comprueba.
+modelo_recomendado() {
+    local tipo modelo toca motivo=""
+    tipo="$(tipo_del_cambio "$1")"
+    modelo="$(celda_del_tipo "$tipo" 3)"
+    [ -n "$modelo" ] || return 0
+    toca="$(grep -E "$RE_TOCA" "$1/proposal.md" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
+    [[ $toca == *seguridad* ]] && motivo="seguridad"
+    [[ $toca == *dinero* ]] && motivo="${motivo:+$motivo, }dinero"
+    if [ -n "$motivo" ]; then printf 'opus (%s)\n' "$motivo"; else printf '%s (%s)\n' "$modelo" "$tipo"; fi
 }
 
 # anota <fichero> <línea> — añade la línea al acuerdo, en una línea propia aunque el fichero no
@@ -188,7 +219,7 @@ rondas_cambio() {
     REV_N=0; REV_ULTIMO=""; REV_HUELLA1=""; PRESUPUESTO=""; JUEZ_N=0; JUEZ_ULTIMO=""
     local f rev juez
     # shellcheck disable=SC2034
-    TIPO="$(grep -E "$RE_TIPO" "$1/proposal.md" 2>/dev/null | tail -1 | sed -E 's/^- Tipo: *//; s/[[:space:]]+$//')"
+    TIPO="$(tipo_del_cambio "$1")"
     # shellcheck disable=SC2034
     PRESUPUESTO_TIPO="$(rondas_del_tipo "$TIPO")"
     f="$(fichero_rondas "$1")"

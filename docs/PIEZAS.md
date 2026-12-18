@@ -52,7 +52,8 @@ auditor. El criterio de qué es negocio y qué es presentación, con un ejemplo 
 en `agents/reviewer.md`. Si el proyecto declara `NORMAS` en `kit.conf`, el revisor las lista con
 `reglas.sh --normas` y su informe trae un bloque `NORMAS:`, una línea por norma: `cumple`, `incumple
 · fichero:línea · qué` o `no aplica`. Sin `NORMAS`, una línea que dice que no revisó normas.
-`/kit-revisa` marca la ronda con ese informe (`--informe`, en `rodaja.sh`). **Límite:** el bloque
+Un hook guarda ese informe al terminar (`informes.sh`), y `/kit-revisa` marca la ronda con él
+(`--revisada`, en `rodaja.sh`). **Límite:** el bloque
 dice de qué respondió, no que acertara: un `no aplica` puede tapar una norma que la rodaja sí
 tocaba.
 
@@ -343,9 +344,10 @@ para la rama `main`:
 
 **Cuándo:** en cada turno (`UserPromptSubmit`) y tras cada compactación.
 
-**El kit tiene cuatro hooks de Claude Code, y dos llaman a este script.** Los otros dos son el de
-`PostToolUse`, que corre las reglas al escribir, y el de `PreToolUse`, que guarda la aprobación del
-owner (los dos, abajo). Cada uno existe porque resuelve un fallo observado, no por simetría. Uno
+**El kit tiene siete hooks de Claude Code, y dos llaman a este script.** Los otros son el de
+`PostToolUse` que corre las reglas al escribir, el de `PreToolUse` que guarda la aprobación del
+owner y los tres de `informes.sh`, que guardan el informe de cada agente del kit y no dejan
+escribirlo (todos, abajo). Cada uno existe porque resuelve un fallo observado, no por simetría. Uno
 nuevo tiene que traer escrito el fallo que lo motiva.
 
 Inyecta cinco cosas y ninguna más: de qué repositorio habla —el plugin se instala para el
@@ -415,14 +417,19 @@ la cifra abriendo la segunda—; si cambia, la sugerencia calla y dice, en falso
 en la tabla; su banco, que lee la tabla real, se pone en rojo antes de publicar. Y con presupuesto declarado, un tipo que no está en la tabla no se dice en la ronda
 1: solo lo dice `/kit-estado`.
 
-Si el proyecto declara `NORMAS`, `--revisada` pide además `--informe <fichero|->`, el mensaje del
-revisor tal cual, y no anota la ronda ni mueve la marca si su `VERDICT:` no es el que se le pasa, si
-le falta la línea de una norma de `reglas.sh --normas`, si un `incumple` no trae `fichero:línea` o
-si hay un `incumple` con GREEN. La ronda anotada acaba en `· normas: N, M incumple`. Sin `NORMAS`,
-el informe no se mira. **Límites:** comprueba la forma, no que un `cumple` sea verdad ni que el
-informe se copiara tal cual; si el proyecto renumera sus normas, las rondas viejas citan números
-viejos; un `fichero:línea` con espacios en la ruta no se reconoce, y la ronda no se anota; y para
-leer `NORMAS` carga `kit.conf`, que ejecuta código del repositorio.
+`--revisada` lee el informe que guardó el hook en `.agent-kit/revisor.txt`, en todo proyecto, y no
+anota la ronda ni mueve la marca si falta, si su sha256 no es el de su cabecera, si su `VERDICT:` no
+es el que se le pasa o si otra ronda del cambio ya citó su huella. Si el proyecto declara `NORMAS`,
+tampoco si le falta la línea de una norma de `reglas.sh --normas`, si un `incumple` no trae
+`fichero:línea` o si hay un `incumple` con GREEN, y la ronda lleva `· normas: N, M incumple`. Acaba
+en `· informe <huella>`, los 8 primeros del sha256. `--informe` ya no existe: se rechaza diciendo
+por qué. `--juzgada <ruta> sí|no|pedido` hace lo mismo con `.agent-kit/aceptacion.txt` y escribe la
+línea del juez, `- Ronda N del juez: <veredicto del informe> · comportamiento: … · informe
+<huella>`. **Límites:** comprueba la forma, no que un `cumple` sea verdad; no sabe de qué cambio es
+el informe; si el proyecto renumera sus normas, las rondas viejas citan números viejos; un
+`fichero:línea` con espacios en la ruta no se reconoce, y la ronda no se anota; una línea de ronda
+escrita a mano se cuenta, aunque no cite informe; y para leer `NORMAS` carga `kit.conf`, que ejecuta
+código del repositorio.
 
 `--cierra <cambio>`, antes de archivar, cuenta lo mismo que esa rodaja, con `git diff --numstat`.
 Sin nada, lo dice; con un fichero nuevo sin stagear, se niega, y uno sin trackear en `.claude/` lo
@@ -838,6 +845,57 @@ llamadas). `hooks.json` le pone un tope de 10 s.
   `git commit -F`.
 - Un `aprueba.sh` de otro proyecto tampoco se ejecuta desde `Bash`: solo mira el nombre.
 - Mira cualquier repositorio, no solo el de la sesión: la línea vale lo mismo en todos.
+
+### Los informes de los agentes — `informes.sh` en `SubagentStop`, `PostToolUse` y `PreToolUse`
+
+**Cuándo:** al terminar `reviewer`, `aceptacion`, `visual` o `auditor` (`SubagentStop`, con el
+matcher anclado `^ios-agent-kit:(reviewer|aceptacion|visual|auditor)$`), cuando uno de ellos entrega
+su informe con `SubagentHandback` (`PostToolUse`), y antes de cada `Edit`, `Write`, `MultiEdit`,
+`NotebookEdit` y `Bash` del agente (`PreToolUse`).
+
+**El fallo que lo motiva:** el informe con el que se marcaba una ronda lo copiaba quien orquesta,
+así que podía escribir el que quisiera. En ValetLavanderia el modo automático le bloqueó dos veces
+escribir `.agent-kit/revisor.txt`, con razón (2026-12-17). Y guardar solo el último mensaje no
+basta: en modo automático el sub-agente entrega con `SubagentHandback`, y entonces su último mensaje
+es una frase de trabajo (medido el 2026-12-17 en las trazas de AppStarter).
+
+**Qué hace:** `--recoge` guarda el informe en `.agent-kit/<agente>.txt` —`revisor.txt`,
+`aceptacion.txt`, `visual.txt` o `auditor.txt`— de la raíz git del `cwd` de la sesión, con una
+cabecera (`agente`, `agent_id`, `hora`, `via` y el `sha256` del cuerpo), una línea en blanco y el
+informe tal cual. Si el agente entregó con `SubagentHandback`, el informe es lo entregado, que deja
+aparte el `PostToolUse` hasta que llega el `SubagentStop`; si no, su `last_assistant_message`. Una
+pasada sin nada borra el informe anterior, y un agente reanudado deja el de su segunda pasada.
+Escribe a un temporal y lo mueve, y sale siempre con 0. `--guarda` rechaza, saliendo con 2, escribir
+uno de esos ficheros o una entrega aparte: por su ruta con `Edit`, `Write`, `MultiEdit` y
+`NotebookEdit`, y por su nombre en el texto de un `Bash`. El motivo dice que lo guarda un hook y
+cómo se marca la ronda. Leerlo con `Read` pasa. Tiene banco: `verifica-informes.sh`.
+
+Lo leen `rodaja.sh --revisada` y `--juzgada` (arriba). `visual.txt` y `auditor.txt` solo se guardan:
+que `capturas.sh --comparada` lea el del revisor visual es otro cambio.
+
+**Lo que cuesta:** el arranque de un bash antes de cada llamada a esas cinco herramientas. Si la
+entrada no lleva `agent-kit`, sale sin arrancar python: unos 18 ms con el bash de Homebrew y 11 ms
+con el de macOS; con python, unos 45 ms (medido el 2026-12-17, en 100 llamadas). Dentro de un agente
+del kit, o en un repositorio cuya ruta lleve `agent-kit`, arranca python siempre. Recoger cuesta lo
+mismo una vez por agente. `hooks.json` les pone un tope de 10 s.
+
+**Límites declarados:**
+- El nombre del plugin está fijo en el matcher y en el script: instalado con otro nombre, no guarda
+  nada, y `--revisada` dice que falta el informe.
+- Escribe en el repositorio donde se abrió la sesión. Revisar desde ahí un cambio de otro deja el
+  informe en el de la sesión, y la ronda no se anota: se abre la sesión en el otro.
+- Un fichero por agente: dos pasadas del mismo agente a la vez se pisan, y el informe no dice de qué
+  cambio es.
+- Con el plugin cargado dos veces, el segundo `SubagentStop` no encuentra nada y borra el informe.
+- El sha256 detecta un cuerpo editado, no un fichero escrito entero con su cabecera recalculada: eso
+  lo para el guardián, que solo ve el texto de cada llamada. Se le escapa, como al de la aprobación,
+  una ruta compuesta por trozos o un script escrito antes y ejecutado después, y también una escrita
+  de otra forma: `.agent-kit/./revisor.txt`, u otras mayúsculas en un disco que no las distingue.
+- El guardián rechaza también leerlo desde `Bash` (`cat .agent-kit/revisor.txt`): se lee con `Read`.
+- Ante la duda, deja pasar: sin JSON, sin python o con un JSON que no se lee. Recoger tampoco para
+  al agente, y su error solo se ve con `claude --debug`. Si falla sabiendo ya de qué agente es, no
+  queda informe, ni el de la pasada anterior; si falla antes —un JSON que no se lee, sin `git`—,
+  queda el anterior, y si ya lo citó una ronda, `rodaja.sh` no lo vuelve a usar.
 
 ### `autocomprueba.sh` — antes de publicar el kit
 

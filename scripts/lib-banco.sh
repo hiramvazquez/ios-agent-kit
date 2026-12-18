@@ -38,6 +38,25 @@ repo_base() {
     )
 }
 
+# guarda_informe <repo> <agente> <texto> [entrega] — el informe de un agente del kit (`reviewer`,
+# `aceptacion`, `visual` o `auditor`) tal como lo deja el hook: `informes.sh --recoge` con la
+# entrada de un `SubagentStop`, y con «entrega», antes la de un `PostToolUse` sobre
+# `SubagentHandback`.
+guarda_informe() {
+    local inf="${INF_BAJO_PRUEBA:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/informes.sh}"
+    python3 -I -S -c '
+import json, sys
+r, a, txt, via = sys.argv[1:5]
+base = {"cwd": r, "agent_type": "ios-agent-kit:" + a, "agent_id": "a" + a + str(abs(hash(txt)))}
+if via == "entrega":
+    print(json.dumps(dict(base, hook_event_name="PostToolUse", tool_name="SubagentHandback",
+                          tool_input={"message": txt})))
+    print(json.dumps(dict(base, hook_event_name="SubagentStop")))
+else:
+    print(json.dumps(dict(base, hook_event_name="SubagentStop", last_assistant_message=txt)))
+' "$1" "$2" "$3" "${4:-}" | while IFS= read -r l; do printf '%s' "$l" | bash "$inf" --recoge; done
+}
+
 # --- aserciones ---------------------------------------------------------------------------
 
 contiene() { case "$1" in *"$2"*) return 0 ;; *) return 1 ;; esac; }

@@ -80,10 +80,10 @@ lo que queda sin comprobar.
 se revisa. La rodaja no empieza antes que el cambio ni trae `openspec/` —el acuerdo lo lees del
 disco—. Si no hay marca previa, es todo lo que haya: la primera siempre es la más grande.
 
-Cuando termines, quien te invocó anota tu ronda con tu veredicto y tu mensaje tal cual
-(`rodaja.sh --revisada <ruta> <VEREDICTO> --informe <tu mensaje>`), y con RED la marca no se mueve.
-Si el proyecto declara `NORMAS` y a tu bloque le falta una, la ronda no se anota. Tú no lo haces: no
-ejecutas nada que cambie estado del repo.
+Cuando termines, un hook guarda tu mensaje final tal cual, y quien te invocó anota tu ronda con tu
+veredicto (`rodaja.sh --revisada <ruta> <VEREDICTO>`), que lo lee de ahí; con RED la marca no se
+mueve. Si el proyecto declara `NORMAS` y a tu bloque le falta una, la ronda no se anota. Tú no lo
+haces: no ejecutas nada que cambie estado del repo.
 
 ## Cómo se revisa
 

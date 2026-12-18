@@ -12,7 +12,8 @@ Todo el flujo ocurre dentro de una sesión de Claude Code, con comandos de barra
 solo aparece para instalar y actualizar el kit ([INSTALACION.md](INSTALACION.md)). Tú traduces
 el ticket, apruebas el acuerdo y decides lo que es decisión de producto; OpenSpec guarda el
 acuerdo y lo valida; el agente propone, implementa y verifica; dos jueces preguntan *¿rompe
-algo?* y *¿es lo acordado?*; dos hooks recuerdan, otro avisa al escribir, y un hook de git bloquea.
+algo?* y *¿es lo acordado?*; dos hooks recuerdan, otro avisa al escribir, dos guardan el informe
+de cada agente, dos más le impiden al agente escribir lo que no le toca, y un hook de git bloquea.
 
 ## 0. El ticket
 
@@ -177,10 +178,10 @@ una norma escrita. Si el proyecto declara `NORMAS` en `kit.conf`, el revisor res
 en un bloque `NORMAS:` de su informe.
 
 Veredicto `GREEN` / `AMBER` / `RED`. Un RED sin reproducción no es un RED. **Se marca en cuanto
-llega el veredicto, antes de arreglar nada**: el informe del revisor, tal cual, se guarda en
-`.agent-kit/revisor.txt`, y se marca con él (`rodaja.sh --revisada <ruta> <VEREDICTO> --informe
-.agent-kit/revisor.txt`). Con `NORMAS`, si al informe le falta una norma, la ronda no se anota: se le
-pide al mismo revisor lo que falta, no se completa a mano. El kit
+llega el veredicto, antes de arreglar nada** (`rodaja.sh --revisada <ruta> <VEREDICTO>`). El informe
+del revisor lo guarda un hook en `.agent-kit/revisor.txt` al terminar, y la ronda no se anota sin él
+ni con un veredicto distinto del suyo. Con `NORMAS`, si al informe le falta una norma, tampoco: se
+le pide al mismo revisor que lo repita entero, no se completa a mano. El kit
 anota la ronda en el acuerdo y, salvo con RED, pone la marca sobre lo que vio el revisor. Con
 RED la marca no se mueve, para que lo rechazado entre entero en la revisión siguiente. Lo
 arreglado después entra en la rodaja siguiente, y **si cambió lo que hace el código que se
@@ -223,9 +224,10 @@ evidencia (`fichero:línea`):
 Busca tres cosas a propósito: el requisito que se evaporó (recorre **la lista**, no el
 diff), el requisito a medias, y lo que nadie pidió.
 
-**Anota la ronda en una línea** al final de `tasks.md`: número, veredicto, y si tus arreglos
-cambiaron lo que hace el código. Es el contador de su tope, porque él empieza en blanco en
-cada invocación; la forma está en `/kit-acepta`.
+**Anota la ronda** con `rodaja.sh --juzgada <ruta> sí|no|pedido`: el kit escribe la línea al final
+de `tasks.md`, con el veredicto del informe que guardó el hook y lo que dices de tus arreglos, si
+cambiaron lo que hace el código. Es el contador de su tope, porque él empieza en blanco en cada
+invocación; el detalle está en `/kit-acepta`.
 
 ### Por qué no basta con el reviewer
 
@@ -490,7 +492,10 @@ lo que pasó en cada paso.
 | `UserPromptSubmit` | cada turno | reinyecta el acuerdo y las tareas pendientes |
 | `SessionStart(compact)` | tras compactar | lo mismo — es justo cuando se pierden las reglas |
 | `PreToolUse` | antes de cada `Edit`, `Write`, `MultiEdit`, `Bash` o `Skill` | rechaza que el agente escriba la aprobación del owner o lance `/kit-aprueba`, y le dice que la escribe el owner. Lo demás pasa sin decir nada |
+| `PreToolUse` | antes de cada `Edit`, `Write`, `MultiEdit`, `NotebookEdit` o `Bash` | rechaza que el agente escriba el informe de un agente del kit, porque con él se marca la ronda: si lo copiara quien orquesta, fabricaría su propia prueba. Leerlo desde `Bash` también se rechaza: se lee con `Read`. Lo demás pasa sin decir nada |
 | `PostToolUse` | tras cada `Edit`, `Write` o `MultiEdit` | pasa las reglas de `kit.conf` al fichero escrito y, si rompe una, se lo dice al agente en ese turno. Avisa, no deshace |
+| `PostToolUse` | cuando un agente del kit entrega con `SubagentHandback` | aparta lo entregado, que es el informe: en modo automático, su último mensaje no lo es |
+| `SubagentStop` | al terminar el revisor, el juez, el revisor visual o el auditor | guarda su informe en `.agent-kit/`, del que `rodaja.sh --revisada` y `--juzgada` leen el veredicto de la ronda |
 | `pre-commit` de git | en cada `git commit` | lo bloquea sin firma válida. No es de Claude Code: lo instala `/kit-verifica` en `.git/hooks/` |
 
 Su código corre fuera del contexto del modelo; lo que cuesta es lo que devuelven, y está

@@ -6,9 +6,11 @@
 # trabajo; esto solo hace visible dónde acaba la rodaja anterior.
 #
 # Uso:  rodaja.sh [<ruta-del-cambio>]              qué hay sin revisar de ese cambio
-#       rodaja.sh --revisada [<ruta-del-cambio>] GREEN|AMBER|RED [--informe <fichero|->]
-#                              anota la ronda del revisor en el acuerdo y, salvo con RED,
-#                              marca este punto como revisado
+#       rodaja.sh --revisada [<ruta-del-cambio>] GREEN|AMBER|RED
+#                              anota la ronda del revisor en el acuerdo, con su informe guardado,
+#                              y, salvo con RED, marca este punto como revisado
+#       rodaja.sh --juzgada [<ruta-del-cambio>] sí|no|pedido
+#                              anota la ronda del juez, con el veredicto de su informe guardado
 #       rodaja.sh --cierra [<ruta-del-cambio>]
 #                              al cerrar, antes de archivar: escribe en el acuerdo lo que queda
 #                              sin revisar desde la marca, y marca este punto
@@ -30,16 +32,19 @@
 # cambio. Entonces empieza en el último, y de lo que hay antes solo dice cuánto quedó sin revisar:
 # no es de este cambio. Un commit del propio cambio anterior a ese archivado cuenta como de él.
 #
-# Con `NORMAS` en `kit.conf`, `--revisada` pide `--informe` con el mensaje del revisor tal cual, y no
-# anota la ronda ni mueve la marca si el informe no responde de cada norma, con un `VERDICT:` que no
-# es el del argumento, un `incumple` sin `fichero:línea` o un `incumple` con GREEN. La ronda anotada
-# acaba en `· normas: N, M incumple`. Sin `NORMAS`, `--informe` no se mira.
+# `--revisada` lee el informe que guardó el hook en `.agent-kit/revisor.txt` (`informes.sh`), y no
+# anota la ronda ni mueve la marca si falta, si su sha256 no es el de su cabecera, si su `VERDICT:`
+# no es el del argumento o si otra ronda del cambio ya citó su huella. Con `NORMAS` en `kit.conf`,
+# tampoco si no responde de cada norma, con un `incumple` sin `fichero:línea` o un `incumple` con
+# GREEN, y la ronda lleva `· normas: N, M incumple`. Acaba en `· informe <huella>`. `--juzgada` hace
+# lo mismo con `.agent-kit/aceptacion.txt` y escribe la línea del juez, con el veredicto del
+# informe.
 #
-# LÍMITES DECLARADOS de `--informe`: comprueba la forma, no que un `cumple` sea verdad ni que el
-# informe se copiara tal cual; un `no aplica` puede tapar una norma que no se miró; si el proyecto
-# renumera sus normas, las rondas viejas citan números viejos. Un `fichero:línea` con espacios en la
-# ruta no se reconoce, y la ronda no se anota. Y para leer `NORMAS` carga `kit.conf`, que ejecuta
-# código del repositorio.
+# LÍMITES DECLARADOS del informe: comprueba la forma, no que un `cumple` sea verdad; no sabe de qué
+# cambio es el informe; un `no aplica` puede tapar una norma que no se miró; si el proyecto renumera
+# sus normas, las rondas viejas citan números viejos. Un `fichero:línea` con espacios en la ruta no
+# se reconoce, y la ronda no se anota. Una línea de ronda escrita a mano se cuenta, aunque no cite
+# informe. Y para leer `NORMAS` carga `kit.conf`, que ejecuta código del repositorio.
 #
 # `--cierra` cuenta lo mismo que esa rodaja y lo deja escrito en el acuerdo, y con `CAPTURAS` en
 # `kit.conf`, lo que queda sin comparar con la maqueta (`sin_comparar`, `lib-kit.sh`). No decide si
@@ -58,8 +63,6 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=/dev/null
 . "$DIR/lib-kit.sh"
 
-# Donde se invocó: una ruta relativa de `--informe` se lee desde aquí, no desde la raíz.
-INVOCADO_EN="$PWD"
 # Se comprueba la RESOLUCIÓN, no el `cd`: `cd ""` devuelve 0 en bash, y este script seguiría
 # hasta `mkdir -p .agent-kit` en el directorio donde estuvieras.
 RAIZ="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "❌ no es un repo git"; exit 1; }
@@ -82,29 +85,51 @@ marca_aqui() {
     return 0
 }
 
-# comprueba_informe <normas> — el informe del revisor de `INFORME` responde de cada norma de la
-# lista que da `normas_del_proyecto`: una línea `<número> · cumple|incumple|no aplica`, con
-# `fichero:línea` en cada `incumple`, ningún `incumple` con GREEN, y un `VERDICT:` que es el del
-# argumento. Si no, dice qué falta y sale con 1. Si sí, deja `NORMAS_N` y `NORMAS_INCUMPLE`. Mira la
-# forma, no la verdad: un `cumple` no se comprueba.
+# lee_informe <nombre> <quién> — el informe que guardó el hook en `.agent-kit/<nombre>.txt`: deja su
+# cuerpo en INF_TXT y los 8 primeros de su sha256 en INF_HUELLA. Si falta, o si su sha256 no es el
+# de su cabecera, dice por qué y sale con 1.
+lee_informe() {
+    local f="$ESTADO/$1.txt" res
+    if [ ! -f "$f" ]; then
+        echo "❌ no hay informe del $2 en $RAIZ/$f: no se anota ni se marca nada."
+        echo "   Lo guarda un hook de Claude Code al terminar el agente, en el repositorio donde se abrió"
+        echo "   la sesión. Si la sesión es de otro repositorio, ábrela en este y vuelve a lanzar al $2."
+        return 1
+    fi
+    res="$(python3 -I -S -c '
+import hashlib, re, sys
+with open(sys.argv[1], encoding="utf-8", newline="") as fh:
+    cab, sep, cuerpo = fh.read().partition("\n\n")
+m = re.search(r"^sha256: ([0-9a-f]{64})$", cab, re.M)
+if not sep or not m or hashlib.sha256(cuerpo.encode("utf-8")).hexdigest() != m.group(1):
+    sys.exit(1)
+sys.stdout.write(m.group(1)[:8] + "\n" + cuerpo)
+' "$f" 2>/dev/null)" || {
+        echo "❌ el informe de $RAIZ/$f no es el que guardó el hook: su sha256 no es el de su cabecera."
+        echo "   No se anota ni se marca nada. Vuelve a lanzar al $2."
+        return 1
+    }
+    INF_HUELLA="${res%%$'\n'*}"
+    INF_TXT="${res#*$'\n'}"
+}
+
+# ya_citado <fichero de rondas> <expresión de la línea> <quién> — sale con 1, diciendo cuál, si una
+# ronda anotada ya cita la huella de este informe: sería el de una pasada anterior.
+ya_citado() {
+    local l
+    l="$(grep -E "$2" "$1" 2>/dev/null | grep -F "· informe $INF_HUELLA" | head -1)"
+    [ -z "$l" ] && return 0
+    echo "❌ el informe guardado (huella $INF_HUELLA) ya lo citó otra ronda: «${l#- }»."
+    echo "   Es el de una pasada anterior. No se anota ni se marca nada: vuelve a lanzar al $3."
+    return 1
+}
+
+# comprueba_informe <normas> — el informe de INF_TXT responde de cada norma de la lista que da
+# `normas_del_proyecto`: una línea `<número> · cumple|incumple|no aplica`, con `fichero:línea` en
+# cada `incumple`, y ningún `incumple` con GREEN. Si no, dice qué falta y sale con 1. Si sí, deja
+# `NORMAS_N` y `NORMAS_INCUMPLE`. Mira la forma, no la verdad: un `cumple` no se comprueba.
 comprueba_informe() {
-    local txt v nums res faltan sinsitio
-    if [ -z "$INFORME" ]; then
-        echo "❌ este proyecto declara NORMAS: la ronda se marca con el informe del revisor, que responde"
-        echo "   de cada una. Guarda su mensaje tal cual y marca así:"
-        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} $VEREDICTO --informe .agent-kit/revisor.txt"
-        echo "   No se ha anotado la ronda ni se ha movido la marca."
-        return 1
-    fi
-    if [ "$INFORME" = - ]; then txt="$(cat)"
-    elif [ -f "$INFORME" ]; then txt="$(cat "$INFORME")"
-    else echo "❌ no existe el informe $INFORME: la ronda no se anota ni se marca."; return 1
-    fi
-    v="$(printf '%s\n' "$txt" | sed -nE 's/^[[:space:]*`]*VERDICT:[[:space:]*`]*(GREEN|AMBER|RED).*/\1/p' | tail -1)"
-    if [ "$v" != "$VEREDICTO" ]; then
-        echo "❌ el informe dice «VERDICT: ${v:-ninguno}» y la ronda se marca $VEREDICTO: la ronda no se anota ni se marca."
-        return 1
-    fi
+    local txt="$INF_TXT" nums res faltan sinsitio
     nums="$(printf '%s\n' "$1" | sed -nE 's/^([A-Z]{1,3}[0-9]+) · .*/\1/p' | tr '\n' ' ')"
     # Por cada número, la primera línea del informe que lo empieza: `R1 · …`, con o sin `- `, `**` o
     # comillas invertidas.
@@ -130,7 +155,7 @@ comprueba_informe() {
     NORMAS_N="$(printf '%s\n' "$res" | sed -n 's/^cuenta \([0-9]*\) .*/\1/p')"
     NORMAS_INCUMPLE="$(printf '%s\n' "$res" | sed -n 's/^cuenta [0-9]* \([0-9]*\)$/\1/p')"
     if [ -z "$NORMAS_N" ] || [ -z "$NORMAS_INCUMPLE" ]; then
-        echo "❌ no se pudo leer el informe $INFORME: la ronda no se anota ni se marca."
+        echo "❌ no se pudo leer el informe del revisor: la ronda no se anota ni se marca."
         return 1
     fi
     if [ -n "$faltan" ] || [ -n "$sinsitio" ] || { [ "$VEREDICTO" = GREEN ] && [ "$NORMAS_INCUMPLE" -gt 0 ]; }; then
@@ -148,25 +173,41 @@ MODO="rodaja"
 
 CAMBIO_PEDIDO=""
 VEREDICTO=""
-INFORME=""
+COMPORTAMIENTO=""
 
 case "${1:-}" in
 --entregado) MODO="entregado"; CAMBIO_PEDIDO="${2:-}" ;;
 --cierra) MODO="cierra"; CAMBIO_PEDIDO="${2:-}" ;;
 --revisada)
-    # El veredicto, la ruta y `--informe <fichero|->`, en cualquier orden: lo que sea GREEN, AMBER o
-    # RED es el veredicto.
+    # El veredicto y la ruta, en cualquier orden: lo que sea GREEN, AMBER o RED es el veredicto.
     MODO="revisada"; shift
     while [ $# -gt 0 ]; do
         case "$1" in
             GREEN|AMBER|RED) VEREDICTO="$1" ;;
             --informe)
-                INFORME="${2:-}"
-                [ -n "$INFORME" ] || { echo "❌ --informe necesita el fichero del informe, o - para leerlo de la entrada."; exit 1; }
-                case "$INFORME" in -|/*) ;; *) INFORME="$INVOCADO_EN/$INFORME" ;; esac
-                shift ;;
+                echo "❌ --informe ya no existe: el informe del revisor lo guarda un hook en .agent-kit/revisor.txt"
+                echo "   al terminar el agente, y --revisada lo lee de ahí. Marca sin él:"
+                echo "     rodaja.sh --revisada <ruta-del-cambio> GREEN|AMBER|RED"
+                exit 1 ;;
             "") ;;
             *) CAMBIO_PEDIDO="$1" ;;
+        esac
+        shift
+    done ;;
+--juzgada)
+    # La ruta y qué pasó con el comportamiento, en cualquier orden. El veredicto no se pasa: es el
+    # del informe del juez.
+    MODO="juzgada"; shift
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            sí|si) COMPORTAMIENTO="sí" ;;
+            no) COMPORTAMIENTO="no" ;;
+            pedido) COMPORTAMIENTO="se pidió y no se hizo" ;;
+            "") ;;
+            */*) CAMBIO_PEDIDO="$1" ;;
+            *)
+                [ -d "$1" ] || { echo "❌ «$1» no es sí, no ni pedido: es lo que hicieron tus arreglos con el comportamiento."; exit 1; }
+                CAMBIO_PEDIDO="$1" ;;
         esac
         shift
     done ;;
@@ -198,16 +239,47 @@ if [ "$MODO" = cierra ] && [ -z "$ACT" ]; then
     exit 1
 fi
 
+# La ronda del juez: su línea la escribe este script, con el veredicto del informe que guardó el
+# hook y el comportamiento que dice quien lo invocó. Nunca el sub-agente juez.
+if [ "$MODO" = juzgada ]; then
+    if [ -z "$ACT" ] || [ -z "$COMPORTAMIENTO" ]; then
+        echo "❌ la ronda del juez necesita su cambio y qué pasó con el comportamiento. Anótala así:"
+        echo "     rodaja.sh --juzgada ${ACT:-<ruta-del-cambio>} sí|no|pedido"
+        echo "   sí: algún arreglo cambió lo que hace el código; no: ninguno; pedido: el juez lo pidió y no se hizo."
+        exit 1
+    fi
+    lee_informe aceptacion juez || exit 1
+    V="$(printf '%s\n' "$INF_TXT" | sed -nE 's/^[[:space:]*`]*VERDICT:[[:space:]*`]*(ACUERDO-ROTO|ACEPTADO|DEVUELTO).*/\1/p' | tail -1)"
+    if [ -z "$V" ]; then
+        echo "❌ el informe del juez no trae «VERDICT: ACEPTADO|DEVUELTO|ACUERDO-ROTO»: no se anota nada."
+        exit 1
+    fi
+    F="$(fichero_rondas "$ACT")"
+    ya_citado "$F" "$RE_RONDA_JUEZ" juez || exit 1
+    rondas_cambio "$ACT"
+    N=$((JUEZ_N + 1))
+    anota "$F" "- Ronda $N del juez: $V · comportamiento: $COMPORTAMIENTO · informe $INF_HUELLA"
+    echo "📝 ronda $N del juez anotada en $F: $V"
+    exit 0
+fi
+
 # Marcar es cerrar una ronda del revisor, y una ronda sin veredicto no se puede contar. Se mira
 # DESPUÉS de resolver el cambio: con varios activos y sin ruta, el error es ese.
 if [ "$MODO" = revisada ]; then
     if [ -z "$VEREDICTO" ]; then
         echo "❌ falta el veredicto del revisor: la ronda no se puede contar sin él. Marca así:"
-        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} GREEN|AMBER|RED [--informe <fichero>]"
+        echo "     rodaja.sh --revisada ${ACT:-<ruta-del-cambio>} GREEN|AMBER|RED"
         exit 1
     fi
-    # Con `NORMAS` en `kit.conf`, la ronda va con el informe del revisor, que responde de cada norma.
-    # Se mira antes de anotar y de marcar: si algo falla, no se hace ninguna de las dos.
+    # La ronda va con el informe que guardó el hook: su veredicto es el del argumento, no lo citó
+    # otra ronda y, con `NORMAS`, responde de cada norma. Si algo falla, ni se anota ni se marca.
+    lee_informe revisor revisor || exit 1
+    v="$(printf '%s\n' "$INF_TXT" | sed -nE 's/^[[:space:]*`]*VERDICT:[[:space:]*`]*(GREEN|AMBER|RED).*/\1/p' | tail -1)"
+    if [ "$v" != "$VEREDICTO" ]; then
+        echo "❌ el informe dice «VERDICT: ${v:-ninguno}» y la ronda se marca $VEREDICTO: la ronda no se anota ni se marca."
+        exit 1
+    fi
+    [ -z "$ACT" ] || ya_citado "$(fichero_rondas "$ACT")" "$RE_RONDA_REVISOR" revisor || exit 1
     SUFIJO=""
     LISTA="$(normas_del_proyecto 2>&1)"; NCOD=$?
     if [ "$NCOD" -ne 4 ]; then
@@ -225,7 +297,7 @@ if [ "$MODO" = revisada ]; then
         F="$(fichero_rondas "$ACT")"
         rondas_cambio "$ACT"
         N=$((REV_N + 1))
-        anota "$F" "- Ronda $N del revisor: $VEREDICTO · acuerdo $(huella_acuerdo "$ACT")$SUFIJO"
+        anota "$F" "- Ronda $N del revisor: $VEREDICTO · acuerdo $(huella_acuerdo "$ACT")$SUFIJO · informe $INF_HUELLA"
         echo "📝 ronda $N del revisor anotada en $F: $VEREDICTO"
         # El tipo sugiere la cifra y no la supone: sin línea de presupuesto no se cuenta contra nada.
         if [ -z "$PRESUPUESTO" ] && [ -n "$PRESUPUESTO_TIPO" ]; then
@@ -506,7 +578,7 @@ if [ "$MODO" = rodaja ] && [ "$N" -gt 400 ]; then
 
 ⚠️  Esta rodaja ya es un cambio entero, no una tarea. Se puede revisar igual, pero el
    hallazgo llegará tarde y caro. Si quedan tareas por cerrar, revisa ahora lo que hay y
-   marca (`rodaja.sh --revisada <ruta> <VEREDICTO> [--informe <fichero>]`) al recibir el
+   marca (`rodaja.sh --revisada <ruta> <VEREDICTO>`) al recibir el
    veredicto: la siguiente será pequeña.
 GORDA
 fi

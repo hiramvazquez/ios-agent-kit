@@ -48,19 +48,20 @@ El modo de fallo caro no es el hallazgo: es que **tu arreglo fabrique el siguien
 segunda ronda solo devuelve redacción, para y que decida el owner; el kit te avisa cuando una
 ronda agota el presupuesto.
 
-**Marca en cuanto llegue el veredicto, antes de arreglar nada.** Guarda su mensaje tal cual en
-`.agent-kit/revisor.txt`, que se sobrescribe en cada ronda, y marca con su veredicto, la misma ruta
-y ese informe:
+**Marca en cuanto llegue el veredicto, antes de arreglar nada**, con su veredicto y la misma ruta:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --revisada openspec/changes/<nombre> GREEN|AMBER|RED --informe .agent-kit/revisor.txt
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --revisada openspec/changes/<nombre> GREEN|AMBER|RED
 ```
 
 Eso anota la ronda en el acuerdo y, salvo con RED, pone la marca sobre lo que vio el revisor.
-Lo que arregles después entra en la rodaja siguiente. Si el proyecto declara `NORMAS` en
-`kit.conf` y el informe no responde de cada norma, no anota ni marca, y dice qué falta. No lo
-completes tú: pide al mismo revisor lo que falta, y marca con su informe entero. Sin `NORMAS`, el
-informe no se mira.
+Lo que arregles después entra en la rodaja siguiente. El informe no lo copias tú: lo guarda un hook
+en `.agent-kit/revisor.txt` al terminar el revisor, y no te deja escribirlo. `--revisada` lo lee de
+ahí, y no anota ni marca si falta, si su veredicto no es el que le das o si ya lo usó otra ronda.
+El hook lo guarda en el repositorio donde se abrió la sesión: para revisar un cambio de otro, abre
+la sesión allí. Si el proyecto declara `NORMAS` y el informe no responde de cada una, tampoco
+anota, y dice qué falta. No lo completes tú: pide al mismo revisor que repita su informe entero, no
+solo lo que faltaba, porque el hook guarda su último mensaje.
 
 - **Con RED** la ronda se anota y la marca no se mueve: se arregla y se vuelve a pasar, y lo
   rechazado entra otra vez entero.

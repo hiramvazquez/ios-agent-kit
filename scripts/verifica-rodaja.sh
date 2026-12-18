@@ -30,6 +30,16 @@ commitea() { ( cd "$1" && git add -A >/dev/null 2>&1 && git commit -qm "$2" >/de
 # entregado <repo> [ruta-del-cambio]
 entregado() { ( cd "$1" && bash "$ROD" --entregado ${2:+"$2"} 2>&1 ); }
 
+# revisada <repo> [args…] — marca como quien orquesta: antes, el hook guarda el informe del revisor
+# con el veredicto de los argumentos, distinto en cada pasada para que ninguno se repita.
+revisada() {
+    local r="$1" a v=""; shift
+    for a in "$@"; do case "$a" in GREEN|AMBER|RED) v="$a" ;; esac; done
+    [ -z "$v" ] || guarda_informe "$r" reviewer \
+        "Pasada $(od -An -N6 -tu8 /dev/urandom | tr -d ' ') del revisor."$'\n\n'"VERDICT: $v"
+    ( cd "$r" && bash "$ROD" --revisada "$@" 2>&1 )
+}
+
 # 1. El proposal aún no está commiteado: es el caso NORMAL cuando se juzga, porque en este
 #    flujo el commit es el último paso, posterior al juicio.
 repo_base sin_commitear no
@@ -64,7 +74,7 @@ echo "trabajo" > "$TMP/dos_activos/b.txt"
 #    cambio sin pasar por el revisor, y después empezó este. Es lo que llegó a un proyecto
 #    real: la rodaja de un cambio de 12 líneas traía 1847, casi todas de antes de empezarlo.
 repo_base marca_vieja no
-( cd "$TMP/marca_vieja" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+revisada "$TMP/marca_vieja" GREEN >/dev/null
 echo "de otro cambio, anterior" > "$TMP/marca_vieja/ajeno.txt"
 commitea "$TMP/marca_vieja" "trabajo de otro cambio"
 cambio "$TMP/marca_vieja" cambio-seis "commiteada del seis"
@@ -79,14 +89,14 @@ repo_base marca_dentro no
 cambio "$TMP/marca_dentro" cambio-siete "del siete"
 commitea "$TMP/marca_dentro" propuesta
 echo "tarea uno, ya revisada" >> "$TMP/marca_dentro/base.txt"
-( cd "$TMP/marca_dentro" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+revisada "$TMP/marca_dentro" GREEN >/dev/null
 echo "tarea dos, por revisar" >> "$TMP/marca_dentro/base.txt"
 
 # 8. La propuesta SIN commitear, una marca, y después un commit del propio cambio: el principio
 #    del cambio no se conoce, y si la marca se descartara ese commit no lo vería nadie.
 repo_base prop_sin_commitear no
 cambio "$TMP/prop_sin_commitear" cambio-ocho "del ocho"
-( cd "$TMP/prop_sin_commitear" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+revisada "$TMP/prop_sin_commitear" GREEN >/dev/null
 echo "commiteado tras la marca" > "$TMP/prop_sin_commitear/src.txt"
 ( cd "$TMP/prop_sin_commitear" && git add src.txt >/dev/null 2>&1 && git commit -qm "tarea dos" >/dev/null 2>&1 )
 echo "sin commitear" >> "$TMP/prop_sin_commitear/base.txt"
@@ -103,7 +113,7 @@ archivado_tras_marca() {
     local r="$TMP/$1"
     repo_base "$1" no
     cambio "$r" cambio-anterior "del anterior"
-    ( cd "$r" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+    revisada "$r" GREEN >/dev/null
     echo "codigo commiteado tras la marca" > "$r/hecho.txt"
     ( cd "$r" && git add hecho.txt )
     [ "$2" = si ] && ( cd "$r" && bash "$ROD" --cierra openspec/changes/cambio-anterior >/dev/null 2>&1 )
@@ -172,7 +182,7 @@ else
         "elegía uno por su cuenta y avisaba: el revisor recibía las tareas de otro cambio"
 fi
 
-S="$(rodaja "$TMP/dos_activos" --revisada GREEN)"; COD=$?
+S="$(revisada "$TMP/dos_activos" GREEN)"; COD=$?
 if [ "$COD" -ne 0 ] && [ ! -f "$TMP/dos_activos/.agent-kit/.ultima-revision" ]; then
     caso 0 "con dos cambios activos y sin ruta, --revisada no mueve la marca"
 else
@@ -245,7 +255,7 @@ printf -- '- primera regla\n- segunda regla\n' > "$TMP/archivado_vinetas/doc.md"
 printf '#!/bin/sh\n' > "$TMP/archivado_vinetas/paso.sh"
 commitea "$TMP/archivado_vinetas" "doc y paso"
 cambio "$TMP/archivado_vinetas" cambio-anterior "del anterior"
-( cd "$TMP/archivado_vinetas" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+revisada "$TMP/archivado_vinetas" GREEN >/dev/null
 printf -- '- primera regla\n- segunda regla, corregida\n\n- tercera regla\n' > "$TMP/archivado_vinetas/doc.md"
 chmod +x "$TMP/archivado_vinetas/paso.sh"
 (
@@ -277,7 +287,7 @@ CR=openspec/changes/cambio-r
 
 ronda_repo sin_veredicto
 ANTES="$(shasum "$TMP/sin_veredicto/$CR/tasks.md")"
-S="$(rodaja "$TMP/sin_veredicto" --revisada "$CR")"; COD=$?
+S="$(revisada "$TMP/sin_veredicto" "$CR")"; COD=$?
 if [ "$COD" -ne 0 ] && contiene "$S" "falta el veredicto" \
     && [ ! -f "$TMP/sin_veredicto/.agent-kit/.ultima-revision" ] \
     && [ "$ANTES" = "$(shasum "$TMP/sin_veredicto/$CR/tasks.md")" ]; then
@@ -288,19 +298,19 @@ else
 fi
 
 ronda_repo dos_rondas
-rodaja "$TMP/dos_rondas" --revisada "$CR" AMBER >/dev/null
+revisada "$TMP/dos_rondas" "$CR" AMBER >/dev/null
 echo "arreglo" >> "$TMP/dos_rondas/base.txt"
-rodaja "$TMP/dos_rondas" --revisada GREEN "$CR" >/dev/null
+revisada "$TMP/dos_rondas" GREEN "$CR" >/dev/null
 L="$(grep -E '^- Ronda [0-9]+ del revisor: ' "$TMP/dos_rondas/$CR/tasks.md")"
 contiene "$L" "- Ronda 1 del revisor: AMBER" && contiene "$L" "- Ronda 2 del revisor: GREEN"; caso $? \
     "AMBER y luego GREEN dejan anotadas la ronda 1 y la ronda 2 en el acuerdo" \
     "las rondas no se anotaban: el presupuesto se contaba de memoria"
 
 ronda_repo con_red
-rodaja "$TMP/con_red" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/con_red" "$CR" GREEN >/dev/null
 MARCA_ANTES="$(cat "$TMP/con_red/.agent-kit/.ultima-revision" 2>/dev/null)"
 echo "lo que el revisor rechaza" >> "$TMP/con_red/base.txt"
-S="$(rodaja "$TMP/con_red" --revisada "$CR" RED)"
+S="$(revisada "$TMP/con_red" "$CR" RED)"
 if [ -n "$MARCA_ANTES" ] && [ "$MARCA_ANTES" = "$(cat "$TMP/con_red/.agent-kit/.ultima-revision")" ] \
     && grep -qE '^- Ronda 2 del revisor: RED' "$TMP/con_red/$CR/tasks.md" \
     && contiene "$(rodaja "$TMP/con_red" "$CR")" "lo que el revisor rechaza"; then
@@ -311,13 +321,13 @@ else
 fi
 
 ronda_repo presupuesto_uno 1
-S="$(rodaja "$TMP/presupuesto_uno" --revisada "$CR" AMBER)"
+S="$(revisada "$TMP/presupuesto_uno" "$CR" AMBER)"
 contiene "$S" "ronda 1 de 1: presupuesto agotado"; caso $? \
     "la ronda que alcanza el presupuesto lo dice agotado" \
     "nada decía que el presupuesto se había agotado"
 
 ronda_repo sin_presupuesto
-S="$(rodaja "$TMP/sin_presupuesto" --revisada "$CR" GREEN)"
+S="$(revisada "$TMP/sin_presupuesto" "$CR" GREEN)"
 contiene "$S" "sin presupuesto declarado"; caso $? \
     "un acuerdo sin presupuesto lo dice, en vez de suponer uno" \
     "sin línea de presupuesto se callaba"
@@ -325,7 +335,7 @@ contiene "$S" "sin presupuesto declarado"; caso $? \
 # Nacen de ValetLavanderia, medido el 2026-12-09: 42 de sus 55 cambios declararon 2 rondas fuera
 # cual fuera su tipo, y 12 lo superaron. Leen la tabla del `docs/FLUJO.md` real: si cambia de forma, se ponen en rojo.
 ronda_repo tipo_sin_presupuesto "" interfaz
-S="$(rodaja "$TMP/tipo_sin_presupuesto" --revisada "$CR" GREEN)"
+S="$(revisada "$TMP/tipo_sin_presupuesto" "$CR" GREEN)"
 if contiene "$S" "sin presupuesto declarado" && contiene "$S" "interfaz, da 3" \
     && contiene "$S" "«- Presupuesto del revisor: 3 rondas»" \
     && ! grep -qE '^- Presupuesto del revisor:' "$TMP/tipo_sin_presupuesto/$CR/tasks.md" \
@@ -337,7 +347,7 @@ else
 fi
 
 ronda_repo tipo_fuera "" otro
-S="$(rodaja "$TMP/tipo_fuera" --revisada "$CR" GREEN)"
+S="$(revisada "$TMP/tipo_fuera" "$CR" GREEN)"
 if contiene "$S" "sin presupuesto declarado" && contiene "$S" "«otro», no está en la tabla" \
     && ! printf '%s\n' "$S" | grep -qE 'Presupuesto del revisor: [0-9]'; then
     caso 0 "un tipo que no está en la tabla lo dice y no sugiere nada"
@@ -347,13 +357,13 @@ else
 fi
 
 ronda_repo tipo_distinto 2 transversal
-S="$(rodaja "$TMP/tipo_distinto" --revisada "$CR" AMBER)"
+S="$(revisada "$TMP/tipo_distinto" "$CR" AMBER)"
 contiene "$S" "ronda 1 de 2." && contiene "$S" "transversal, da 4"; caso $? \
     "en la ronda 1, un presupuesto distinto del de su tipo se dice" \
     "un transversal declaraba 2 rondas y nadie lo decía hasta agotarlas"
 
 echo "arreglo" >> "$TMP/tipo_distinto/base.txt"
-S="$(rodaja "$TMP/tipo_distinto" --revisada "$CR" GREEN)"
+S="$(revisada "$TMP/tipo_distinto" "$CR" GREEN)"
 if contiene "$S" "ronda 2 de 2" && ! contiene "$S" "transversal"; then
     caso 0 "la ronda 2 no lo repite"
 else
@@ -361,6 +371,69 @@ else
 fi
 
 echo "▶ la ronda trae su informe"
+
+# Nacen de ValetLavanderia, el 2026-12-17: el modo automático bloqueó dos veces que el agente
+# escribiera `.agent-kit/revisor.txt`, porque así fabricaba su propia prueba. El informe lo guarda
+# el hook (`informes.sh`), y `--revisada` lo lee en todo proyecto.
+# marca <repo> [args…] — marca sin que el hook guarde nada antes.
+marca() { local r="$1"; shift; ( cd "$r" && bash "$ROD" --revisada "$@" 2>&1 ); }
+# sin_anotar <repo> <huella de tasks.md antes> — ni ronda anotada ni marca puesta.
+sin_anotar() {
+    [ ! -f "$TMP/$1/.agent-kit/.ultima-revision" ] && [ "$2" = "$(shasum "$TMP/$1/$CR/tasks.md")" ]
+}
+
+ronda_repo sin_informe
+ANTES="$(shasum "$TMP/sin_informe/$CR/tasks.md")"
+S="$(marca "$TMP/sin_informe" "$CR" AMBER)"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "Lo guarda un hook" && sin_anotar sin_informe "$ANTES"; caso $? \
+    "sin informe guardado no se anota la ronda ni se marca, y dice que lo guarda el hook" \
+    "el veredicto era el que tecleara quien orquesta"
+
+ronda_repo con_flag
+ANTES="$(shasum "$TMP/con_flag/$CR/tasks.md")"
+guarda_informe "$TMP/con_flag" reviewer "VERDICT: AMBER"
+S="$(marca "$TMP/con_flag" "$CR" AMBER --informe .agent-kit/revisor.txt)"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "--informe ya no existe" && sin_anotar con_flag "$ANTES"; caso $? \
+    "--informe se rechaza: un informe de otro fichero lo pudo escribir quien orquesta" \
+    "--informe leía el fichero que le dieran"
+
+ronda_repo tocado
+ANTES="$(shasum "$TMP/tocado/$CR/tasks.md")"
+guarda_informe "$TMP/tocado" reviewer "Lo que rompe: el guardián deja pasar un Write."$'\n\n'"VERDICT: AMBER"
+sed 's/^VERDICT: AMBER$/VERDICT: GREEN/' "$TMP/tocado/.agent-kit/revisor.txt" > "$TMP/tocado.txt"
+mv "$TMP/tocado.txt" "$TMP/tocado/.agent-kit/revisor.txt"
+S="$(marca "$TMP/tocado" "$CR" GREEN)"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "sha256" && sin_anotar tocado "$ANTES"; caso $? \
+    "un informe tocado después del hook no se anota: su sha256 ya no es el de su cabecera" \
+    "un AMBER cambiado a mano por GREEN se anotaba"
+
+ronda_repo otro_veredicto
+ANTES="$(shasum "$TMP/otro_veredicto/$CR/tasks.md")"
+guarda_informe "$TMP/otro_veredicto" reviewer "VERDICT: AMBER"
+S="$(marca "$TMP/otro_veredicto" "$CR" GREEN)"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "AMBER" && sin_anotar otro_veredicto "$ANTES"; caso $? \
+    "un veredicto en el informe distinto del argumento no se anota, también sin NORMAS" \
+    "se anotaba el veredicto del argumento aunque el informe dijera otro"
+
+ronda_repo reusado
+guarda_informe "$TMP/reusado" reviewer "VERDICT: AMBER"
+marca "$TMP/reusado" "$CR" AMBER >/dev/null
+echo "arreglo" >> "$TMP/reusado/base.txt"
+ANTES="$(shasum "$TMP/reusado/$CR/tasks.md")"
+S="$(marca "$TMP/reusado" "$CR" AMBER)"; COD=$?
+[ "$COD" -ne 0 ] && contiene "$S" "ya lo citó" && [ "$ANTES" = "$(shasum "$TMP/reusado/$CR/tasks.md")" ]; caso $? \
+    "el informe que ya citó una ronda no anota otra: es de una pasada anterior" \
+    "la ronda 2 se marcaba con el informe de la 1"
+
+# El sufijo, con el informe entregado por `SubagentHandback`: la huella es la de lo entregado.
+ronda_repo sin_normas
+guarda_informe "$TMP/sin_normas" reviewer "Nada rompe."$'\n\n'"VERDICT: AMBER" entrega
+H="$(printf '%s' "Nada rompe."$'\n\n'"VERDICT: AMBER" | shasum -a 256 | cut -c1-8)"
+S="$(marca "$TMP/sin_normas" "$CR" AMBER)"; COD=$?
+L="$(grep -E '^- Ronda 1 del revisor: ' "$TMP/sin_normas/$CR/tasks.md")"
+[ "$COD" -eq 0 ] && contiene "$L" "- Ronda 1 del revisor: AMBER · acuerdo " && ! contiene "$L" "normas" \
+    && contiene "$L" " · informe $H" && [ -f "$TMP/sin_normas/.agent-kit/.ultima-revision" ]; caso $? \
+    "sin NORMAS, la ronda se anota y se marca con «· informe <huella>», la de lo entregado"
 
 # Nacen de `pedidos-2`, en ValetLavanderia: tres rondas del revisor (AMBER, AMBER, GREEN) y ninguna
 # dijo nada de capas, con seis normas suyas en la doc. Con `NORMAS` declaradas, la ronda solo se
@@ -372,75 +445,90 @@ normas_repo() {
     printf 'verificaciones() { :; }\nNORMAS="AGENTS.md#Normas"\n' > "$TMP/$1/kit.conf"
     commitea "$TMP/$1" normas
 }
-# informe <fichero> <veredicto> <línea de norma>… — un informe del revisor, con su bloque NORMAS.
+# informe <repo> <veredicto> <línea de norma>… — el hook guarda un informe del revisor con su bloque
+# NORMAS.
 informe() {
-    local f="$1" v="$2"; shift 2
-    { echo "Lo que rompe: nada que bloquee."; echo; echo "NORMAS:"; printf '%s\n' "$@"; echo
-      echo "VERDICT: $v"; } > "$f"
+    local r="$1" v="$2"; shift 2
+    guarda_informe "$r" reviewer "Lo que rompe: nada que bloquee."$'\n\n'"NORMAS:"$'\n'"$(printf '%s\n' "$@")"$'\n\n'"VERDICT: $v"
 }
-# sin_anotar <repo> <huella de tasks.md antes> — ni ronda anotada ni marca puesta.
-sin_anotar() {
-    [ ! -f "$TMP/$1/.agent-kit/.ultima-revision" ] && [ "$2" = "$(shasum "$TMP/$1/$CR/tasks.md")" ]
-}
-
-normas_repo sin_informe
-ANTES="$(shasum "$TMP/sin_informe/$CR/tasks.md")"
-S="$(rodaja "$TMP/sin_informe" --revisada "$CR" AMBER)"; COD=$?
-[ "$COD" -ne 0 ] && contiene "$S" "--informe" && sin_anotar sin_informe "$ANTES"; caso $? \
-    "con NORMAS y sin --informe, no se anota la ronda ni se marca, y dice cómo marcar" \
-    "la ronda se anotaba sin que nadie hubiera respondido de ninguna norma"
 
 normas_repo falta_norma
 ANTES="$(shasum "$TMP/falta_norma/$CR/tasks.md")"
-informe "$TMP/inf_falta.txt" AMBER "N1 · cumple" "N2 · no aplica"
-S="$(rodaja "$TMP/falta_norma" --revisada "$CR" AMBER --informe "$TMP/inf_falta.txt")"; COD=$?
+informe "$TMP/falta_norma" AMBER "N1 · cumple" "N2 · no aplica"
+S="$(marca "$TMP/falta_norma" "$CR" AMBER)"; COD=$?
 [ "$COD" -ne 0 ] && contiene "$S" "N3" && sin_anotar falta_norma "$ANTES"; caso $? \
     "un informe al que le falta una norma no se anota, y la nombra" \
     "una norma sin responder pasaba igual"
 
 normas_repo sin_sitio
 ANTES="$(shasum "$TMP/sin_sitio/$CR/tasks.md")"
-informe "$TMP/inf_sin_sitio.txt" AMBER "N1 · cumple" "N2 · incumple · decide el origen" "N3 · no aplica"
-S1="$(rodaja "$TMP/sin_sitio" --revisada "$CR" AMBER --informe "$TMP/inf_sin_sitio.txt")"; C1=$?
-informe "$TMP/inf_green.txt" GREEN "N1 · cumple" "N2 · incumple · src/AViewModel.kt:3 · decide el origen" "N3 · no aplica"
-S2="$(rodaja "$TMP/sin_sitio" --revisada "$CR" GREEN --informe "$TMP/inf_green.txt")"; C2=$?
+informe "$TMP/sin_sitio" AMBER "N1 · cumple" "N2 · incumple · decide el origen" "N3 · no aplica"
+S1="$(marca "$TMP/sin_sitio" "$CR" AMBER)"; C1=$?
+informe "$TMP/sin_sitio" GREEN "N1 · cumple" "N2 · incumple · src/AViewModel.kt:3 · decide el origen" "N3 · no aplica"
+S2="$(marca "$TMP/sin_sitio" "$CR" GREEN)"; C2=$?
 [ "$C1" -ne 0 ] && contiene "$S1" "N2" && [ "$C2" -ne 0 ] && contiene "$S2" "GREEN" \
     && sin_anotar sin_sitio "$ANTES"; caso $? \
     "un incumple sin fichero:línea, o un incumple con GREEN, no se anota" \
     "un incumple sin sitio, o dado por bueno, se anotaba"
 
-normas_repo otro_veredicto
-ANTES="$(shasum "$TMP/otro_veredicto/$CR/tasks.md")"
-informe "$TMP/inf_otro.txt" AMBER "N1 · cumple" "N2 · cumple" "N3 · no aplica"
-S="$(rodaja "$TMP/otro_veredicto" --revisada "$CR" GREEN --informe "$TMP/inf_otro.txt")"; COD=$?
-[ "$COD" -ne 0 ] && contiene "$S" "AMBER" && sin_anotar otro_veredicto "$ANTES"; caso $? \
-    "un veredicto en el informe distinto del argumento no se anota" \
-    "se anotaba el veredicto del argumento aunque el informe dijera otro"
-
 # La ronda con su sufijo, y la siguiente: cuenta 2, y la huella de la ronda 1 se lee igual.
 normas_repo completo
-informe "$TMP/inf_completo.txt" AMBER "N1 · cumple" \
+informe "$TMP/completo" AMBER "N1 · cumple" \
     "N2 · incumple · src/NuevoPedidoViewModel.kt:261 · decide el origen del pedido" "N3 · no aplica"
-rodaja "$TMP/completo" --revisada "$CR" AMBER --informe "$TMP/inf_completo.txt" >/dev/null
+marca "$TMP/completo" "$CR" AMBER >/dev/null
 echo "arreglo" >> "$TMP/completo/base.txt"
-informe "$TMP/inf_completo2.txt" GREEN "N1 · cumple" "N2 · cumple" "N3 · no aplica"
-rodaja "$TMP/completo" --revisada GREEN "$CR" --informe "$TMP/inf_completo2.txt" >/dev/null
+informe "$TMP/completo" GREEN "N1 · cumple" "N2 · cumple" "N3 · no aplica"
+marca "$TMP/completo" GREEN "$CR" >/dev/null
 L="$(grep -E '^- Ronda [0-9]+ del revisor: ' "$TMP/completo/$CR/tasks.md")"
 LEIDO="$( cd "$TMP/completo" && . "$(dirname "$ROD")/lib-kit.sh" && { rondas_cambio "$CR"; true; } \
           && printf '%s %s %s' "$REV_N" "$REV_ULTIMO" "$([ "$REV_HUELLA1" = "$(huella_acuerdo "$CR")" ] && echo igual)" )"
-contiene "$L" "- Ronda 1 del revisor: AMBER · acuerdo " && contiene "$L" " · normas: 3, 1 incumple" \
-    && contiene "$L" "- Ronda 2 del revisor: GREEN · acuerdo " && contiene "$L" " · normas: 3, 0 incumple" \
+contiene "$L" "- Ronda 1 del revisor: AMBER · acuerdo " && contiene "$L" " · normas: 3, 1 incumple · informe " \
+    && contiene "$L" "- Ronda 2 del revisor: GREEN · acuerdo " && contiene "$L" " · normas: 3, 0 incumple · informe " \
     && [ -f "$TMP/completo/.agent-kit/.ultima-revision" ] && [ "$LEIDO" = "2 GREEN igual" ]; caso $? \
     "un informe completo se anota con «· normas: N, M incumple», y la ronda siguiente cuenta 2 con la huella de la 1" \
     "la ronda no decía de cuántas normas había respondido el revisor"
 
-# Sin NORMAS, lo de siempre: ni se pide el informe ni se mira.
-ronda_repo sin_normas
-S="$(rodaja "$TMP/sin_normas" --revisada "$CR" AMBER)"; COD=$?
-L="$(grep -E '^- Ronda 1 del revisor: ' "$TMP/sin_normas/$CR/tasks.md")"
-[ "$COD" -eq 0 ] && contiene "$L" "- Ronda 1 del revisor: AMBER · acuerdo " && ! contiene "$L" "normas" \
-    && [ -f "$TMP/sin_normas/.agent-kit/.ultima-revision" ]; caso $? \
-    "sin NORMAS, --revisada anota y marca como siempre, sin pedir el informe"
+echo "▶ la ronda del juez la anota el kit"
+
+# Nacen de lo mismo que el informe del revisor (ValetLavanderia, 2026-12-17): la línea del juez la
+# escribía quien orquesta, con el veredicto que dijera.
+# juzga <repo> [args…]
+juzga() { local r="$1"; shift; ( cd "$r" && bash "$ROD" --juzgada "$@" 2>&1 ); }
+
+ronda_repo juez
+guarda_informe "$TMP/juez" aceptacion "Falta el criterio 3."$'\n\n'"**VERDICT: DEVUELTO.**"
+S1="$(juzga "$TMP/juez" "$CR" sí)"; C1=$?
+guarda_informe "$TMP/juez" aceptacion "El diff hace algo que nadie pidió."$'\n\n'"VERDICT: ACUERDO-ROTO"
+S2="$(juzga "$TMP/juez" pedido "$CR")"; C2=$?
+L="$(grep -E '^- Ronda [0-9]+ del juez: ' "$TMP/juez/$CR/tasks.md")"
+LEIDO="$( cd "$TMP/juez" && . "$(dirname "$ROD")/lib-kit.sh" && { rondas_cambio "$CR"; true; } \
+          && printf '%s %s' "$JUEZ_N" "$JUEZ_ULTIMO" )"
+[ "$C1" -eq 0 ] && [ "$C2" -eq 0 ] && contiene "$L" "- Ronda 1 del juez: DEVUELTO · comportamiento: sí · informe " \
+    && contiene "$L" "- Ronda 2 del juez: ACUERDO-ROTO · comportamiento: se pidió y no se hizo · informe " \
+    && [ "$LEIDO" = "2 ACUERDO-ROTO" ]; caso $? \
+    "--juzgada escribe la línea con el veredicto del informe, el comportamiento y la huella, y se cuenta" \
+    "la línea del juez la escribía quien orquesta"
+
+ronda_repo juez_mal
+ANTES="$(shasum "$TMP/juez_mal/$CR/tasks.md")"
+S1="$(juzga "$TMP/juez_mal" "$CR" no)"; C1=$?
+guarda_informe "$TMP/juez_mal" aceptacion "VERDICT: ACEPTADO"
+juzga "$TMP/juez_mal" "$CR" no >/dev/null
+DESPUES="$(shasum "$TMP/juez_mal/$CR/tasks.md")"
+S2="$(juzga "$TMP/juez_mal" "$CR" no)"; C2=$?
+S3="$(juzga "$TMP/juez_mal" "$CR")"; C3=$?
+guarda_informe "$TMP/juez_mal" aceptacion "VERDICT: DEVUELTO"
+S4="$(juzga "$TMP/juez_mal" "$CR" quizá)"; C4=$?
+cp "$TMP/juez_mal/.agent-kit/aceptacion.txt" "$TMP/juez_mal.txt"
+sed 's/^VERDICT: DEVUELTO$/VERDICT: ACEPTADO/' "$TMP/juez_mal.txt" > "$TMP/juez_mal/.agent-kit/aceptacion.txt"
+S5="$(juzga "$TMP/juez_mal" "$CR" no)"; C5=$?
+[ "$C1" -ne 0 ] && contiene "$S1" "Lo guarda un hook" && [ "$ANTES" != "$DESPUES" ] \
+    && [ "$C2" -ne 0 ] && contiene "$S2" "ya lo citó" && [ "$C3" -ne 0 ] && contiene "$S3" "sí|no|pedido" \
+    && [ "$C4" -ne 0 ] && contiene "$S4" "«quizá» no es sí, no ni pedido" \
+    && [ "$C5" -ne 0 ] && contiene "$S5" "sha256" \
+    && [ "$DESPUES" = "$(shasum "$TMP/juez_mal/$CR/tasks.md")" ]; caso $? \
+    "--juzgada no escribe sin informe, con uno ya citado o tocado, ni sin un comportamiento válido" \
+    "la línea del juez se escribía con cualquier veredicto"
 
 echo "▶ al cerrar, lo que queda sin revisar se escribe en el acuerdo"
 
@@ -456,7 +544,7 @@ rondas_y_huella() {
 }
 
 ronda_repo cierra_nada
-rodaja "$TMP/cierra_nada" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/cierra_nada" "$CR" GREEN >/dev/null
 ANTES="$(shasum "$TMP/cierra_nada/$CR/tasks.md")"
 S="$(rodaja "$TMP/cierra_nada" --cierra "$CR")"; COD=$?
 [ "$COD" -eq 0 ] && contiene "$S" "nada sin revisar" \
@@ -464,7 +552,7 @@ S="$(rodaja "$TMP/cierra_nada" --cierra "$CR")"; COD=$?
     "--cierra sin nada desde la marca lo dice, no escribe en el acuerdo y sale con 0"
 
 ronda_repo cierra_algo
-rodaja "$TMP/cierra_algo" --revisada "$CR" AMBER >/dev/null
+revisada "$TMP/cierra_algo" "$CR" AMBER >/dev/null
 echo "arreglo de prosa tras el AMBER" >> "$TMP/cierra_algo/base.txt"
 echo "otra linea del arreglo" >> "$TMP/cierra_algo/base.txt"
 RH_ANTES="$(rondas_y_huella "$TMP/cierra_algo" "$CR")"
@@ -482,7 +570,7 @@ repo_base cierra_sin_tareas no
 mkdir -p "$TMP/cierra_sin_tareas/$CR"
 printf '# P\n\n## Fuera de alcance\n\n- nada\n' > "$TMP/cierra_sin_tareas/$CR/proposal.md"
 commitea "$TMP/cierra_sin_tareas" propuesta
-rodaja "$TMP/cierra_sin_tareas" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/cierra_sin_tareas" "$CR" GREEN >/dev/null
 echo "arreglo sin lista de tareas" >> "$TMP/cierra_sin_tareas/base.txt"
 RH_ANTES="$(rondas_y_huella "$TMP/cierra_sin_tareas" "$CR")"
 rodaja "$TMP/cierra_sin_tareas" --cierra "$CR" >/dev/null
@@ -526,7 +614,7 @@ grep -q -- '^- Ronda 1 del visual: AVISA' "$TMP/cierra_comparado/$CR/tasks.md" \
     "comparado sobre el diff de la firma, --cierra no escribe la línea"
 
 ronda_repo cierra_openspec
-rodaja "$TMP/cierra_openspec" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/cierra_openspec" "$CR" GREEN >/dev/null
 printf -- '- nota escrita en el acuerdo tras la marca\n' >> "$TMP/cierra_openspec/$CR/tasks.md"
 mkdir -p "$TMP/cierra_openspec/openspec/specs/x"; echo "spec" > "$TMP/cierra_openspec/openspec/specs/x/spec.md"
 S="$(rodaja "$TMP/cierra_openspec" --cierra "$CR")"
@@ -539,7 +627,7 @@ ronda_repo claude_en_git
 mkdir -p "$TMP/claude_en_git/.claude"
 printf '{ "permissions": { "allow": [] } }\n' > "$TMP/claude_en_git/.claude/settings.json"
 commitea "$TMP/claude_en_git" "settings en git"
-rodaja "$TMP/claude_en_git" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/claude_en_git" "$CR" GREEN >/dev/null
 printf '{ "permissions": { "allow": ["Bash(*)"] } }\n' > "$TMP/claude_en_git/.claude/settings.json"
 contiene "$(rodaja "$TMP/claude_en_git" "$CR")" 'Bash(*)'; caso $? \
     "un .claude/ que está en git entra en la rodaja" \
@@ -551,7 +639,7 @@ grep -q -- '^- Sin revisar al cerrar: 2 líneas · .claude/settings.json' "$TMP/
 # Con un fichero nuevo sin stagear, `--cierra` no escribe: la marca no lo guardaría, y el cambio
 # siguiente volvería a avisar de él.
 ronda_repo cierra_sin_stagear
-rodaja "$TMP/cierra_sin_stagear" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/cierra_sin_stagear" "$CR" GREEN >/dev/null
 MARCA_ANTES="$(cat "$TMP/cierra_sin_stagear/.agent-kit/.ultima-revision")"
 echo "nuevo y sin stagear" > "$TMP/cierra_sin_stagear/nuevo.txt"
 S="$(rodaja "$TMP/cierra_sin_stagear" --cierra "$CR")"; COD=$?
@@ -569,7 +657,7 @@ peticion() {
     printf -- '- Para el siguiente: 2026-12-03 · Pegar enlace de mapas%s\n' "${2:-}" >> "$t"
 }
 ronda_repo cierra_peticion
-rodaja "$TMP/cierra_peticion" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/cierra_peticion" "$CR" GREEN >/dev/null
 peticion cierra_peticion
 ANTES="$(shasum "$TMP/cierra_peticion/$CR/tasks.md")"
 S="$(rodaja "$TMP/cierra_peticion" --cierra "$CR")"; COD=$?
@@ -615,7 +703,7 @@ grep -q -- '^- Sin revisar al cerrar: 1 líneas · src.txt' "$TMP/sin_marca_comm
 # Un `.claude/` sin trackear puede ser un ajuste local: `--cierra` no obliga a stagearlo, pero lo
 # nombra. Llegó en la ronda 2: decía «nada sin revisar» con un hook nuevo sin trackear.
 ronda_repo claude_sin_trackear
-rodaja "$TMP/claude_sin_trackear" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/claude_sin_trackear" "$CR" GREEN >/dev/null
 mkdir -p "$TMP/claude_sin_trackear/.claude"; echo '{ "hooks": {} }' > "$TMP/claude_sin_trackear/.claude/settings.json"
 S="$(rodaja "$TMP/claude_sin_trackear" --cierra "$CR")"; COD=$?
 [ "$COD" -eq 0 ] && contiene "$S" ".claude/settings.json" \
@@ -627,7 +715,7 @@ repo_base archivado_modo no
 printf '#!/bin/sh\n' > "$TMP/archivado_modo/paso.sh"
 commitea "$TMP/archivado_modo" "paso"
 cambio "$TMP/archivado_modo" cambio-anterior "del anterior"
-( cd "$TMP/archivado_modo" && bash "$ROD" --revisada GREEN >/dev/null 2>&1 )
+revisada "$TMP/archivado_modo" GREEN >/dev/null
 chmod +x "$TMP/archivado_modo/paso.sh"
 ( cd "$TMP/archivado_modo" && mkdir -p openspec/changes/archive && mv openspec/changes/cambio-anterior openspec/changes/archive/ )
 commitea "$TMP/archivado_modo" "archiva el anterior"
@@ -654,7 +742,7 @@ contiene "$S" "si|6 ficheros fuera de openspec/"; caso $? \
 
 ronda_repo dos_intacto
 ficheros "$TMP/dos_intacto" 2
-rodaja "$TMP/dos_intacto" --revisada "$CR" GREEN >/dev/null
+revisada "$TMP/dos_intacto" "$CR" GREEN >/dev/null
 S="$(juez "$TMP/dos_intacto")"
 contiene "$S" "no|2 fichero(s)"; caso $? \
     "dos ficheros y el acuerdo intacto desde la ronda 1: el juez no sale indicado" \
@@ -662,7 +750,7 @@ contiene "$S" "no|2 fichero(s)"; caso $? \
 
 ronda_repo dos_movido
 ficheros "$TMP/dos_movido" 2
-rodaja "$TMP/dos_movido" --revisada "$CR" AMBER >/dev/null
+revisada "$TMP/dos_movido" "$CR" AMBER >/dev/null
 echo "alcance nuevo" >> "$TMP/dos_movido/$CR/proposal.md"
 S="$(juez "$TMP/dos_movido")"
 contiene "$S" "si|el acuerdo cambió después de la ronda 1"; caso $? \

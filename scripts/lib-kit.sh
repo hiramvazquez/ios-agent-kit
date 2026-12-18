@@ -89,8 +89,8 @@ principio_cambio() {
 }
 
 # Las líneas de ronda, de presupuesto y de tipo que se leen del acuerdo. Una sola expresión por
-# tipo de línea, aquí: la escribe `rodaja.sh --revisada` (la del revisor), quien invoca al juez (la
-# suya), quien orquesta (el presupuesto) y quien propone (el tipo, en `proposal.md`), y las leen
+# tipo de línea, aquí: la escribe `rodaja.sh --revisada` (la del revisor), `rodaja.sh --juzgada` (la
+# del juez), quien orquesta (el presupuesto) y quien propone (el tipo, en `proposal.md`), y las leen
 # `rodaja.sh` y `estado.sh`. Una línea con otro formato no se cuenta, y nadie avisa: es el límite
 # declarado de `coste-del-juicio`. La de `rodaja.sh --cierra` dice lo que se archiva sin revisar.
 RE_RONDA_REVISOR='^- Ronda [0-9]+ del revisor: '
@@ -1213,7 +1213,8 @@ _importa() {
 }
 
 # lee_entrada_hook — deja en ENTRADA el JSON que Claude Code da a un hook por stdin, o vacío. La usan
-# los tres scripts de hook, `inyecta-contexto.sh`, `reglas.sh --al-escribir` y `aprueba.sh --guarda`.
+# los cuatro scripts de hook, `inyecta-contexto.sh`, `reglas.sh --al-escribir`, `aprueba.sh --guarda`
+# e `informes.sh`.
 #
 # CON TOPE DE TIEMPO: `[ -t 0 ]` solo reconoce el caso terminal, y con un stdin que nunca cierra,
 # esperar EOF es colgar la sesión. `read -t 1 -d ''` devuelve en cuanto llega EOF y corta al segundo

@@ -47,20 +47,28 @@ silencio para que encaje con lo entregado.
 
 ## Anota la ronda, en una línea
 
-Cuando hayas terminado con lo que dijo, añade una línea al final de `tasks.md` —o del
-`proposal.md`, si el cambio no lleva lista de tareas—:
+Cuando hayas terminado con lo que dijo, di qué pasó con el comportamiento y el kit escribe la
+línea al final de `tasks.md` —o del `proposal.md`, si el cambio no lleva lista de tareas—:
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/rodaja.sh" --juzgada openspec/changes/<nombre> sí|no|pedido
+```
 
 ```markdown
-- Ronda 2 del juez: DEVUELTO · comportamiento: sí
+- Ronda 2 del juez: DEVUELTO · comportamiento: sí · informe 3fa9c1d2
 ```
 
 **El comportamiento es lo que hicieron tus arreglos**, no lo que pidió el juez: **sí** si alguno
-cambió lo que hace el código que se entrega; **no** si solo tocaste pruebas o prosa; **se pidió y
-no se hizo** si te pidió cambiar el código y no lo cambiaste, que es un desacuerdo abierto. Es el
-único dato que necesita su tope: él empieza en blanco en cada invocación y cuenta las rondas desde
-ahí.
+cambió lo que hace el código que se entrega; **no** si solo tocaste pruebas o prosa; **pedido** si
+te pidió cambiar el código y no lo cambiaste, que es un desacuerdo abierto y se escribe «se pidió y
+no se hizo». Es el único dato que necesita su tope: él empieza en blanco en cada invocación y cuenta
+las rondas desde ahí.
 
-**La escribes tú, no el juez.** Editar el acuerdo que juzga es justo lo que su prompt le prohíbe.
+**El veredicto no lo dices tú.** Lo guarda un hook en `.agent-kit/aceptacion.txt` al terminar el
+juez, en el repositorio donde se abrió la sesión, y `--juzgada` lo lee de ahí. Si falta, o si ya lo
+usó otra ronda, no escribe nada. No escribas la línea a mano, y el juez tampoco: editar el acuerdo
+que juzga es justo lo que su prompt le prohíbe. Si el juez paró en su tope, sin `VERDICT:`, no hay
+línea que escribir: lo que dijo va al owner, que decide.
 
 ## Antes de archivar
 

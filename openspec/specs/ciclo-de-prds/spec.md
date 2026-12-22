@@ -559,11 +559,10 @@ línea.
 ### Requirement: `aprueba.sh` escribe una línea por cambio nombrado
 
 Por cada cambio nombrado, `aprueba.sh` SHALL añadir al final de su `proposal.md`, en una línea
-propia, `- Aprobado por el owner: AAAA-MM-DD · /kit-aprueba`, con la fecha del día. Un cambio se
-nombra por su nombre, por su ruta, o por el principio de exactamente uno de los activos hasta un
-guion. Un cambio ya aprobado NO SHALL reescribirse: lo dice y sigue con los demás. Si la línea no
-se puede escribir, SHALL decirlo con ese cambio, no ponerlo en la bitácora y salir con 1. NO SHALL
-commitear.
+propia, `- Aprobado por el owner: AAAA-MM-DD · /ios-agent-kit:kit-aprueba`, con la fecha del día. Un
+cambio se nombra por su nombre, su ruta o el principio de exactamente uno de los activos hasta un
+guion. Uno ya aprobado NO SHALL reescribirse: lo dice y sigue. Si la línea no se puede escribir,
+SHALL decirlo con ese cambio, no ponerlo en la bitácora y salir con 1. NO SHALL commitear.
 
 #### Scenario: Varios a la vez
 
@@ -588,6 +587,13 @@ commitear.
 - **WHEN** se corre `aprueba.sh pedidos-2d` y su `proposal.md` es de solo lectura
 - **THEN** la salida dice «❌» con ese cambio y sale con 1
 - **AND** la bitácora no gana una entrada para él
+
+#### Scenario: Aprobado con la marca corta
+
+- **WHEN** la línea de aprobación de `pedidos-2d` lleva detrás de la fecha `· /kit-aprueba`, la
+  marca de las versiones anteriores
+- **THEN** `ciclo.sh` lo cuenta como aprobado
+- **AND** `aprueba.sh pedidos-2d` dice desde cuándo lo está y no cambia el fichero
 
 ### Requirement: `aprueba.sh` no aprueba a medias
 
@@ -621,8 +627,8 @@ cambios propuestos sin aprobar, y SHALL salir distinto de 0.
 
 Si existe `openspec/ciclo.md`, `aprueba.sh` SHALL añadirle, después de escribir las líneas, una
 entrada `## AAAA-MM-DD HH:MM · aprueba · <prd> → <cambios>` por cada PRD de los cambios aprobados,
-con `- resultado: aprobado por el owner con /kit-aprueba`. Los cambios sin `- PRD:` SHALL ir en una
-entrada `sin PRD`. Sin `openspec/ciclo.md`, NO SHALL crearlo.
+con `- resultado: aprobado por el owner con /ios-agent-kit:kit-aprueba`. Los cambios sin `- PRD:`
+SHALL ir en una entrada `sin PRD`. Sin `openspec/ciclo.md`, NO SHALL crearlo.
 
 #### Scenario: En un ciclo
 
@@ -908,9 +914,11 @@ cargarlo sale distinto de 0. En una terminal, `aprueba.sh` SHALL seguir saliendo
 ### Requirement: El comando de aprobar se da entero
 
 Donde el kit le dice al owner que teclee la aprobación, SHALL dar `/ios-agent-kit:kit-aprueba
-<cambio>`: con argumentos, Claude Code no reconoce `/kit-aprueba`. `aprueba.sh` SHALL listar así, uno
-por línea, los cambios que esperan; y sin argumentos SHALL decir que en el menú es Tab lo que deja
-escribir el cambio detrás.
+<cambio>`: con argumentos, Claude Code no reconoce `/kit-aprueba`. `aprueba.sh` y `ciclo.sh` SHALL
+listar así, uno por línea, los cambios que esperan; y sin argumentos, `aprueba.sh` SHALL decir que
+en el menú es Tab lo que deja escribir el cambio detrás.
+
+**Límite declarado.** Si el owner usa la forma corta en el chat, el agente puede repetirla.
 
 #### Scenario: La lista se puede copiar
 
@@ -921,3 +929,16 @@ escribir el cambio detrás.
 
 - **WHEN** se corre `aprueba.sh pedidos-9`, que no existe, con `pedidos-2d` sin aprobar
 - **THEN** la salida dice por qué falla `pedidos-9` y trae `/ios-agent-kit:kit-aprueba pedidos-2d`
+
+#### Scenario: El ciclo la da por cada cambio que espera
+
+- **WHEN** se corre `ciclo.sh` con `pedidos-2c` aprobado, y `pedidos-2d` y `pedidos-2e` sin aprobar
+- **THEN** la salida trae `/ios-agent-kit:kit-aprueba pedidos-2d` y
+  `/ios-agent-kit:kit-aprueba pedidos-2e`, cada una en su línea
+- **AND** ninguna para `pedidos-2c`
+
+#### Scenario: Y la de los que no son de la serie
+
+- **WHEN** se corre `ciclo.sh` con un cambio activo sin aprobar que no lleva `- PRD:`, y otro que
+  cita un PRD que no está en la carpeta
+- **THEN** la salida trae la orden de los dos, cada una en su línea

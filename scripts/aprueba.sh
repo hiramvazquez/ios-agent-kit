@@ -7,9 +7,11 @@
 #                              motivo por stderr, si la llamada del agente escribe la aprobación
 #
 # Lo ejecuta Claude Code al cargar `/kit-aprueba`, que teclea el owner: el modelo no lo invoca ni
-# escribe la línea, y `--guarda` rechaza que lo intente. Añade `- Aprobado por el owner: AAAA-MM-DD · /kit-aprueba` al final
-# del `proposal.md` y, si existe `openspec/ciclo.md`, una entrada `aprueba` por PRD, con la cabecera
-# de `ciclo.sh --entrada`. `ciclo.sh` lee la línea como cualquier otra aprobación.
+# escribe la línea, y `--guarda` rechaza que lo intente. Al final del `proposal.md` añade
+# `- Aprobado por el owner: AAAA-MM-DD · /ios-agent-kit:kit-aprueba` y, si existe
+# `openspec/ciclo.md`, una entrada `aprueba` por PRD, con la cabecera de `ciclo.sh --entrada`. Las
+# dos llevan el nombre entero porque el agente las lee y repite el comando como lo ve; el kit solo
+# lee la fecha.
 #
 # Todo o nada: resuelve todos los nombres antes de escribir. Sin argumentos, o con uno que no es un
 # cambio activo —no existe, está archivado o su principio casa con varios—, no escribe nada, dice
@@ -22,7 +24,8 @@
 # y un `Bash` que ejecuta `aprueba.sh` o lleva la línea con fecha. Lo demás pasa sin decir nada.
 #
 # LÍMITES DECLARADOS:
-#   - La marca `· /kit-aprueba` no prueba quién escribió la línea: se puede escribir a mano.
+#   - La marca `· /ios-agent-kit:kit-aprueba` no prueba quién escribió la línea: se puede
+#     escribir a mano.
 #   - `--guarda` solo ve el texto de cada llamada, y ni todo lo que el texto enseña. Se le escapan,
 #     entre otras: una línea compuesta por trozos, un script escrito antes y ejecutado después, un
 #     `claude` anidado al que se le teclea el comando, otras herramientas (`NotebookEdit`, las de un
@@ -175,7 +178,7 @@ fi
 HOY="$(date '+%Y-%m-%d')"; ESCRITOS=""; NO_ESCRITOS=""
 while IFS= read -r c; do
     [ -n "$c" ] || continue
-    if anota "$c/proposal.md" "- Aprobado por el owner: $HOY · /kit-aprueba" 2>/dev/null; then
+    if anota "$c/proposal.md" "- Aprobado por el owner: $HOY · /ios-agent-kit:kit-aprueba" 2>/dev/null; then
         ESCRITOS="${ESCRITOS}${c}"$'\n'; echo "✅ aprobado: $c"
     else
         NO_ESCRITOS="${NO_ESCRITOS}${c}"$'\n'; echo "❌ no se pudo escribir la línea en $c/proposal.md"
@@ -208,7 +211,7 @@ if [ -n "$ESCRITOS" ] && [ -f "$B" ]; then
             || { echo "⚠ la bitácora no se escribe: $cab"; break; }
         [ -z "$(tail -c1 "$B")" ] || echo >> "$B"
         [ -z "$(tail -n1 "$B")" ] || echo >> "$B"
-        printf '%s\n- resultado: aprobado por el owner con /kit-aprueba\n' "$cab" >> "$B"
+        printf '%s\n- resultado: aprobado por el owner con /ios-agent-kit:kit-aprueba\n' "$cab" >> "$B"
         echo "📝 en la bitácora: $cab"
     done < <(printf '%s' "$VISTOS")
 fi

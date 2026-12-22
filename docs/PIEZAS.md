@@ -681,7 +681,8 @@ escribe al empezar a aplicar y el aparcado, en el acuerdo; y en cada PRD, su `De
 `Pantallas:` y sus `- Maqueta:`, su `- Auditado:` y la línea del owner que dice que ha visto la
 auditoría. Responde `propone <prd>`, `revisa-árbol`, `cierra-auditoría <prd>…`, `audita <prd>…`,
 `espera-auditoría <prd>…`, `espera-aprobación`, `espera-owner <cambio>…`, `espera-maqueta <prd>…`,
-`aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo bloqueado debajo. Con
+`aplica <cambio>` o `terminado`, con lo que espera, lo aparcado y lo bloqueado debajo; al final,
+la orden entera que aprueba cada cambio activo sin aprobar, sea o no de la serie. Con
 `DESIGN_SYSTEM` en `kit.conf` —la ruta del PRD del design system, o varias—, todo PRD lleva
 `Pantallas: <nombre>…` o `Pantallas: ninguna`, y cada pantalla, una línea
 `- Maqueta: <pantalla> · <estado> · <ruta>` por cada uno de los cinco estados —`con datos`, `vacío`,
@@ -770,18 +771,20 @@ cual. Solo lee, como `estado.sh`, y tiene banco.
 Lo ejecuta Claude Code al cargar `/ios-agent-kit:kit-aprueba <cambio>…`, antes de que el modelo vea nada: el
 comando lleva `disable-model-invocation`, así que el modelo no lo invoca por su cuenta, y solo enseña
 la salida. Que lo invoque cuando el owner lo nombra, o que escriba él la línea, lo rechaza el hook
-de la aprobación (abajo). Escribe `- Aprobado por el owner: AAAA-MM-DD · /kit-aprueba` al final del
-`proposal.md` de cada cambio nombrado —por su nombre, su ruta o el principio de uno solo de los
-activos hasta un guion—, y si existe `openspec/ciclo.md`, una entrada `aprueba` por PRD, con la
-cabecera de `ciclo.sh --entrada`. Todo o nada: sin argumentos, o con uno que no existe, archivado o
-ambiguo, no escribe en ninguno, dice cuál falla, lista los que esperan aprobación, cada uno con su
-comando para copiar, y sale con 1. El comando tolera ese 1: Claude Code aborta uno que falla al
-cargar y lo enseña como «Shell command failed». Uno ya aprobado no se toca. Si una línea no se puede
-escribir, lo dice con «❌» y ese cambio, no lo pone en la bitácora y sale con 1. Tiene banco, en el
-de `ciclo.sh`; la escritura que falla se midió a mano, con un `proposal.md` de solo lectura.
+de la aprobación (abajo). Escribe `- Aprobado por el owner: AAAA-MM-DD · /ios-agent-kit:kit-aprueba`
+al final del `proposal.md` de cada cambio nombrado —por su nombre, su ruta o el principio de uno
+solo de los activos hasta un guion—, y si existe `openspec/ciclo.md`, una entrada `aprueba` por PRD,
+con la cabecera de `ciclo.sh --entrada`. Todo o nada: sin argumentos, o con uno que no existe,
+archivado o ambiguo, no escribe en ninguno, dice cuál falla, lista los que esperan aprobación, cada
+uno con su comando para copiar, y sale con 1. El comando tolera ese 1: Claude Code aborta uno que
+falla al cargar y lo enseña como «Shell command failed». Uno ya aprobado no se toca. Si una línea no
+se puede escribir, lo dice con «❌» y ese cambio, no lo pone en la bitácora y sale con 1. Tiene
+banco, en el de `ciclo.sh`; la escritura que falla se midió a mano, con un `proposal.md` de solo
+lectura.
 
 **Límites declarados:**
-- La marca `· /kit-aprueba` no prueba quién escribió la línea: se puede escribir a mano.
+- La marca `· /ios-agent-kit:kit-aprueba` no prueba quién escribió la línea: se puede escribir a
+  mano.
 - `disable-model-invocation` no es absoluto: si el mensaje del owner nombra el comando como
   palabra, Claude Code deja que el modelo lo invoque, con los argumentos que él elija (medido el
   2026-12-16). Lo rechaza el hook de la aprobación, con sus límites.

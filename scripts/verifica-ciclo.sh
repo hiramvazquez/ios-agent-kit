@@ -182,6 +182,23 @@ cambio uno_aprobado uno PRD1 no 0; cambio uno_aprobado dos PRD2 si 0
 S="$(ciclo uno_aprobado)"
 igual "$(primera "$S")" "aplica openspec/changes/dos"; caso $? \
     "con uno aprobado, se aplica ese, aunque otro anterior espere"
+cambio uno_aprobado tres PRD2 no 0
+# Y fuera de la serie: sin `- PRD:`, aprobado o no, con un PRD que no está en la carpeta, y uno
+# a medio proponer, sin `proposal.md`, que `aprueba.sh` no aprueba.
+mkdir -p "$TMP/uno_aprobado/openspec/changes/suelto" "$TMP/uno_aprobado/openspec/changes/suelto-ya" \
+    "$TMP/uno_aprobado/openspec/changes/a-medias"
+printf 'schema: spec-driven\n' > "$TMP/uno_aprobado/openspec/changes/a-medias/.openspec.yaml"
+printf '# P\n' > "$TMP/uno_aprobado/openspec/changes/suelto/proposal.md"
+grep -v '^- PRD:' "$TMP/uno_aprobado/openspec/changes/dos/proposal.md" \
+    > "$TMP/uno_aprobado/openspec/changes/suelto-ya/proposal.md"
+cambio uno_aprobado renombrado PRD9 no 0
+O="/ios-agent-kit:kit-aprueba"
+S="$(ciclo uno_aprobado)"
+contiene "$S" "sin aprobar; el owner teclea la línea de cada uno, una cada vez:" \
+    && igual "$(printf '%s\n' "$S" | grep 'kit-aprueba' | tr '\n' '|')" \
+             "   $O uno|   $O tres|   $O suelto|   $O renombrado|"; caso $? \
+    "da entera, en su línea, la orden de cada activo sin aprobar, sea o no de la serie" \
+    "navegacion-1b (Valet): el agente la compuso como /kit-aprueba <cambio>, que no existe"
 
 echo "▶ al aplicar, recomienda el modelo de la sesión"
 
@@ -247,8 +264,8 @@ echo "▶ la aprobación la escribe /kit-aprueba"
 # Por qué existe: en ValetLavanderia, medido el 2026-12-09, 53 de 58 aprobaciones las escribió el agente, y 12
 # salieron de frases que no nombraban el cambio («aprobado, continua»). `aprueba.sh` lo hace el owner.
 HOY0="$(date '+%Y-%m-%d')"
-linea_hoy() { [ "$1" = "- Aprobado por el owner: $HOY0 · /kit-aprueba" ] \
-              || [ "$1" = "- Aprobado por el owner: $(date '+%Y-%m-%d') · /kit-aprueba" ]; }
+linea_hoy() { [ "$1" = "- Aprobado por el owner: $HOY0 · /ios-agent-kit:kit-aprueba" ] \
+              || [ "$1" = "- Aprobado por el owner: $(date '+%Y-%m-%d') · /ios-agent-kit:kit-aprueba" ]; }
 
 R=aprueba_sin_argumentos
 repo_base $R no; prd $R PRD1; cambio $R uno PRD1 no 0
@@ -276,6 +293,13 @@ H="$(huella $R)"; S="$(aprueba $R dos)"; E=$?
 [ "$E" -eq 0 ] && [ "$H" = "$(huella $R)" ] && contiene "$S" "desde el 2026-11-26"; caso $? \
     "un cambio ya aprobado no se reescribe" \
     "repetir la aprobación duplicaba la línea"
+# La marca hasta la 2.10.0, que sigue en los proyectos.
+F="$TMP/$R/openspec/changes/dos/proposal.md"
+L="$(cat "$F")"; printf '%s · /kit-aprueba\n' "$L" > "$F"
+H="$(huella $R)"; S="$(aprueba $R dos)"; E=$?
+[ "$E" -eq 0 ] && [ "$H" = "$(huella $R)" ] && contiene "$S" "desde el 2026-11-26" \
+    && igual "$(primera "$(ciclo $R)")" "aplica openspec/changes/dos"; caso $? \
+    "ni uno aprobado con la marca corta, que sigue contando como aprobado"
 
 R=aprueba_archivado
 repo_base $R no; prd $R PRD1; cambio $R viejo PRD1 no 0; archiva $R viejo; cambio $R uno PRD1 no 0
@@ -317,7 +341,7 @@ B="$(cat "$TMP/$R/openspec/ciclo.md")"
     && contiene "$B" " · aprueba · docs/prd/PRD1.md → openspec/changes/a, openspec/changes/b" \
     && contiene "$B" " · aprueba · docs/prd/PRD2.md → openspec/changes/c" \
     && contiene "$B" " · aprueba · sin PRD → openspec/changes/suelto" \
-    && [ "$(grep -c '^- resultado: aprobado por el owner con /kit-aprueba$' "$TMP/$R/openspec/ciclo.md")" -eq 3 ] \
+    && [ "$(grep -c '^- resultado: aprobado por el owner con /ios-agent-kit:kit-aprueba$' "$TMP/$R/openspec/ciclo.md")" -eq 3 ] \
     && ! contiene "$(ciclo $R)" "⚠"; caso $? \
     "con ciclo.md, una entrada aprueba por PRD" \
     "la bitácora inventaba acciones para aprobar: «acuerdo» (7) y «aprueba» (2), sin hora"

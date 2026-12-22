@@ -29,9 +29,10 @@
 #   terminado            no queda nada que hacer sin el owner
 # Debajo, el contexto: los que esperan aprobación, los que esperan al owner con sus tareas, los
 # que esperan su maqueta con lo que les falta, los aparcados y por qué, los bloqueados —por una
-# dependencia, o porque otro espera al owner— y los cambios activos que no son de ningún PRD. Y tres
-# avisos con `⚠`, que no cambian el paso: el PRD de `propone` que repite secciones, la última entrada
-# de `openspec/ciclo.md` mal escrita y una ruta de DESIGN_SYSTEM que no existe tal cual. Las acciones
+# dependencia, o porque otro espera al owner— y los cambios activos que no son de ningún PRD; al
+# final, la orden que aprueba cada activo sin aprobar, sea o no de la serie. Y tres avisos con `⚠`,
+# que no cambian el paso: el PRD de `propone` que repite secciones, la última entrada de
+# `openspec/ciclo.md` mal escrita y una ruta de DESIGN_SYSTEM que no existe tal cual. Las acciones
 # de la bitácora, en ACCIONES.
 #
 # Un cambio espera al owner si está empezado, solo le quedan tareas del owner y alguna está sin
@@ -209,7 +210,10 @@ espera_owner() {
 # MAPA: una línea por cambio que cita un PRD — `prd <TAB> cambio <TAB> activo|archivado`. Los
 # activos, de `cambio_activo`: qué es un cambio activo se decide en `lib-kit.sh`.
 cambio_activo
-MAPA=""; FUERA=""
+MAPA=""; FUERA=""; ORDENES=""; ORDENES_OTROS=""
+# orden_de <cambio> — la orden que lo aprueba, entera: con argumentos, Claude Code no reconoce
+# `/kit-aprueba`. La de los que no son de la serie va aparte, para salir detrás.
+orden_de() { printf '   /ios-agent-kit:kit-aprueba %s\n' "${1##*/}"; }
 while IFS= read -r c; do
     [ -n "$c" ] || continue
     p="$(prd_de "$c")"
@@ -218,6 +222,10 @@ while IFS= read -r c; do
         MAPA="${MAPA}${p}${T}${c}${T}${e}"$'\n'
     elif [ "$e" = activo ]; then
         FUERA="${FUERA}   ${c}"$'\n'
+        # Sin `proposal.md` no hay nada que aprobar: `aprueba.sh` lo rechaza.
+        if [ -f "$c/proposal.md" ] && ! aprobado "$c"; then
+            ORDENES_OTROS="${ORDENES_OTROS}$(orden_de "$c")"$'\n'
+        fi
     fi
 done < <( { printf '%s' "$ACTIVOS"
             find openspec/changes/archive -mindepth 1 -maxdepth 1 -type d 2>/dev/null; } | LC_ALL=C sort)
@@ -417,8 +425,10 @@ LISTA_PRDS=""
 EN_CURSO=""; DESCONOCIDOS=""; EN_ESPERA=""; ESPERA_OWNER=""
 while IFS="$T" read -r p c e; do
     [ "$e" = activo ] || continue
-    printf '%s\n' "$LISTA_PRDS" | grep -qxF -- "$p" \
-        || DESCONOCIDOS="${DESCONOCIDOS}   ${c} — cita «${p}», que no está en «${PRDS}»"$'\n'
+    if ! printf '%s\n' "$LISTA_PRDS" | grep -qxF -- "$p"; then
+        DESCONOCIDOS="${DESCONOCIDOS}   ${c} — cita «${p}», que no está en «${PRDS}»"$'\n'
+        aprobado "$c" || ORDENES_OTROS="${ORDENES_OTROS}$(orden_de "$c")"$'\n'
+    fi
     aprobado "$c" || continue
     [ -z "$(aparcado "$c")" ] || continue
     if espera_owner "$c"; then
@@ -476,7 +486,8 @@ while IFS= read -r prd; do
     while IFS= read -r c; do
         [ -n "$c" ] || continue
         if ! aprobado "$c"; then
-            ESPERAN="${ESPERAN}   ${c}  (${prd})"$'\n'; continue
+            ESPERAN="${ESPERAN}   ${c}  (${prd})"$'\n'
+            ORDENES="${ORDENES}$(orden_de "$c")"$'\n'; continue
         fi
         MOTIVO="$(aparcado "$c")"
         if [ -n "$MOTIVO" ]; then
@@ -565,4 +576,8 @@ done <<< "$DESIGN_SYSTEM"
 [ -n "$BLOQUEADOS" ] && { echo "bloqueados:"; printf '%s' "$BLOQUEADOS"; }
 [ -n "$FUERA" ]      && { echo "cambios activos fuera del ciclo (sin línea «- PRD:»):"; printf '%s' "$FUERA"; }
 [ -n "$DESCONOCIDOS" ] && { echo "cambios activos con un PRD que no está en la carpeta:"; printf '%s' "$DESCONOCIDOS"; }
+# Los de la serie y los de fuera, todos los activos sin aprobar: igual que la lista de `aprueba.sh`.
+[ -n "$ORDENES$ORDENES_OTROS" ] \
+    && { echo "sin aprobar; el owner teclea la línea de cada uno, una cada vez:"
+         printf '%s' "$ORDENES$ORDENES_OTROS"; }
 exit 0

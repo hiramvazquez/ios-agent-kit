@@ -119,8 +119,8 @@ informe se perdió y que `/kit-audita` lo vuelve a sacar— y di cómo se sigue:
 estén arreglados. No hay nada más que hacer sin el owner; si estás en
 `/loop`, deja de programar vueltas.
 
-**`espera-aprobación`.** Enseña la lista que da `ciclo.sh` y di cómo se aprueba: tecleando
-`/ios-agent-kit:kit-aprueba <cambio>…` con los que apruebe, o escribiendo él la línea
+**`espera-aprobación`.** Enseña la lista que da `ciclo.sh`, con la orden de cada uno tal cual, y di
+cómo se aprueba: tecleando la de cada cambio que apruebe, o escribiendo él la línea
 `- Aprobado por el owner: AAAA-MM-DD` al final del `proposal.md` de cada uno. No hay nada más que
 hacer sin el owner; si estás en `/loop`, deja de programar vueltas.
 
@@ -236,7 +236,7 @@ Nunca reescribas las anteriores.
 
 ```markdown
 ## AAAA-MM-DD HH:MM · <acción> · <prd> → <cambio>
-- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | esperando al owner: maqueta | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
+- resultado: propuesto | sin proponer: repite secciones | esperando aprobación | aprobado por el owner con /ios-agent-kit:kit-aprueba | auditado: N hallazgos, A altos, M medias, E etiquetadas | sin auditar: <por qué> | esperando al owner: auditoría con altos | esperando al owner: maqueta | espera al owner: <tareas> | archivado | aparcado: <motivo> (stash «kit-ciclo aparcado: <cambio>»)
 - rondas: revisor N (veredictos) · juez N (veredicto)      ← solo en `aplica`
 - modelo: recomendado <modelo> (<motivo>) · la sesión, <modelo>   ← solo en `aplica` con recomendación
 - visual: N rondas (veredictos) | sin pares | sin comparar: el proyecto no declara CAPTURAS
